@@ -229,56 +229,33 @@ function larpnet_fcm_post()
  */
 function larpnet_fcm_send_to_tokens(array $tokens, string $title, string $body, string $click, ?string $icon = null, string $statusId = ''): array
 {
-	$account = larpnet_fcm_get_service_account();
-	if (empty($account['project_id'])) {
-		return [];
-	}
-
-	$accessToken = larpnet_fcm_get_access_token($account);
-	if (empty($accessToken)) {
-		return [];
-	}
-
-	$url     = 'https://fcm.googleapis.com/v1/projects/' . $account['project_id'] . '/messages:send';
-	$headers = [
-		'Authorization' => 'Bearer ' . $accessToken,
-		'Content-Type'  => 'application/json',
-	];
-
 	$dead = [];
 	foreach ($tokens as $token) {
-		$payload = [
-			'message' => [
-				'token'        => $token,
-				'notification' => [
-					'title' => $title,
-					'body'  => $body,
-				],
-				'data' => array_filter([
-					'type'  => 'social',
-					'click' => $click,
-					'icon'  => $icon,
-					// Android opens this post/comment on tap.
-					'status_id' => $statusId,
-				]),
+		$result = larpnet_fcm_send_message([
+			'token'        => $token,
+			'notification' => [
+				'title' => $title,
+				'body'  => $body,
 			],
-		];
+			'data' => array_filter([
+				'type'  => 'social',
+				'click' => $click,
+				'icon'  => $icon,
+				// Android opens this post/comment on tap.
+				'status_id' => $statusId,
+			]),
+		]);
 
-		$response = DI::httpClient()->post($url, json_encode($payload), $headers);
-
-		if ($response->isSuccess()) {
+		if ($result['ok'] || $result['status'] === 'not_configured') {
 			continue;
 		}
 
-		$result = json_decode($response->getBodyString(), true);
-		$status = $result['error']['status'] ?? '';
-
 		DI::logger()->info('larpnet_fcm: send failed', [
-			'code'   => $response->getReturnCode(),
-			'status' => $status,
+			'code'   => $result['code'],
+			'status' => $result['status'],
 		]);
 
-		if (in_array($status, ['NOT_FOUND', 'UNREGISTERED', 'INVALID_ARGUMENT'], true)) {
+		if (in_array($result['status'], ['NOT_FOUND', 'UNREGISTERED', 'INVALID_ARGUMENT'], true)) {
 			$dead[] = $token;
 		}
 	}
@@ -304,57 +281,105 @@ function larpnet_fcm_send_to_tokens(array $tokens, string $title, string $body, 
  */
 function larpnet_fcm_send_data_message(string $token, array $data, string $priority = 'high'): bool
 {
-	$account = larpnet_fcm_get_service_account();
-	if (empty($account['project_id'])) {
+	$result = larpnet_fcm_send_message([
+		'token' => $token,
+		'data'  => array_map('strval', $data),
+		// High priority (the default) so FCM/the device doesn't defer a
+		// chat message -- a data-only message defaults to normal
+		// priority otherwise, which can sit for minutes on a dozed
+		// device. Count updates ('chat_counts') pass 'normal': not
+		// urgent, and Android limits how many high-priority messages
+		// an app may receive that don't show a notification.
+		'android' => ['priority' => $priority],
+	]);
+
+	if ($result['ok']) {
+		return false;
+	}
+
+	if ($result['status'] === 'not_configured') {
 		larpnet_fcm_push_log('fcm_not_configured', ['missing' => 'fcm_service_account_json']);
 		return false;
 	}
 
-	$accessToken = larpnet_fcm_get_access_token($account);
-	if (empty($accessToken)) {
-		larpnet_fcm_push_log('fcm_no_access_token');
-		return false;
-	}
-
-	$url     = 'https://fcm.googleapis.com/v1/projects/' . $account['project_id'] . '/messages:send';
-	$headers = [
-		'Authorization' => 'Bearer ' . $accessToken,
-		'Content-Type'  => 'application/json',
-	];
-
-	$payload = [
-		'message' => [
-			'token'   => $token,
-			'data'    => array_map('strval', $data),
-			// High priority (the default) so FCM/the device doesn't defer a
-			// chat message -- a data-only message defaults to normal
-			// priority otherwise, which can sit for minutes on a dozed
-			// device. Count updates ('chat_counts') pass 'normal': not
-			// urgent, and Android limits how many high-priority messages
-			// an app may receive that don't show a notification.
-			'android' => ['priority' => $priority],
-		],
-	];
-
-	$response = DI::httpClient()->post($url, json_encode($payload), $headers);
-
-	if ($response->isSuccess()) {
-		return false;
-	}
-
-	$result = json_decode($response->getBodyString(), true);
-	$status = $result['error']['status'] ?? '';
-
 	larpnet_fcm_push_log('fcm_failed', [
-		'code'    => $response->getReturnCode(),
-		'status'  => $status,
-		'message' => $result['error']['message'] ?? '',
+		'code'    => $result['code'],
+		'status'  => $result['status'],
+		'message' => $result['message'],
 	]);
 
 	// Not INVALID_ARGUMENT: FCM also returns that for a payload it doesn't
 	// accept, and treating it as a dead token made Synapse delete a working
 	// pusher. UNREGISTERED/NOT_FOUND are the token-is-gone answers.
-	return in_array($status, ['NOT_FOUND', 'UNREGISTERED'], true);
+	return in_array($result['status'], ['NOT_FOUND', 'UNREGISTERED'], true);
+}
+
+/**
+ * Sends one FCM v1 message, trying each configured Firebase project in turn.
+ *
+ * Normally that's just `larpnet_notifications.fcm_service_account_json`.
+ * While moving to another Firebase project, also set
+ * `larpnet_notifications.fcm_legacy_service_account_json`: a token issued
+ * under the other project gets SENDER_ID_MISMATCH, and is then sent again
+ * through the legacy account, so phones still on the old app build keep
+ * getting pushes until they update. Any other answer (success or error)
+ * is final, so the second project costs a request only for those tokens.
+ *
+ * @return array{ok: bool, status: string, code: int, message: string}
+ *   status: FCM's error.status ('' on success), or 'not_configured' /
+ *   'no_access_token' when nothing could be sent
+ */
+function larpnet_fcm_send_message(array $message): array
+{
+	$accounts = larpnet_fcm_get_service_accounts();
+	if (!$accounts) {
+		return ['ok' => false, 'status' => 'not_configured', 'code' => 0, 'message' => ''];
+	}
+
+	$result = ['ok' => false, 'status' => 'no_access_token', 'code' => 0, 'message' => ''];
+	foreach ($accounts as $account) {
+		$accessToken = larpnet_fcm_get_access_token($account);
+		if (empty($accessToken)) {
+			continue;
+		}
+
+		$response = DI::httpClient()->post(
+			'https://fcm.googleapis.com/v1/projects/' . $account['project_id'] . '/messages:send',
+			json_encode(['message' => $message]),
+			['Authorization' => 'Bearer ' . $accessToken, 'Content-Type' => 'application/json'],
+		);
+		if ($response->isSuccess()) {
+			return ['ok' => true, 'status' => '', 'code' => $response->getReturnCode(), 'message' => ''];
+		}
+
+		$error  = json_decode($response->getBodyString(), true)['error'] ?? [];
+		$result = [
+			'ok'      => false,
+			'status'  => (string) ($error['status'] ?? ''),
+			'code'    => $response->getReturnCode(),
+			'message' => (string) ($error['message'] ?? ''),
+		];
+		if (!larpnet_fcm_is_sender_mismatch($error)) {
+			return $result;
+		}
+		DI::logger()->debug('larpnet_fcm: token belongs to another Firebase project, trying the next one', ['project' => $account['project_id']]);
+	}
+
+	return $result;
+}
+
+/**
+ * FCM v1 answers a token from another Firebase project with
+ * 403 PERMISSION_DENIED and errorCode SENDER_ID_MISMATCH in the details.
+ */
+function larpnet_fcm_is_sender_mismatch(array $error): bool
+{
+	foreach ((array) ($error['details'] ?? []) as $detail) {
+		if (($detail['errorCode'] ?? '') === 'SENDER_ID_MISMATCH') {
+			return true;
+		}
+	}
+	return stripos((string) ($error['message'] ?? ''), 'SenderId mismatch') !== false;
 }
 
 /**
@@ -373,18 +398,33 @@ function larpnet_fcm_push_log(string $event, array $context = []): void
 
 function larpnet_fcm_get_service_account(): ?array
 {
-	$json = DI::config()->get('larpnet_notifications', 'fcm_service_account_json');
-	if (empty($json)) {
-		return null;
+	return larpnet_fcm_get_service_accounts()[0] ?? null;
+}
+
+/**
+ * The main service account, then the legacy one if set (see
+ * larpnet_fcm_send_message()). Invalid entries are skipped with a warning.
+ *
+ * @return array[]
+ */
+function larpnet_fcm_get_service_accounts(): array
+{
+	$accounts = [];
+	foreach (['fcm_service_account_json', 'fcm_legacy_service_account_json'] as $key) {
+		$json = DI::config()->get('larpnet_notifications', $key);
+		if (empty($json)) {
+			continue;
+		}
+
+		$account = json_decode($json, true);
+		if (empty($account['client_email']) || empty($account['private_key']) || empty($account['project_id'])) {
+			DI::logger()->warning('larpnet_fcm: ' . $key . ' is missing required fields');
+			continue;
+		}
+		$accounts[] = $account;
 	}
 
-	$account = json_decode($json, true);
-	if (empty($account['client_email']) || empty($account['private_key']) || empty($account['project_id'])) {
-		DI::logger()->warning('larpnet_fcm: fcm_service_account_json is missing required fields');
-		return null;
-	}
-
-	return $account;
+	return $accounts;
 }
 
 function larpnet_fcm_get_access_token(array $account): ?string
