@@ -521,9 +521,9 @@ class Register extends BaseModule
 			'elapsed'  => $rendered > 0 ? time() - $rendered : 0,
 			'extra'    => $extra,
 		]);
-		Model\LarpnetRegistration::recordAttempt($ip);
 
 		if ($risk->reject) {
+			Model\LarpnetRegistration::recordAttempt($ip);
 			$this->logger->notice('larpnet registration: refused by the automatic check', ['nickname' => $post['nickname'] ?? '', 'signals' => $risk->signals]);
 			DI::sysmsg()->addNotice(DI::l10n()->t('Your registration can not be processed.') . ' ' . DI::l10n()->t('Please try again in a moment.'));
 			DI::baseUrl()->redirect($retry);
@@ -551,6 +551,9 @@ class Register extends BaseModule
 			DI::baseUrl()->redirect($retry);
 		}
 
+		// Only created accounts and refusals count towards the per-IP limit, not form errors
+		// (nickname taken, weak password), so a person fixing a typo isn't penalised.
+		Model\LarpnetRegistration::recordAttempt($ip);
 		$this->logger->info('larpnet registration: created, waiting for email confirmation', ['uid' => $result['user']['uid'], 'approval' => $needsApproval, 'score' => $risk->score]);
 
 		$invite_id = trim((string) ($_POST['invite_id'] ?? ''));
