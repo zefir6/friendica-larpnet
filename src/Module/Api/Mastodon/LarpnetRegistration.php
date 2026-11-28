@@ -116,9 +116,9 @@ class LarpnetRegistration extends BaseApi
 			'elapsed'  => null,
 			'extra'    => $extra,
 		]);
-		Registration::recordAttempt($ip);
 
 		if ($risk->reject) {
+			Registration::recordAttempt($ip);
 			$this->logger->notice('larpnet registration: refused by the automatic check', ['nickname' => $nickname, 'signals' => $risk->signals]);
 			$this->error(403, 'registration_refused', $this->t('Your registration can not be processed.'));
 		}
@@ -143,6 +143,8 @@ class LarpnetRegistration extends BaseApi
 			$this->error(422, 'invalid', $e->getMessage());
 		}
 
+		// Only created accounts and refusals count towards the per-IP limit, not form errors.
+		Registration::recordAttempt($ip);
 		$this->logger->info('larpnet registration: created from app', ['uid' => $result['user']['uid'], 'approval' => $needsApproval, 'score' => $risk->score]);
 
 		$this->earlyJsonExit([
