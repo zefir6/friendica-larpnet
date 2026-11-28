@@ -22,9 +22,12 @@ use Friendica\Util\Network;
  * larpnet: account registration from the native apps.
  *
  *   POST /api/v1/larpnet/registration/challenge  -> {challenge, expires_in}
- *   POST /api/v1/accounts                        -> {id, email, approval_required, expires_in}
- *   POST /api/v1/larpnet/registration/confirm    -> {status: confirmed, access_token, ...} | {status: approval_pending}
- *   POST /api/v1/larpnet/registration/resend     -> {status: sent}
+ *   POST /api/v1/accounts                        -> {status: confirmed, access_token, ...} | {status: approval_pending}
+ *   POST /api/v1/larpnet/registration/confirm    -> (older app builds: the emailed code)
+ *   POST /api/v1/larpnet/registration/resend     -> (older app builds)
+ *
+ * No email confirmation for app registrations: the platform proof stands in for it, and the
+ * account is active (with a token for the app) or in the approval queue straight away.
  *
  * Every call carries the app's OAuth client_id + client_secret (from POST /api/v1/apps), like
  * /oauth/token does. Unlike Mastodon, POST /api/v1/accounts takes no app bearer token: Friendica's
@@ -131,7 +134,7 @@ class LarpnetRegistration extends BaseApi
 		$language = L10n::detectLanguage($_SERVER, $_GET, (string) DI::config()->get('system', 'language'));
 
 		try {
-			$result = Registration::createPending([
+			$result = Registration::createFromApp([
 				'username'            => $displayName,
 				'nickname'            => $nickname,
 				'email'               => $email,
@@ -145,14 +148,23 @@ class LarpnetRegistration extends BaseApi
 
 		// Only created accounts and refusals count towards the per-IP limit, not form errors.
 		Registration::recordAttempt($ip);
-		$this->logger->info('larpnet registration: created from app', ['uid' => $result['user']['uid'], 'approval' => $needsApproval, 'score' => $risk->score]);
+		$this->logger->info('larpnet registration: created from app', ['uid' => $result['uid'], 'approval' => $needsApproval, 'score' => $risk->score]);
 
-		$this->earlyJsonExit([
-			'id'                => $result['public_id'],
-			'email'             => $email,
-			'approval_required' => $needsApproval,
-			'expires_in'        => Registration::TTL_HOURS * 3600,
-		]);
+		// `id`/`email`/`approval_required` only keep older app builds (Android 0.37, iOS 1.56,
+		// which expected an emailed code) from failing to parse the answer.
+		$response = ['status' => $result['status'], 'id' => '', 'email' => $email, 'approval_required' => $needsApproval];
+		$token    = $result['status'] === Registration::STATUS_CONFIRMED
+			? Registration::tokenForApplication($applicationId, $result['uid'])
+			: null;
+		if ($token) {
+			$response += [
+				'access_token' => $token['access_token'],
+				'token_type'   => 'Bearer',
+				'scope'        => $token['scopes'],
+				'created_at'   => strtotime((string) $token['created_at']),
+			];
+		}
+		$this->earlyJsonExit($response);
 	}
 
 	private function confirm(array $request, int $applicationId): never
