@@ -3078,6 +3078,7 @@ $a->strings['Your username: %s'] = 'Twoja nazwa użytkownika: %s';
 $a->strings['The link and the code are valid for %d hours. If you did not create this account, ignore this message and it will be deleted.'] = 'Link i kod są ważne przez %d godz. Jeśli to nie Ty zakładasz to konto, zignoruj tę wiadomość, a konto zostanie usunięte.';
 $a->strings['Confirm your email address for %s'] = 'Potwierdź adres e-mail w serwisie %s';
 $a->strings['Hello %s, thank you for confirming your email address. Your account at %s now waits for approval by an administrator. You will get an email when it is approved.'] = 'Cześć %s, dziękujemy za potwierdzenie adresu e-mail. Twoje konto w serwisie %s czeka teraz na zatwierdzenie przez administratora. Gdy to nastąpi, dostaniesz e-mail.';
+$a->strings['Hello %s, thank you for registering. Your account at %s now waits for approval by an administrator. You will get an email when it is approved.'] = 'Cześć %s, dziękujemy za rejestrację. Twoje konto w serwisie %s czeka teraz na zatwierdzenie przez administratora. Gdy to nastąpi, dostaniesz e-mail.';
 $a->strings['Confirm your email address'] = 'Potwierdź adres e-mail';
 $a->strings['We sent you an email with a link and a code. Open the link, or enter the code below. Your account is activated after that.'] = 'Wysłaliśmy Ci e-mail z linkiem i kodem. Otwórz link albo wpisz kod poniżej. Potem Twoje konto zostanie aktywowane.';
 $a->strings['Open the link from the email we sent you to confirm your address.'] = 'Otwórz link z e-maila, który Ci wysłaliśmy, aby potwierdzić adres.';
