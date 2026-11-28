@@ -97,6 +97,12 @@
 		{{/for}}
 		{{/if}}
 
+		{{if $turnstile_sitekey}}
+		{{* larpnet: Cloudflare Turnstile, checked in Register::larpnetRegister() *}}
+		<div class="cf-turnstile" data-sitekey="{{$turnstile_sitekey}}" data-action="register" style="margin: 1em 0;"></div>
+		<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
+		{{/if}}
+
 		<div id="register-submit-wrapper" class="pull-right">
 			<button type="submit" name="submit" id="register-submit-button" class="btn btn-primary" value="{{$regbutt}}">{{$regbutt}}</button>
 		</div>

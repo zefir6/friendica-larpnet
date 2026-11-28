@@ -181,7 +181,7 @@ return [
 		''     => $apiRoutes,
 		'/1.1' => $apiRoutes,
 		'/v1'  => [
-			'/accounts'                                => [Module\Api\Mastodon\Unimplemented::class,            [        R::POST]], // not supported
+			'/accounts'                                => [Module\Api\Mastodon\LarpnetRegistration::class,       [        R::POST]], // larpnet: native-app registration
 			'/accounts/{id:\d+}'                       => [Module\Api\Mastodon\Accounts::class,                 [R::GET         ]],
 			'/accounts/{id:\d+}/statuses'              => [Module\Api\Mastodon\Accounts\Statuses::class,        [R::GET         ]],
 			'/accounts/{id:\d+}/featured_tags'         => [Module\Api\Mastodon\Accounts\FeaturedTags::class,    [R::GET         ]], // Dummy, not supported
@@ -247,6 +247,7 @@ return [
 			'/instance/peers'                          => [Module\Api\Mastodon\Instance\Peers::class,           [R::GET         ]],
 			'/instance/rules'                          => [Module\Api\Mastodon\Instance\Rules::class,           [R::GET         ]],
 			'/larpnet_push_config'                     => [Module\Api\Mastodon\LarpnetPushConfig::class,        [R::GET         ]],
+			'/larpnet/registration/{action:challenge|confirm|resend}' => [Module\Api\Mastodon\LarpnetRegistration::class, [        R::POST]],
 			'/lists'                                   => [Module\Api\Mastodon\Lists::class,                    [R::GET, R::POST]],
 			'/lists/{id:\d+}'                          => [Module\Api\Mastodon\Lists::class,                    [R::GET, R::PUT, R::DELETE]],
 			'/lists/{id:\d+}/accounts'                 => [Module\Api\Mastodon\Lists\Accounts::class,           [R::GET, R::POST, R::DELETE]],
@@ -672,6 +673,7 @@ return [
 
 	'/randprof'        => [Module\RandomProfile::class,         [R::GET]],
 	'/register'        => [Module\Register::class,              [R::GET, R::POST]],
+	'/register/verify[/{token}]' => [Module\LarpnetRegisterVerify::class, [R::GET, R::POST]],
 	'/robots.txt'      => [Module\RobotsTxt::class,             [R::GET]],
 	'/rsd.xml'         => [Module\ReallySimpleDiscovery::class, [R::GET]],
 	// larpnet: public sitemap for search engines

@@ -85,6 +85,16 @@ if [ -f /var/www/html/index.php ]; then
     src/Module/Home.php \
     src/Util/Network.php \
     src/Module/Register.php \
+    src/Model/LarpnetRegistration.php \
+    src/Model/LarpnetRegistrationRisk.php \
+    src/Util/LarpnetTurnstile.php \
+    src/Security/LarpnetAttestation/Cbor.php \
+    src/Security/LarpnetAttestation/AppAttest.php \
+    src/Security/LarpnetAttestation/PlayIntegrity.php \
+    src/Security/LarpnetAttestation/Attestation.php \
+    src/Module/Api/Mastodon/LarpnetRegistration.php \
+    src/Module/LarpnetRegisterVerify.php \
+    view/templates/larpnet_register_verify.tpl \
     src/Module/Admin/Site.php \
     view/templates/item/compose.tpl \
     view/templates/content/question.tpl \
