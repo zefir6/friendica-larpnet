@@ -1662,6 +1662,43 @@ return [
 			"PRIMARY" => ["uid"],
 		],
 	],
+	"larpnet-registration" => [
+		"comment" => "larpnet: a registration waiting for its email address to be confirmed -- see src/Model/LarpnetRegistration.php. The user row exists (verified=0, blocked=1) until confirmation or expiry",
+		"fields"  => [
+			"uid"            => ["type" => "mediumint unsigned", "not null" => "1", "primary" => "1", "foreign" => ["user" => "uid"], "comment" => "The pending user"],
+			"public-id"      => ["type" => "varchar(64)", "not null" => "1", "default" => "", "comment" => "Opaque id the client confirms the code against"],
+			"token-hash"     => ["type" => "varchar(64)", "not null" => "1", "default" => "", "comment" => "sha256 of the emailed link token"],
+			"code-hash"      => ["type" => "varchar(64)", "not null" => "1", "default" => "", "comment" => "HMAC of the emailed 6-digit code"],
+			"attempts"       => ["type" => "tinyint unsigned", "not null" => "1", "default" => "0", "comment" => "Wrong code entries so far"],
+			"sends"          => ["type" => "tinyint unsigned", "not null" => "1", "default" => "1", "comment" => "Emails sent so far"],
+			"last-sent"      => ["type" => "datetime", "not null" => "1", "default" => DBA::NULL_DATETIME, "comment" => "When the last email went out"],
+			"created"        => ["type" => "datetime", "not null" => "1", "default" => DBA::NULL_DATETIME, "comment" => ""],
+			"expires"        => ["type" => "datetime", "not null" => "1", "default" => DBA::NULL_DATETIME, "comment" => "Unconfirmed accounts are deleted after this"],
+			"needs-approval" => ["type" => "boolean", "not null" => "1", "default" => "0", "comment" => "Goes to the admin approval queue once confirmed"],
+			"note"           => ["type" => "text", "comment" => "Note to the admin, with the automatic check's findings"],
+			"language"       => ["type" => "varchar(32)", "not null" => "1", "default" => "", "comment" => ""],
+			"application-id" => ["type" => "int unsigned", "comment" => "App that registered (native apps), to hand it a token on confirmation"],
+		],
+		"indexes" => [
+			"PRIMARY"   => ["uid"],
+			"public-id" => ["UNIQUE", "public-id"],
+			"token-hash" => ["token-hash"],
+			"expires"   => ["expires"],
+		],
+	],
+	"larpnet-registration-ip" => [
+		"comment" => "larpnet: recent registration attempts per IP (HMAC, never the raw address), for rate limits and the risk score; rows older than a week are purged",
+		"fields"  => [
+			"id"      => ["type" => "int unsigned", "not null" => "1", "extra" => "auto_increment", "primary" => "1", "comment" => ""],
+			"ip-hash" => ["type" => "varchar(64)", "not null" => "1", "default" => "", "comment" => "HMAC of the client IP"],
+			"created" => ["type" => "datetime", "not null" => "1", "default" => DBA::NULL_DATETIME, "comment" => ""],
+		],
+		"indexes" => [
+			"PRIMARY" => ["id"],
+			"ip-hash" => ["ip-hash", "created"],
+			"created" => ["created"],
+		],
+	],
 	"post-searchindex" => [
 		"comment" => "Content for all posts",
 		"fields"  => [

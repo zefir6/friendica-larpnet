@@ -66,7 +66,7 @@ class LarpnetAppLinks extends BaseModule
 	}
 
 	/** @return string[] */
-	private static function androidFingerprints(): array
+	public static function androidFingerprints(): array
 	{
 		$extra = array_map(trim(...), explode(',', (string) DI::config()->get('larpnet', 'android_cert_sha256', '')));
 		$all   = array_merge([self::ANDROID_RELEASE_CERT], $extra);

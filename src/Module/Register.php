@@ -22,9 +22,9 @@ use Friendica\Event\ArrayFilterEvent;
 use Friendica\Model;
 use Friendica\Model\User;
 use Friendica\Util\DateTimeFormat;
+use Friendica\Util\LarpnetTurnstile;
 use Friendica\Util\Network;
 use Friendica\Util\Profiler;
-use Friendica\Util\Proxy;
 use Psr\EventDispatcher\EventDispatcherInterface;
 use Psr\Log\LoggerInterface;
 
@@ -192,7 +192,9 @@ class Register extends BaseModule
 			$acct_list,
 		];
 
-		$ask_password = !DBA::count('contact');
+		// Larpnet: always ask (upstream only asks on a fresh install and emails a generated
+		// password otherwise); the email now carries a confirmation link instead.
+		$ask_password = true;
 
 		// Retrieve system messages to display on the registration page
 		$notices = DI::sysmsg()->flushNotices();
@@ -234,8 +236,8 @@ class Register extends BaseModule
 			'$addrlabel'             => DI::l10n()->t('Your Email Address (initial information will be sent there, so this must be a valid address):'),
 			'$addrlabel2'            => DI::l10n()->t('Please repeat your e-mail address:'),
 			'$ask_password'          => $ask_password,
-			'$password1'             => ['password1', DI::l10n()->t('New Password:'), '', DI::l10n()->t('Leave empty for an auto generated password.')],
-			'$password2'             => ['confirm', DI::l10n()->t('Confirm:'), '', ''],
+			'$password1'             => ['password1', DI::l10n()->t('New Password:'), '', '', DI::l10n()->t('Required'), 'autocomplete="new-password"'],
+			'$password2'             => ['confirm', DI::l10n()->t('Confirm:'), '', '', DI::l10n()->t('Required'), 'autocomplete="new-password"'],
 			'$nickdesc'              => DI::l10n()->t('Usernames must begin with a text character. Your handle on this site will then be "<strong>username@%s</strong>".', DI::baseUrl()->getHost()),
 			'$nicklabel'             => DI::l10n()->t('Choose a username: '),
 			'$photo'                 => $photo,
@@ -250,6 +252,7 @@ class Register extends BaseModule
 			'$appsh'                 => DI::l10n()->t('Larpnet on your phone'),
 			'$appst'                 => DI::l10n()->t('Apps for iPhone and Android, and how to add Larpnet to your home screen:'),
 			'$appsurl'               => 'https://info.larpnet.pl/#smartfon',
+			'$turnstile_sitekey'     => LarpnetTurnstile::isEnabled() && !DI::userSession()->getLocalUserId() ? LarpnetTurnstile::siteKey() : '',
 			'$importh'               => DI::l10n()->t('Import'),
 			'$importt'               => DI::l10n()->t('Import your profile to this friendica instance'),
 			'$showtoslink'           => DI::config()->get('system', 'tosdisplay'),
@@ -390,6 +393,14 @@ class Register extends BaseModule
 			$verified = 0;
 		}
 
+		// Larpnet: new accounts (not additional ones) go through the anti-spam checks and email
+		// confirmation instead of being created active (larpnetRegister() never returns). The
+		// upstream OPEN/APPROVE handling that used to follow User::create() below is gone:
+		// LarpnetRegistration covers both, after the email is confirmed.
+		if (!$additional_account) {
+			$this->larpnetRegister($post, $policy, $domainApproval, $regdata);
+		}
+
 		$post['blocked']  = $blocked;
 		$post['verified'] = $verified;
 		$post['language'] = L10n::detectLanguage($_SERVER, $_GET, DI::config()->get('system', 'language'));
@@ -410,164 +421,151 @@ class Register extends BaseModule
 			Worker::add(Worker::PRIORITY_LOW, 'Directory', $url);
 		}
 
-		if ($additional_account) {
-			if (!empty($post['register_type'])) {
-				switch ($post['register_type']) {
-					case User::PERSONAL:
-						$acct_type = User::ACCOUNT_TYPE_PERSON;
-						$acct_flag = User::PAGE_FLAGS_NORMAL;
-						break;
-					case User::SOAPBOX:
-						$acct_type = User::ACCOUNT_TYPE_PERSON;
-						$acct_flag = User::PAGE_FLAGS_SOAPBOX;
-						break;
-					case User::LOVEALL:
-						$acct_type = User::ACCOUNT_TYPE_PERSON;
-						$acct_flag = User::PAGE_FLAGS_FREELOVE;
-						break;
-					case User::ORGPAGE:
-						$acct_type = User::ACCOUNT_TYPE_ORGANISATION;
-						$acct_flag = User::PAGE_FLAGS_NORMAL;
-						break;
-					case User::NEWSPAGE:
-						$acct_type = User::ACCOUNT_TYPE_NEWS;
-						$acct_flag = User::PAGE_FLAGS_NORMAL;
-						break;
-					case User::PUBGROUP:
-						$acct_type = User::ACCOUNT_TYPE_COMMUNITY;
-						$acct_flag = User::PAGE_FLAGS_COMMUNITY;
-						break;
-					case User::RESGROUP:
-						$acct_type = User::ACCOUNT_TYPE_COMMUNITY;
-						$acct_flag = User::PAGE_FLAGS_COMM_MAN;
-						break;
-					case User::PRIGROUP:
-						$acct_type = User::ACCOUNT_TYPE_COMMUNITY;
-						$acct_flag = User::PAGE_FLAGS_PRVGROUP;
-						break;
-					default:
-						$acct_type = User::ACCOUNT_TYPE_PERSON;
-						$acct_flag = User::PAGE_FLAGS_NORMAL;
-				};
-			} else {
-				$acct_type = User::ACCOUNT_TYPE_PERSON;
-				$acct_flag = User::PAGE_FLAGS_NORMAL;
-			}
-
-			DBA::update('user', ['parent-uid' => DI::userSession()->getLocalUserId(), 'account-type' => $acct_type, 'page-flags' => $acct_flag], ['uid' => $user['uid']]);
-			DI::sysmsg()->addInfo(DI::l10n()->t('The additional account was created.'));
-			DI::baseUrl()->redirect('delegation');
+		// Larpnet: only additional accounts get here (see larpnetRegister() above).
+		if (!empty($post['register_type'])) {
+			switch ($post['register_type']) {
+				case User::PERSONAL:
+					$acct_type = User::ACCOUNT_TYPE_PERSON;
+					$acct_flag = User::PAGE_FLAGS_NORMAL;
+					break;
+				case User::SOAPBOX:
+					$acct_type = User::ACCOUNT_TYPE_PERSON;
+					$acct_flag = User::PAGE_FLAGS_SOAPBOX;
+					break;
+				case User::LOVEALL:
+					$acct_type = User::ACCOUNT_TYPE_PERSON;
+					$acct_flag = User::PAGE_FLAGS_FREELOVE;
+					break;
+				case User::ORGPAGE:
+					$acct_type = User::ACCOUNT_TYPE_ORGANISATION;
+					$acct_flag = User::PAGE_FLAGS_NORMAL;
+					break;
+				case User::NEWSPAGE:
+					$acct_type = User::ACCOUNT_TYPE_NEWS;
+					$acct_flag = User::PAGE_FLAGS_NORMAL;
+					break;
+				case User::PUBGROUP:
+					$acct_type = User::ACCOUNT_TYPE_COMMUNITY;
+					$acct_flag = User::PAGE_FLAGS_COMMUNITY;
+					break;
+				case User::RESGROUP:
+					$acct_type = User::ACCOUNT_TYPE_COMMUNITY;
+					$acct_flag = User::PAGE_FLAGS_COMM_MAN;
+					break;
+				case User::PRIGROUP:
+					$acct_type = User::ACCOUNT_TYPE_COMMUNITY;
+					$acct_flag = User::PAGE_FLAGS_PRVGROUP;
+					break;
+				default:
+					$acct_type = User::ACCOUNT_TYPE_PERSON;
+					$acct_flag = User::PAGE_FLAGS_NORMAL;
+			};
+		} else {
+			$acct_type = User::ACCOUNT_TYPE_PERSON;
+			$acct_flag = User::PAGE_FLAGS_NORMAL;
 		}
 
-		$using_invites = DI::config()->get('system', 'invitation_only');
-		$num_invites   = DI::config()->get('system', 'number_invites');
-		$invite_id     = (!empty($_POST['invite_id']) ? trim((string) $_POST['invite_id']) : '');
+		DBA::update('user', ['parent-uid' => DI::userSession()->getLocalUserId(), 'account-type' => $acct_type, 'page-flags' => $acct_flag], ['uid' => $user['uid']]);
+		DI::sysmsg()->addInfo(DI::l10n()->t('The additional account was created.'));
+		DI::baseUrl()->redirect('delegation');
+	}
 
-		if ($policy === self::OPEN) {
-			if ($using_invites && $invite_id) {
-				Model\Register::deleteByHash($invite_id);
-				DI::pConfig()->set($user['uid'], 'system', 'invites_remaining', $num_invites);
+	/**
+	 * Larpnet: Cloudflare Turnstile, the form-timing check and the risk score
+	 * (Model\LarpnetRegistrationRisk), then an unconfirmed account and the confirmation email
+	 * (Model\LarpnetRegistration). Sends the person on to /register/verify.
+	 */
+	private function larpnetRegister(array $post, int $policy, bool $domainApproval, array $regdata): never
+	{
+		$retry = 'register?' . http_build_query($regdata);
+		$ip    = (string) ($_SERVER['REMOTE_ADDR'] ?? '');
+
+		if (empty($post['password1']) || ($post['password1'] ?? '') !== ($post['confirm'] ?? '')) {
+			DI::sysmsg()->addNotice(empty($post['password1'])
+				? DI::l10n()->t('Please choose a password.')
+				: DI::l10n()->t('Passwords do not match. Password unchanged.'));
+			DI::baseUrl()->redirect($retry);
+		}
+
+		$note = trim((string) ($_POST['permonlybox'] ?? ''));
+		if ($note === '' && $policy === self::APPROVE && !$domainApproval) {
+			DI::sysmsg()->addNotice(DI::l10n()->t('You have to leave a request note for the admin.'));
+			DI::baseUrl()->redirect($retry);
+		}
+
+		$extra         = [];
+		$forceApproval = false;
+		if (LarpnetTurnstile::isEnabled()) {
+			$check = LarpnetTurnstile::verify((string) ($_POST['cf-turnstile-response'] ?? ''), $ip);
+			if ($check === LarpnetTurnstile::RESULT_FAILED) {
+				Model\LarpnetRegistration::recordAttempt($ip);
+				DI::sysmsg()->addNotice(DI::l10n()->t('The check that you are not a bot failed. Please try again.'));
+				DI::baseUrl()->redirect($retry);
 			}
-
-			// Only send a password mail when the password wasn't manually provided
-			if (empty($_POST['password1']) || empty($_POST['confirm'])) {
-				$res = Model\User::sendRegisterOpenEmail(
-					DI::l10n()->withLang($post['language']),
-					$user,
-					DI::config()->get('config', 'sitename'),
-					$base_url,
-					$result['password'],
-				);
-
-				if ($res) {
-					DI::sysmsg()->addInfo(DI::l10n()->t('Registration successful. Please check your email for further instructions.'));
-					if (DI::config()->get('system', 'register_notification')) {
-						$this->sendNotification($user, 'SYSTEM_REGISTER_NEW');
-					}
-					DI::baseUrl()->redirect();
-				} else {
-					DI::sysmsg()->addNotice(
-						DI::l10n()->t(
-							'Failed to send email message. Here your accout details:<br> login: %s<br> password: %s<br><br>You can change your password after login.',
-							$user['email'],
-							$result['password'],
-						),
-					);
-				}
-			} else {
-				DI::sysmsg()->addInfo(DI::l10n()->t('Registration successful.'));
-				if (DI::config()->get('system', 'register_notification')) {
-					$this->sendNotification($user, 'SYSTEM_REGISTER_NEW');
-				}
-				DI::baseUrl()->redirect();
+			if ($check === LarpnetTurnstile::RESULT_UNAVAILABLE) {
+				$forceApproval = true;
+				$extra[]       = [0, 'Turnstile unavailable, sent to approval'];
 			}
-		} elseif ($policy === self::APPROVE) {
-			if (!User::getAdminEmailList()) {
-				$this->logger->critical('Registration policy is set to APPROVE but no admin email address has been set in config.admin_email');
-				DI::sysmsg()->addNotice(DI::l10n()->t('Your registration can not be processed.'));
-				DI::baseUrl()->redirect();
-			}
+		}
 
-			$note = trim((string) ($_POST['permonlybox'] ?? ''));
-			// Check if the note to the admin is actually filled out. Optional for a
-			// domain-triggered approval, where the form shows it as optional.
-			if ($note === '' && $domainApproval) {
-				$note = DI::l10n()->t('(No note. The email domain is outside the allowed list.)');
-			} elseif ($note === '') {
-				DI::sysmsg()->addNotice(DI::l10n()->t('You have to leave a request note for the admin.')
-					. DI::l10n()->t('Your registration can not be processed.'));
+		// The form's security token starts with the time the form was rendered.
+		$rendered = (int) strtok((string) ($_POST['form_security_token'] ?? ''), '.');
 
-				$this->baseUrl->redirect('register');
-			}
+		$risk = Model\LarpnetRegistrationRisk::assess([
+			'username' => (string) ($post['username'] ?? ''),
+			'nickname' => (string) ($post['nickname'] ?? ''),
+			'email'    => (string) ($post['email'] ?? ''),
+			'note'     => $note,
+			'ip'       => $ip,
+			'country'  => Model\LarpnetRegistrationRisk::requestCountry(),
+			'elapsed'  => $rendered > 0 ? time() - $rendered : 0,
+			'extra'    => $extra,
+		]);
 
-			try {
-				Model\Register::createForApproval($user['uid'], DI::config()->get('system', 'language'), $note);
-			} catch (\Throwable) {
-				$this->logger->error('Unable to create a `register` record.', ['user' => $user]);
-				DI::sysmsg()->addNotice(DI::l10n()->t('An internal error occured.')
-					. DI::l10n()->t('Your registration can not be processed.'));
-				$this->baseUrl->redirect('register');
-			}
+		if ($risk->reject) {
+			Model\LarpnetRegistration::recordAttempt($ip);
+			$this->logger->notice('larpnet registration: refused by the automatic check', ['nickname' => $post['nickname'] ?? '', 'signals' => $risk->signals]);
+			DI::sysmsg()->addNotice(DI::l10n()->t('Your registration can not be processed.') . ' ' . DI::l10n()->t('Please try again in a moment.'));
+			DI::baseUrl()->redirect($retry);
+		}
 
-			// invite system
-			if ($using_invites && $invite_id) {
-				Model\Register::deleteByHash($invite_id);
-				DI::pConfig()->set($user['uid'], 'system', 'invites_remaining', $num_invites);
-			}
-
-			// send notification to the admin
-			$this->sendNotification($user, 'SYSTEM_REGISTER_REQUEST');
-
-			// send notification to the user, that the registration is pending
-			Model\User::sendRegisterPendingEmail(
-				$user,
-				DI::config()->get('config', 'sitename'),
-				$base_url,
-				$result['password'],
-			);
-
-			DI::sysmsg()->addInfo(DI::l10n()->t('Your registration is pending approval by the site owner.'));
+		$needsApproval = $policy === self::APPROVE || $domainApproval || $risk->needsApproval || $forceApproval;
+		if ($needsApproval && !User::getAdminEmailList()) {
+			$this->logger->critical('Registration needs approval but no admin email address has been set in config.admin_email');
+			DI::sysmsg()->addNotice(DI::l10n()->t('Your registration can not be processed.'));
 			DI::baseUrl()->redirect();
 		}
+		if ($note === '' && $domainApproval) {
+			$note = DI::l10n()->t('(No note. The email domain is outside the allowed list.)');
+		}
+
+		try {
+			$result = Model\LarpnetRegistration::createPending(
+				$post,
+				$needsApproval,
+				trim($note . "\n\n" . $risk->summary()),
+				L10n::detectLanguage($_SERVER, $_GET, DI::config()->get('system', 'language')),
+			);
+		} catch (\Exception $e) {
+			DI::sysmsg()->addNotice($e->getMessage());
+			DI::baseUrl()->redirect($retry);
+		}
+
+		// Only created accounts and refusals count towards the per-IP limit, not form errors
+		// (nickname taken, weak password), so a person fixing a typo isn't penalised.
+		Model\LarpnetRegistration::recordAttempt($ip);
+		$this->logger->info('larpnet registration: created, waiting for email confirmation', ['uid' => $result['user']['uid'], 'approval' => $needsApproval, 'score' => $risk->score]);
+
+		$invite_id = trim((string) ($_POST['invite_id'] ?? ''));
+		if (DI::config()->get('system', 'invitation_only') && $invite_id) {
+			Model\Register::deleteByHash($invite_id);
+			DI::pConfig()->set($result['user']['uid'], 'system', 'invites_remaining', DI::config()->get('system', 'number_invites'));
+		}
+
+		DI::session()->set(LarpnetRegisterVerify::SESSION_KEY, $result['public_id']);
+		DI::baseUrl()->redirect('register/verify');
 	}
 
-	private function sendNotification(array $user, string $event)
-	{
-		foreach (User::getAdminListForEmailing(['uid', 'language', 'email']) as $admin) {
-			DI::notify()->createFromArray([
-				'type'                      => Model\Notification\Type::SYSTEM,
-				'event'                     => $event,
-				'uid'                       => $admin['uid'],
-				'link'                      => DI::baseUrl() . '/moderation/users/',
-				'source_name'               => $user['username'],
-				'source_mail'               => $user['email'],
-				'source_nick'               => $user['nickname'],
-				'source_link'               => DI::baseUrl() . '/moderation/users/',
-				'source_photo'              => User::getAvatarUrl($user, Proxy::SIZE_THUMB),
-				'show_in_notification_page' => false,
-			]);
-		}
-	}
 	public static function getPolicy(): int
 	{
 		$admins = User::getAdminList(['login_date']);

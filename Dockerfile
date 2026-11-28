@@ -335,6 +335,16 @@ COPY src/Module/LarpnetOpenLink.php                          /usr/src/friendica/
 COPY src/Module/Profile/Profile.php                          /usr/src/friendica/src/Module/Profile/Profile.php
 COPY src/Module/Profile/Conversations.php                    /usr/src/friendica/src/Module/Profile/Conversations.php
 COPY src/Module/Register.php                                 /usr/src/friendica/src/Module/Register.php
+COPY src/Model/LarpnetRegistration.php                      /usr/src/friendica/src/Model/LarpnetRegistration.php
+COPY src/Model/LarpnetRegistrationRisk.php                  /usr/src/friendica/src/Model/LarpnetRegistrationRisk.php
+COPY src/Util/LarpnetTurnstile.php                          /usr/src/friendica/src/Util/LarpnetTurnstile.php
+COPY src/Security/LarpnetAttestation/Cbor.php               /usr/src/friendica/src/Security/LarpnetAttestation/Cbor.php
+COPY src/Security/LarpnetAttestation/AppAttest.php          /usr/src/friendica/src/Security/LarpnetAttestation/AppAttest.php
+COPY src/Security/LarpnetAttestation/PlayIntegrity.php      /usr/src/friendica/src/Security/LarpnetAttestation/PlayIntegrity.php
+COPY src/Security/LarpnetAttestation/Attestation.php        /usr/src/friendica/src/Security/LarpnetAttestation/Attestation.php
+COPY src/Module/Api/Mastodon/LarpnetRegistration.php        /usr/src/friendica/src/Module/Api/Mastodon/LarpnetRegistration.php
+COPY src/Module/LarpnetRegisterVerify.php                   /usr/src/friendica/src/Module/LarpnetRegisterVerify.php
+COPY view/templates/larpnet_register_verify.tpl             /usr/src/friendica/view/templates/larpnet_register_verify.tpl
 COPY src/Module/Admin/Site.php                               /usr/src/friendica/src/Module/Admin/Site.php
 COPY view/templates/item/compose.tpl                         /usr/src/friendica/view/templates/item/compose.tpl
 COPY view/templates/content/question.tpl                     /usr/src/friendica/view/templates/content/question.tpl
