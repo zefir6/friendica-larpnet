@@ -132,16 +132,14 @@
   }
 }
 
-/* The page's "back to top" arrow (style.css, bottom-right) sits under the
- * bubble; lift it above the bubble, keeping the same right edge. */
+/* The page's "back to top" button (style.css) has the bubble's size and
+ * corner; stack it 12px above the bubble, right edges aligned. */
 body:has(#larpnet-chat-bubble) #back-to-top {
-  right: 24px;
   bottom: 88px;
 }
 
 @media (max-width: 480px) {
   body:has(#larpnet-chat-bubble) #back-to-top {
-    right: 16px;
     bottom: 80px;
   }
 }

@@ -211,7 +211,7 @@ if ($minimal) {
 				</div><!--row-->
 			</div><!-- container -->
 
-			<div id="back-to-top" title="<?php echo DI::l10n()->t('Back to top')?>">⇧</div>
+			<div id="back-to-top" title="<?php echo DI::l10n()->t('Back to top')?>"><i class="ri ri-arrow-up-line" aria-hidden="true"></i></div>
 		</main>
 
 		<footer>
