@@ -30,12 +30,12 @@ use Friendica\Module\BaseApi;
  */
 class LarpnetLinkedAccounts extends BaseApi
 {
-	protected function rawContent(array $request = [])
+	protected function rawContent(array $request = []): never
 	{
 		$this->checkAllowedScope(self::SCOPE_READ);
 		$uid = self::getCurrentUserID();
 
-		$this->earlyJsonExit(array_map(fn (array $user) => $this->entry($user), LarpnetLinkedAccount::forUser($uid)));
+		$this->earlyJsonExit(array_map($this->entry(...), LarpnetLinkedAccount::forUser($uid)));
 	}
 
 	protected function post(array $request = [])
