@@ -131,3 +131,21 @@
     border-radius: 0;
   }
 }
+
+/* The page's "back to top" arrow (style.css, bottom-right) sits under the
+ * bubble; lift it above the bubble, keeping the same right edge. */
+body:has(#larpnet-chat-bubble) #back-to-top {
+  right: 24px;
+  bottom: 88px;
+}
+
+@media (max-width: 480px) {
+  body:has(#larpnet-chat-bubble) #back-to-top {
+    right: 16px;
+    bottom: 80px;
+  }
+}
+
+body.lnc-app-banner-shown:has(#larpnet-chat-bubble) #back-to-top {
+  bottom: calc(var(--lnc-app-banner-h, 64px) + 80px);
+}
