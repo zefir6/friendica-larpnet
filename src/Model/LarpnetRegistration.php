@@ -36,6 +36,7 @@ final class LarpnetRegistration
 	public const MAX_ATTEMPTS     = 5;
 	public const MAX_SENDS        = 4;
 	public const RESEND_SECONDS   = 60;
+	public const CLAIM_DAYS       = 30;
 	private const IP_HISTORY_DAYS = 7;
 
 	public const STATUS_CONFIRMED        = 'confirmed';
@@ -98,7 +99,11 @@ final class LarpnetRegistration
 	 * platform proof (Play Integrity / App Attest) stands in for it. The account is active at
 	 * once, or -- when $needsApproval -- goes straight to the admin approval queue.
 	 *
-	 * @return array{user: array, status: string, uid: int, application-id: int|null}
+	 * When it goes to approval, the result carries a `claim`: a one-time secret the app keeps and
+	 * trades for its access token through claim() once an admin approved the account, so the
+	 * person never has to log in through the browser.
+	 *
+	 * @return array{user: array, status: string, uid: int, application-id: int|null, claim?: string}
 	 * @throws \Exception User::create()'s validation errors (user-facing messages)
 	 */
 	public static function createFromApp(array $data, bool $needsApproval, string $note, string $language, int $applicationId): array
@@ -111,13 +116,68 @@ final class LarpnetRegistration
 
 		$user = User::create($data)['user'];
 
-		return ['user' => $user] + self::complete([
+		$result = ['user' => $user] + self::complete([
 			'uid'            => $user['uid'],
 			'needs-approval' => $needsApproval,
 			'note'           => $note,
 			'language'       => $language,
 			'application-id' => $applicationId,
 		], false);
+
+		if ($result['status'] === self::STATUS_APPROVAL_PENDING) {
+			$claim = Strings::getRandomHex(64);
+			DI::pConfig()->set($user['uid'], 'larpnet', 'registration_claim', hash('sha256', $claim));
+			DI::pConfig()->set($user['uid'], 'larpnet', 'registration_claim_app', (string) $applicationId);
+			DI::pConfig()->set($user['uid'], 'larpnet', 'registration_claim_created', (string) time());
+			$result['claim'] = $claim;
+		}
+
+		return $result;
+	}
+
+	/**
+	 * Trades the claim from createFromApp() for the app's access token once the account is
+	 * approved. Only the app that registered can use it (it also holds that app's client
+	 * secret), only once, and for CLAIM_DAYS.
+	 *
+	 * @return array{status: string, token?: array}
+	 *   confirmed (with token), approval_pending, or expired (unknown, used, denied, too old)
+	 */
+	public static function claim(string $claim, int $applicationId): array
+	{
+		if (!preg_match('/^[0-9a-f]{64}$/', $claim)) {
+			return ['status' => self::STATUS_EXPIRED];
+		}
+
+		$row = DBA::selectFirst('pconfig', ['uid'], ['cat' => 'larpnet', 'k' => 'registration_claim', 'v' => hash('sha256', $claim)]);
+		if (!DBA::isResult($row)) {
+			return ['status' => self::STATUS_EXPIRED];
+		}
+
+		$uid     = (int) $row['uid'];
+		$user    = DBA::selectFirst('user', ['verified', 'blocked', 'account_removed', 'account_expired'], ['uid' => $uid]);
+		$app     = (int) DI::pConfig()->get($uid, 'larpnet', 'registration_claim_app');
+		$created = (int) DI::pConfig()->get($uid, 'larpnet', 'registration_claim_created');
+		if (!DBA::isResult($user) || $user['account_removed'] || $user['account_expired']
+			|| $app !== $applicationId || $created < time() - self::CLAIM_DAYS * 86400) {
+			self::dropClaim($uid);
+			return ['status' => self::STATUS_EXPIRED];
+		}
+
+		if ($user['blocked'] || !$user['verified']) {
+			return ['status' => self::STATUS_APPROVAL_PENDING];
+		}
+
+		self::dropClaim($uid);
+		$token = self::tokenForApplication($applicationId, $uid);
+		return $token ? ['status' => self::STATUS_CONFIRMED, 'token' => $token] : ['status' => self::STATUS_EXPIRED];
+	}
+
+	private static function dropClaim(int $uid): void
+	{
+		foreach (['registration_claim', 'registration_claim_app', 'registration_claim_created'] as $key) {
+			DI::pConfig()->delete($uid, 'larpnet', $key);
+		}
 	}
 
 	/**
