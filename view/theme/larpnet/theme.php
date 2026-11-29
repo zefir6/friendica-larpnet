@@ -113,6 +113,8 @@ function larpnet_nav_labels(array &$nav_info): void
 	if (!empty($nav_info['nav']['directory'])) {
 		$nav_info['nav']['directory'][4] = DI::l10n()->t(LARPNET_NAV_LABEL_DIRECTORY);
 	}
+	// Store links in the user menu (nav.tpl's "Aplikacje").
+	$nav_info['nav']['larpnet_apps'] = \Friendica\Content\LarpnetApps::links();
 }
 
 // ---------------------------------------------------------------------------
@@ -321,11 +323,11 @@ JS;
 	DI::page()->registerFooterScript(larpnet_theme_asset('js/push.js'));
 }
 
-// Native apps, offered to phone browsers by larpnet_app_banner_head().
-const LARPNET_APP_STORE_ID    = '6809194485';
-const LARPNET_APP_STORE_URL   = 'https://apps.apple.com/pl/app/larpnet/id6809194485';
-// Not public on Google Play yet: the testing opt-in, same link as info.larpnet.pl.
-const LARPNET_ANDROID_APP_URL = 'https://play.google.com/apps/testing/pl.larpnet.android';
+// Native apps, offered to phone browsers by larpnet_app_banner_head(); the
+// URLs live in src/Content/LarpnetApps.php (login.tpl needs them too).
+const LARPNET_APP_STORE_ID    = \Friendica\Content\LarpnetApps::APP_STORE_ID;
+const LARPNET_APP_STORE_URL   = \Friendica\Content\LarpnetApps::IOS_URL;
+const LARPNET_ANDROID_APP_URL = \Friendica\Content\LarpnetApps::ANDROID_URL;
 
 /**
  * Suggests the native apps to phone browsers: Safari on iPhone/iPad gets its
