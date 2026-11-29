@@ -25,6 +25,7 @@ use Friendica\Util\DateTimeFormat;
 use Friendica\Util\LarpnetTurnstile;
 use Friendica\Util\Network;
 use Friendica\Util\Profiler;
+use Friendica\Util\Strings;
 use Psr\EventDispatcher\EventDispatcherInterface;
 use Psr\Log\LoggerInterface;
 
@@ -105,6 +106,12 @@ class Register extends BaseModule
 				DI::sysmsg()->addNotice(DI::l10n()->t('This site has exceeded the number of allowed daily account registrations. Please try again tomorrow.'));
 				return '';
 			}
+		}
+
+		// Larpnet: a logged-in person creating a group or page gets a short form of its own
+		// instead of the signup form (which also lost upstream's account-type field).
+		if (DI::userSession()->getLocalUserId() && isset(self::LARPNET_LINKED_TYPES[$_GET['type'] ?? ''])) {
+			return $this->larpnetLinkedAccountForm($_GET['type']);
 		}
 
 		$username   = $_REQUEST['username']   ?? '';
@@ -287,6 +294,11 @@ class Register extends BaseModule
 
 		$post = $eventData['post'];
 
+		// Larpnet: the short group / page form (larpnetLinkedAccountForm()).
+		if (DI::userSession()->getLocalUserId() && !empty($post['larpnet_linked'])) {
+			$this->larpnetCreateLinkedAccount($post);
+		}
+
 		$additional_account = false;
 		$regdata            = ['type' => $post['register_type'], 'nickname' => $post['nickname'], 'username' => $post['username']];
 
@@ -467,6 +479,133 @@ class Register extends BaseModule
 
 		DBA::update('user', ['parent-uid' => DI::userSession()->getLocalUserId(), 'account-type' => $acct_type, 'page-flags' => $acct_flag], ['uid' => $user['uid']]);
 		DI::sysmsg()->addInfo(DI::l10n()->t('The additional account was created.'));
+		DI::baseUrl()->redirect('delegation');
+	}
+
+	/**
+	 * Larpnet: the account types the short "new group / new page" form offers, by
+	 * register type => [page-flags, account-type, form].
+	 */
+	private const LARPNET_LINKED_TYPES = [
+		User::PUBGROUP => [User::PAGE_FLAGS_COMMUNITY, User::ACCOUNT_TYPE_COMMUNITY, 'group'],
+		User::RESGROUP => [User::PAGE_FLAGS_COMM_MAN, User::ACCOUNT_TYPE_COMMUNITY, 'group'],
+		User::PRIGROUP => [User::PAGE_FLAGS_PRVGROUP, User::ACCOUNT_TYPE_COMMUNITY, 'group'],
+		User::ORGPAGE  => [User::PAGE_FLAGS_NORMAL, User::ACCOUNT_TYPE_ORGANISATION, 'page'],
+		User::NEWSPAGE => [User::PAGE_FLAGS_NORMAL, User::ACCOUNT_TYPE_NEWS, 'page'],
+	];
+
+	/**
+	 * Larpnet: "Nowa grupa" / "Nowa strona" -- name, address and kind only. It becomes an
+	 * account linked to the logged-in person (parent-uid), used by switching to it, with no
+	 * password of its own.
+	 */
+	private function larpnetLinkedAccountForm(string $type): string
+	{
+		$l10n = DI::l10n();
+		$host = DI::baseUrl()->getHost();
+		$form = self::LARPNET_LINKED_TYPES[$type][2];
+
+		if ($form === 'group') {
+			$texts = [
+				'title'   => $l10n->t('New group'),
+				'intro'   => $l10n->t('A group has its own address on Larpnet. People follow it and its posts reach every member. You manage it from your own account.'),
+				'name'    => $l10n->t('Group name'),
+				'example' => $l10n->t('For example: Larpy we Wrocławiu'),
+				'address' => $l10n->t('Group address'),
+				'kind'    => $l10n->t('Who can join'),
+				'submit'  => $l10n->t('Create group'),
+			];
+			$kinds = [
+				[User::PUBGROUP, $l10n->t('Anyone'), $l10n->t('Anyone who follows the group becomes a member and can post.')],
+				[User::RESGROUP, $l10n->t('People you accept'), $l10n->t('You accept each new member. Posts are public.')],
+				[User::PRIGROUP, $l10n->t('Private'), $l10n->t('You accept each new member. Only members see the posts.')],
+			];
+		} else {
+			$texts = [
+				'title'   => $l10n->t('New page'),
+				'intro'   => $l10n->t('A page has its own address on Larpnet, for a larp, a team or an organisation. People follow it, and you post as the page from your own account.'),
+				'name'    => $l10n->t('Page name'),
+				'example' => $l10n->t('For example: Stowarzyszenie Larpowe Dragonia'),
+				'address' => $l10n->t('Page address'),
+				'kind'    => $l10n->t('Kind of page'),
+				'submit'  => $l10n->t('Create page'),
+			];
+			$kinds = [
+				[User::ORGPAGE, $l10n->t('Organisation page'), $l10n->t('A profile for a larp, team or organisation. People follow it and can write to it.')],
+				[User::NEWSPAGE, $l10n->t('Announcements'), $l10n->t('An announcements channel. People follow it and get its posts.')],
+			];
+		}
+
+		foreach ($kinds as &$kind) {
+			$kind[] = $kind[0] === $type;
+		}
+
+		return Renderer::replaceMacros(Renderer::getMarkupTemplate('register_linked.tpl'), [
+			'$notices'             => DI::sysmsg()->flushNotices(),
+			'$form_security_token' => BaseModule::getFormSecurityToken('register'),
+			'$title'               => $texts['title'],
+			'$intro'               => $texts['intro'],
+			'$name'                => ['username', $texts['name'], $_GET['username'] ?? '', $texts['example'], $l10n->t('Required'), 'autofocus maxlength="60"'],
+			'$nickname'            => ['nickname', $texts['address'], $_GET['nickname'] ?? '', $l10n->t('Lowercase letters, digits and _. The address will be @name@%s', $host), $l10n->t('Required'), 'maxlength="60" autocapitalize="none" pattern="[a-zA-Z0-9_]+"'],
+			'$kind_label'          => $texts['kind'],
+			'$kinds'               => $kinds,
+			'$submit'              => $texts['submit'],
+		]);
+	}
+
+	/**
+	 * Larpnet: creates the group or page from larpnetLinkedAccountForm(), with the parent's
+	 * email and a random password nobody needs (it's reached through account switching).
+	 */
+	private function larpnetCreateLinkedAccount(array $post): never
+	{
+		// post() has checked the form token already.
+		$parentUid = (int) DI::userSession()->getLocalUserId();
+		$type      = (string) ($post['register_type'] ?? '');
+		if (!isset(self::LARPNET_LINKED_TYPES[$type])) {
+			DI::sysmsg()->addNotice(DI::l10n()->t('Please choose a type.'));
+			DI::baseUrl()->redirect('register?' . http_build_query(['type' => User::PUBGROUP, 'username' => $post['username'] ?? '', 'nickname' => $post['nickname'] ?? '']));
+		}
+		[$pageFlags, $accountType, $form] = self::LARPNET_LINKED_TYPES[$type];
+
+		$nickname = strtolower(trim((string) ($post['nickname'] ?? '')));
+		$retry    = 'register?' . http_build_query(['type' => $type, 'username' => $post['username'] ?? '', 'nickname' => $nickname]);
+
+		$parent = DBA::selectFirst('user', ['email', 'parent-uid'], ['uid' => $parentUid]);
+		if (!DBA::isResult($parent) || !empty($parent['parent-uid'])) {
+			DI::sysmsg()->addNotice(DI::l10n()->t('Only parent users can create additional accounts.'));
+			DI::baseUrl()->redirect('network');
+		}
+
+		$password = Strings::getRandomHex(32);
+		try {
+			$result = Model\User::create([
+				'username'       => trim((string) ($post['username'] ?? '')),
+				'nickname'       => $nickname,
+				'email'          => $parent['email'],
+				'password1'      => $password,
+				'confirm'        => $password,
+				'verified'       => true,
+				'blocked'        => false,
+				'ignore_invites' => true,
+				'larpnet_linked' => true,
+				'language'       => L10n::detectLanguage($_SERVER, $_GET, DI::config()->get('system', 'language')),
+			]);
+		} catch (\Exception $e) {
+			DI::sysmsg()->addNotice($e->getMessage());
+			DI::baseUrl()->redirect($retry);
+		}
+
+		DBA::update(
+			'user',
+			['parent-uid' => $parentUid, 'account-type' => $accountType, 'page-flags' => $pageFlags],
+			['uid'        => $result['user']['uid']],
+		);
+
+		$nick = $result['user']['nickname'];
+		DI::sysmsg()->addInfo($form === 'group'
+			? DI::l10n()->t('The group @%s was created. Switch to it below to add a photo and a description.', $nick)
+			: DI::l10n()->t('The page @%s was created. Switch to it below to add a photo and a description.', $nick));
 		DI::baseUrl()->redirect('delegation');
 	}
 

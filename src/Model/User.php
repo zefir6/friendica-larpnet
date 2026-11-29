@@ -1285,7 +1285,8 @@ class User
 		}
 
 		// So now we are just looking for a space in the display name.
-		$loose_reg = DI::config()->get('system', 'no_regfullname');
+		// Larpnet: group and page names (Register::larpnetCreateLinkedAccount()) needn't look like "First Last".
+		$loose_reg = DI::config()->get('system', 'no_regfullname') || !empty($data['larpnet_linked']);
 		if (!$loose_reg) {
 			$username = mb_convert_case((string) $username, MB_CASE_TITLE, 'UTF-8');
 			if (!str_contains($username, ' ')) {
