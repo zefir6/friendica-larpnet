@@ -563,7 +563,8 @@ class Register extends BaseModule
 		$parentUid = (int) DI::userSession()->getLocalUserId();
 		$type      = (string) ($post['register_type'] ?? '');
 		if (!isset(self::LARPNET_LINKED_TYPES[$type])) {
-			$type = User::PUBGROUP;
+			DI::sysmsg()->addNotice(DI::l10n()->t('Please choose a type.'));
+			DI::baseUrl()->redirect('register?' . http_build_query(['type' => User::PUBGROUP, 'username' => $post['username'] ?? '', 'nickname' => $post['nickname'] ?? '']));
 		}
 		[$pageFlags, $accountType, $form] = self::LARPNET_LINKED_TYPES[$type];
 
