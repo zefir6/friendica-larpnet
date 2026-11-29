@@ -22,7 +22,8 @@ use Friendica\Util\Network;
  * larpnet: account registration from the native apps.
  *
  *   POST /api/v1/larpnet/registration/challenge  -> {challenge, expires_in}
- *   POST /api/v1/accounts                        -> {status: confirmed, access_token, ...} | {status: approval_pending}
+ *   POST /api/v1/accounts                        -> {status: confirmed, access_token, ...} | {status: approval_pending, claim}
+ *   POST /api/v1/larpnet/registration/claim      -> {status: confirmed, access_token, ...} | {status: approval_pending} | 410
  *   POST /api/v1/larpnet/registration/confirm    -> (older app builds: the emailed code)
  *   POST /api/v1/larpnet/registration/resend     -> (older app builds)
  *
@@ -64,6 +65,7 @@ class LarpnetRegistration extends BaseApi
 			'register'  => $this->register($request, (int) $application['id']),
 			'confirm'   => $this->confirm($request, (int) $application['id']),
 			'resend'    => $this->resend($request),
+			'claim'     => $this->claim($request, (int) $application['id']),
 			default     => $this->error(404, 'not_found', $this->t('Not found')),
 		};
 	}
@@ -153,7 +155,11 @@ class LarpnetRegistration extends BaseApi
 		// `id`/`email`/`approval_required` only keep older app builds (Android 0.37, iOS 1.56,
 		// which expected an emailed code) from failing to parse the answer.
 		$response = ['status' => $result['status'], 'id' => '', 'email' => $email, 'approval_required' => $needsApproval];
-		$token    = $result['status'] === Registration::STATUS_CONFIRMED
+		if (isset($result['claim'])) {
+			// Trade it for the token at /registration/claim once an admin approved the account.
+			$response['claim'] = $result['claim'];
+		}
+		$token = $result['status'] === Registration::STATUS_CONFIRMED
 			? Registration::tokenForApplication($applicationId, $result['uid'])
 			: null;
 		if ($token) {
@@ -203,6 +209,23 @@ class LarpnetRegistration extends BaseApi
 			default:
 				$this->error(410, 'expired', $this->t('This registration has expired. Please register again.'));
 		}
+	}
+
+	private function claim(array $request, int $applicationId): never
+	{
+		$result = Registration::claim((string) ($request['claim'] ?? ''), $applicationId);
+
+		match ($result['status']) {
+			Registration::STATUS_CONFIRMED => $this->earlyJsonExit([
+				'status'       => Registration::STATUS_CONFIRMED,
+				'access_token' => $result['token']['access_token'],
+				'token_type'   => 'Bearer',
+				'scope'        => $result['token']['scopes'],
+				'created_at'   => strtotime((string) $result['token']['created_at']),
+			]),
+			Registration::STATUS_APPROVAL_PENDING => $this->earlyJsonExit(['status' => Registration::STATUS_APPROVAL_PENDING]),
+			default                               => $this->error(410, 'expired', $this->t('This registration has expired. Please register again.')),
+		};
 	}
 
 	private function resend(array $request): never

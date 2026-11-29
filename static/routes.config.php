@@ -247,7 +247,7 @@ return [
 			'/instance/peers'                          => [Module\Api\Mastodon\Instance\Peers::class,           [R::GET         ]],
 			'/instance/rules'                          => [Module\Api\Mastodon\Instance\Rules::class,           [R::GET         ]],
 			'/larpnet_push_config'                     => [Module\Api\Mastodon\LarpnetPushConfig::class,        [R::GET         ]],
-			'/larpnet/registration/{action:challenge|confirm|resend}' => [Module\Api\Mastodon\LarpnetRegistration::class, [        R::POST]],
+			'/larpnet/registration/{action:challenge|confirm|resend|claim}' => [Module\Api\Mastodon\LarpnetRegistration::class, [        R::POST]],
 			'/lists'                                   => [Module\Api\Mastodon\Lists::class,                    [R::GET, R::POST]],
 			'/lists/{id:\d+}'                          => [Module\Api\Mastodon\Lists::class,                    [R::GET, R::PUT, R::DELETE]],
 			'/lists/{id:\d+}/accounts'                 => [Module\Api\Mastodon\Lists\Accounts::class,           [R::GET, R::POST, R::DELETE]],
