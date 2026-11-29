@@ -94,6 +94,33 @@ final class LarpnetRegistration
 	}
 
 	/**
+	 * Creates an account registered from a native app, without email confirmation: the app's
+	 * platform proof (Play Integrity / App Attest) stands in for it. The account is active at
+	 * once, or -- when $needsApproval -- goes straight to the admin approval queue.
+	 *
+	 * @return array{user: array, status: string, uid: int, application-id: int|null}
+	 * @throws \Exception User::create()'s validation errors (user-facing messages)
+	 */
+	public static function createFromApp(array $data, bool $needsApproval, string $note, string $language, int $applicationId): array
+	{
+		self::purgeExpired();
+
+		$data['verified'] = 0;
+		$data['blocked']  = 1;
+		$data['language'] = $language;
+
+		$user = User::create($data)['user'];
+
+		return ['user' => $user] + self::complete([
+			'uid'            => $user['uid'],
+			'needs-approval' => $needsApproval,
+			'note'           => $note,
+			'language'       => $language,
+			'application-id' => $applicationId,
+		], false);
+	}
+
+	/**
 	 * Confirms by the emailed link.
 	 *
 	 * @return array{status: string, uid?: int}
@@ -268,7 +295,7 @@ final class LarpnetRegistration
 	/**
 	 * @return array{status: string, uid?: int, application-id?: int|null}
 	 */
-	private static function complete(array $row): array
+	private static function complete(array $row, bool $emailConfirmed = true): array
 	{
 		$uid  = (int) $row['uid'];
 		$user = User::getById($uid);
@@ -282,7 +309,7 @@ final class LarpnetRegistration
 		if ($row['needs-approval']) {
 			Register::createForApproval($uid, (string) $row['language'], (string) $row['note']);
 			self::notifyAdmins($user, 'SYSTEM_REGISTER_REQUEST');
-			self::sendPendingEmail($user, (string) $row['language']);
+			self::sendPendingEmail($user, (string) $row['language'], $emailConfirmed);
 			return $result + ['status' => self::STATUS_APPROVAL_PENDING];
 		}
 
@@ -331,12 +358,14 @@ final class LarpnetRegistration
 		DI::emailer()->send($email);
 	}
 
-	private static function sendPendingEmail(array $user, string $language): void
+	private static function sendPendingEmail(array $user, string $language, bool $emailConfirmed): void
 	{
 		$l10n     = DI::l10n()->withLang($language ?: 'en');
 		$sitename = (string) DI::config()->get('config', 'sitename');
 
-		$body = $l10n->t('Hello %s, thank you for confirming your email address. Your account at %s now waits for approval by an administrator. You will get an email when it is approved.', $user['username'], $sitename);
+		$body = $emailConfirmed
+			? $l10n->t('Hello %s, thank you for confirming your email address. Your account at %s now waits for approval by an administrator. You will get an email when it is approved.', $user['username'], $sitename)
+			: $l10n->t('Hello %s, thank you for registering. Your account at %s now waits for approval by an administrator. You will get an email when it is approved.', $user['username'], $sitename);
 
 		$email = DI::emailer()
 			->newSystemMail()
