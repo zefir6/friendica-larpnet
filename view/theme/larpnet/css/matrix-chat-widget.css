@@ -11,12 +11,10 @@
   height: 52px;
   min-width: 52px;
   padding: 0 20px 0 16px;
-  /* Circular launcher is kept -- a round chat-launcher button is a
-     common, legitimate pattern on its own (Messenger uses one too), not
-     part of what read as "foreign" here. Just the shadow weight below is
-     flattened to match the site's own (view/theme/larpnet/css/style.css's
-     own shadows never exceed 0 1px 10px). */
-  border-radius: 26px;
+  /* Rounded square, same corners as the back-to-top button above it
+     (style.css). Shadow kept flat to match the site's own (style.css's
+     shadows never exceed 0 1px 10px). */
+  border-radius: 12px;
   border: none;
   background: #833c89;
   color: #fff;

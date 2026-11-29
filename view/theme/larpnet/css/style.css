@@ -179,8 +179,8 @@ details summary {
 * standard page elements
 */
 
-/* Same look as the chat bubble (css/matrix-chat-widget.css): round, brand
- * purple, white Remix icon, flat shadow, in every scheme. */
+/* Same look as the chat bubble (css/matrix-chat-widget.css): rounded square,
+ * brand purple, white Remix icon, flat shadow, in every scheme. */
 #back-to-top {
 	display: none;
 	cursor: pointer;
@@ -190,7 +190,7 @@ details summary {
 	bottom: 24px;
 	width: 52px;
 	height: 52px;
-	border-radius: 50%;
+	border-radius: 12px;
 	background: #833c89;
 	color: #fff;
 	font-size: 22px;
