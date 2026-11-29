@@ -25,7 +25,6 @@ use Friendica\Util\DateTimeFormat;
 use Friendica\Util\LarpnetTurnstile;
 use Friendica\Util\Network;
 use Friendica\Util\Profiler;
-use Friendica\Util\Strings;
 use Psr\EventDispatcher\EventDispatcherInterface;
 use Psr\Log\LoggerInterface;
 
@@ -110,7 +109,7 @@ class Register extends BaseModule
 
 		// Larpnet: a logged-in person creating a group or page gets a short form of its own
 		// instead of the signup form (which also lost upstream's account-type field).
-		if (DI::userSession()->getLocalUserId() && isset(self::LARPNET_LINKED_TYPES[$_GET['type'] ?? ''])) {
+		if (DI::userSession()->getLocalUserId() && isset(Model\LarpnetLinkedAccount::TYPES[$_GET['type'] ?? ''])) {
 			return $this->larpnetLinkedAccountForm($_GET['type']);
 		}
 
@@ -483,18 +482,6 @@ class Register extends BaseModule
 	}
 
 	/**
-	 * Larpnet: the account types the short "new group / new page" form offers, by
-	 * register type => [page-flags, account-type, form].
-	 */
-	private const LARPNET_LINKED_TYPES = [
-		User::PUBGROUP => [User::PAGE_FLAGS_COMMUNITY, User::ACCOUNT_TYPE_COMMUNITY, 'group'],
-		User::RESGROUP => [User::PAGE_FLAGS_COMM_MAN, User::ACCOUNT_TYPE_COMMUNITY, 'group'],
-		User::PRIGROUP => [User::PAGE_FLAGS_PRVGROUP, User::ACCOUNT_TYPE_COMMUNITY, 'group'],
-		User::ORGPAGE  => [User::PAGE_FLAGS_NORMAL, User::ACCOUNT_TYPE_ORGANISATION, 'page'],
-		User::NEWSPAGE => [User::PAGE_FLAGS_NORMAL, User::ACCOUNT_TYPE_NEWS, 'page'],
-	];
-
-	/**
 	 * Larpnet: "Nowa grupa" / "Nowa strona" -- name, address and kind only. It becomes an
 	 * account linked to the logged-in person (parent-uid), used by switching to it, with no
 	 * password of its own.
@@ -503,9 +490,8 @@ class Register extends BaseModule
 	{
 		$l10n = DI::l10n();
 		$host = DI::baseUrl()->getHost();
-		$form = self::LARPNET_LINKED_TYPES[$type][2];
 
-		if ($form === 'group') {
+		if (Model\LarpnetLinkedAccount::isGroupType($type)) {
 			$texts = [
 				'title'   => $l10n->t('New group'),
 				'intro'   => $l10n->t('A group has its own address on Larpnet. People follow it and its posts reach every member. You manage it from your own account.'),
@@ -562,48 +548,22 @@ class Register extends BaseModule
 		// post() has checked the form token already.
 		$parentUid = (int) DI::userSession()->getLocalUserId();
 		$type      = (string) ($post['register_type'] ?? '');
-		if (!isset(self::LARPNET_LINKED_TYPES[$type])) {
+		if (!isset(Model\LarpnetLinkedAccount::TYPES[$type])) {
 			DI::sysmsg()->addNotice(DI::l10n()->t('Please choose a type.'));
 			DI::baseUrl()->redirect('register?' . http_build_query(['type' => User::PUBGROUP, 'username' => $post['username'] ?? '', 'nickname' => $post['nickname'] ?? '']));
 		}
-		[$pageFlags, $accountType, $form] = self::LARPNET_LINKED_TYPES[$type];
-
 		$nickname = strtolower(trim((string) ($post['nickname'] ?? '')));
 		$retry    = 'register?' . http_build_query(['type' => $type, 'username' => $post['username'] ?? '', 'nickname' => $nickname]);
 
-		$parent = DBA::selectFirst('user', ['email', 'parent-uid'], ['uid' => $parentUid]);
-		if (!DBA::isResult($parent) || !empty($parent['parent-uid'])) {
-			DI::sysmsg()->addNotice(DI::l10n()->t('Only parent users can create additional accounts.'));
-			DI::baseUrl()->redirect('network');
-		}
-
-		$password = Strings::getRandomHex(32);
 		try {
-			$result = Model\User::create([
-				'username'       => trim((string) ($post['username'] ?? '')),
-				'nickname'       => $nickname,
-				'email'          => $parent['email'],
-				'password1'      => $password,
-				'confirm'        => $password,
-				'verified'       => true,
-				'blocked'        => false,
-				'ignore_invites' => true,
-				'larpnet_linked' => true,
-				'language'       => L10n::detectLanguage($_SERVER, $_GET, DI::config()->get('system', 'language')),
-			]);
+			$created = Model\LarpnetLinkedAccount::create($parentUid, (string) ($post['username'] ?? ''), $nickname, $type);
 		} catch (\Exception $e) {
 			DI::sysmsg()->addNotice($e->getMessage());
 			DI::baseUrl()->redirect($retry);
 		}
 
-		DBA::update(
-			'user',
-			['parent-uid' => $parentUid, 'account-type' => $accountType, 'page-flags' => $pageFlags],
-			['uid'        => $result['user']['uid']],
-		);
-
-		$nick = $result['user']['nickname'];
-		DI::sysmsg()->addInfo($form === 'group'
+		$nick = $created['nickname'];
+		DI::sysmsg()->addInfo(Model\LarpnetLinkedAccount::isGroupType($type)
 			? DI::l10n()->t('The group @%s was created. Switch to it below to add a photo and a description.', $nick)
 			: DI::l10n()->t('The page @%s was created. Switch to it below to add a photo and a description.', $nick));
 		DI::baseUrl()->redirect('delegation');
