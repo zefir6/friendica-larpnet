@@ -179,20 +179,36 @@ details summary {
 * standard page elements
 */
 
+/* Same look as the chat bubble (css/matrix-chat-widget.css): rounded square,
+ * brand purple, white Remix icon, flat shadow, in every scheme. */
 #back-to-top {
 	display: none;
 	cursor: pointer;
-	color: $nav_icon_color;
 	position: fixed;
 	z-index: 49;
-	right: 20px;
-	bottom: 20px;
-	opacity: 1;
-	font-size: 2.9em;
-	padding: 0 12px 0 12px;
-	border-radius: 10px;
-	background-color: $nav_bg;
-	line-height: 1.5;
+	right: 24px;
+	bottom: 24px;
+	width: 52px;
+	height: 52px;
+	border-radius: 12px;
+	background: #833c89;
+	color: #fff;
+	font-size: 22px;
+	line-height: 52px;
+	text-align: center;
+	box-shadow: 0 1px 10px rgba(0, 0, 0, 0.1);
+	transition: transform 0.15s ease;
+}
+
+#back-to-top:hover {
+	transform: scale(1.06);
+}
+
+@media (max-width: 480px) {
+	#back-to-top {
+		right: 16px;
+		bottom: 16px;
+	}
 }
 
 #item-delete-selected {
@@ -4085,6 +4101,21 @@ div.login-form, .login-content-wrapper {
 #new-here {
 	font-size: 20px;
 	margin-top: -5px;
+}
+
+/* "Larpnet na telefon" store links under the login form (login.tpl). */
+#login-app-links {
+	text-align: center;
+	margin-top: 10px;
+}
+
+#login-app-links p {
+	color: #777;
+	margin-bottom: 6px;
+}
+
+#login-app-links .btn {
+	margin: 0 3px 6px;
 }
 
 div.login-form, .login-content-wrapper,

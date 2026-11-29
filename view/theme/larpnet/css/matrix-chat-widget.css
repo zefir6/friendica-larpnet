@@ -11,12 +11,10 @@
   height: 52px;
   min-width: 52px;
   padding: 0 20px 0 16px;
-  /* Circular launcher is kept -- a round chat-launcher button is a
-     common, legitimate pattern on its own (Messenger uses one too), not
-     part of what read as "foreign" here. Just the shadow weight below is
-     flattened to match the site's own (view/theme/larpnet/css/style.css's
-     own shadows never exceed 0 1px 10px). */
-  border-radius: 26px;
+  /* Rounded square, same corners as the back-to-top button above it
+     (style.css). Shadow kept flat to match the site's own (style.css's
+     shadows never exceed 0 1px 10px). */
+  border-radius: 12px;
   border: none;
   background: #833c89;
   color: #fff;
@@ -130,4 +128,20 @@
     max-height: 100%;
     border-radius: 0;
   }
+}
+
+/* The page's "back to top" button (style.css) has the bubble's size and
+ * corner; stack it 12px above the bubble, right edges aligned. */
+body:has(#larpnet-chat-bubble) #back-to-top {
+  bottom: 88px;
+}
+
+@media (max-width: 480px) {
+  body:has(#larpnet-chat-bubble) #back-to-top {
+    bottom: 80px;
+  }
+}
+
+body.lnc-app-banner-shown:has(#larpnet-chat-bubble) #back-to-top {
+  bottom: calc(var(--lnc-app-banner-h, 64px) + 80px);
 }
