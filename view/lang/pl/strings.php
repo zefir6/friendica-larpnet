@@ -3129,3 +3129,4 @@ $a->strings['A profile for a larp, team or organisation. People follow it and ca
 $a->strings['Announcements'] = 'Ogłoszenia';
 $a->strings['An announcements channel. People follow it and get its posts.'] = 'Kanał ogłoszeń. Ludzie go obserwują i dostają jego wpisy.';
 $a->strings['The page @%s was created. Switch to it below to add a photo and a description.'] = 'Strona @%s została utworzona. Przełącz się na nią poniżej, żeby dodać zdjęcie i opis.';
+$a->strings['Please choose a type.'] = 'Wybierz rodzaj.';
