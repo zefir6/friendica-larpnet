@@ -269,16 +269,29 @@
 										</a>
 									</li>
 									<li class="divider"><hr></li>
+									{{* Store links: theme.php's LARPNET_ANDROID_APP_URL / LARPNET_APP_STORE_URL. *}}
+									<li class="dropdown-header">Aplikacje</li>
+									<li>
+										<a role="menuitem" id="nav-android-app-link" class="nav-link"
+											href="{{$smarty.const.LARPNET_ANDROID_APP_URL}}" target="_blank" rel="noopener">
+											<i class="ri ri-google-play-line ri-fw" aria-hidden="true"></i> Larpnet na Androida
+										</a>
+									</li>
+									<li>
+										<a role="menuitem" id="nav-ios-app-link" class="nav-link"
+											href="{{$smarty.const.LARPNET_APP_STORE_URL}}" target="_blank" rel="noopener">
+											<i class="ri ri-apple-line ri-fw" aria-hidden="true"></i> Larpnet na iPhone'a
+										</a>
+									</li>
 									{{if $nav.apps}}
-										<li class="dropdown-header">Aplikacje</li>
 										<li>
 											<a role="menuitem" id="nav-apps-link" class="nav-link {{$nav.apps.2}}"
 												href="{{$nav.apps.0}}" title="{{$nav.apps.3}}">
 												<i class="ri ri-puzzle-line ri-fw" aria-hidden="true"></i> {{$nav.apps.1}}
 											</a>
 										</li>
-										<li class="divider"><hr></li>
 									{{/if}}
+									<li class="divider"><hr></li>
 									{{if $nav.help || $nav.settings}}
 										<li class="dropdown-header">Ustawienia</li>
 									{{/if}}
