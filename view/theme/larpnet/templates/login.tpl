@@ -50,3 +50,14 @@
 	<a href="{{$register.url}}" id="register-link" class="btn btn-default">{{$register.title}}</a>
 </div>
 {{/if}}
+
+{{* Store links: theme.php's LARPNET_ANDROID_APP_URL / LARPNET_APP_STORE_URL. *}}
+<div id="login-app-links">
+	<p>Larpnet na telefon:</p>
+	<a href="{{$smarty.const.LARPNET_ANDROID_APP_URL}}" class="btn btn-default" target="_blank" rel="noopener">
+		<i class="ri ri-google-play-line" aria-hidden="true"></i> Android
+	</a>
+	<a href="{{$smarty.const.LARPNET_APP_STORE_URL}}" class="btn btn-default" target="_blank" rel="noopener">
+		<i class="ri ri-apple-line" aria-hidden="true"></i> iPhone
+	</a>
+</div>

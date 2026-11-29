@@ -4103,6 +4103,21 @@ div.login-form, .login-content-wrapper {
 	margin-top: -5px;
 }
 
+/* "Larpnet na telefon" store links under the login form (login.tpl). */
+#login-app-links {
+	text-align: center;
+	margin-top: 10px;
+}
+
+#login-app-links p {
+	color: #777;
+	margin-bottom: 6px;
+}
+
+#login-app-links .btn {
+	margin: 0 3px 6px;
+}
+
 div.login-form, .login-content-wrapper,
 .mod-home.is-not-singleuser,
 .mod-login {
