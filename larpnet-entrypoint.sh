@@ -85,6 +85,10 @@ if [ -f /var/www/html/index.php ]; then
     src/Module/Home.php \
     src/Util/Network.php \
     src/Module/Register.php \
+    src/Core/L10n.php \
+    src/Module/LostPass.php \
+    src/Module/LarpnetWelcome.php \
+    view/templates/larpnet_welcome.tpl \
     src/Model/LarpnetRegistration.php \
     src/Model/LarpnetRegistrationRisk.php \
     src/Util/LarpnetTurnstile.php \

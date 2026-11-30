@@ -335,6 +335,10 @@ COPY src/Module/LarpnetOpenLink.php                          /usr/src/friendica/
 COPY src/Module/Profile/Profile.php                          /usr/src/friendica/src/Module/Profile/Profile.php
 COPY src/Module/Profile/Conversations.php                    /usr/src/friendica/src/Module/Profile/Conversations.php
 COPY src/Module/Register.php                                 /usr/src/friendica/src/Module/Register.php
+COPY src/Core/L10n.php                                    /usr/src/friendica/src/Core/L10n.php
+COPY src/Module/LostPass.php                               /usr/src/friendica/src/Module/LostPass.php
+COPY src/Module/LarpnetWelcome.php                         /usr/src/friendica/src/Module/LarpnetWelcome.php
+COPY view/templates/larpnet_welcome.tpl                    /usr/src/friendica/view/templates/larpnet_welcome.tpl
 COPY src/Model/LarpnetRegistration.php                      /usr/src/friendica/src/Model/LarpnetRegistration.php
 COPY src/Model/LarpnetRegistrationRisk.php                  /usr/src/friendica/src/Model/LarpnetRegistrationRisk.php
 COPY src/Util/LarpnetTurnstile.php                          /usr/src/friendica/src/Util/LarpnetTurnstile.php

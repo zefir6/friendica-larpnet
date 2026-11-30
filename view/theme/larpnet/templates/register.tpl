@@ -42,44 +42,43 @@
 		<div id="register-name-end"></div>
 		{{/if}}
 
+		{{if $additional}}
 		<div id="register-name-wrapper" class="form-group">
 			<label for="register-name" id="label-register-name">{{$namelabel}}</label>
 			<input type="text" maxlength="60" name="username" id="register-name" class="form-control" value="{{$username}}" required autofocus>
 		</div>
 		<div id="register-name-end"></div>
-
-
-		{{if !$additional}}
+		{{else}}
+			{{* larpnet: only what an account needs. The display name is asked at the first login
+			  (/welcome, src/Module/LarpnetWelcome.php); until then it is the username. *}}
 			<div id="register-email-wrapper" class="form-group">
-				<label for="register-email" id="label-register-email">{{$addrlabel}}</label>
-				<input type="text" maxlength="60" name="field1" id="register-email" class="form-control" value="{{$email}}" required>
+				<label for="register-email" id="label-register-email">{{$addrlabel}} <span class="required" title="{{$requiredlabel}}">*</span></label>
+				<input type="email" maxlength="60" name="field1" id="register-email" class="form-control" value="{{$email}}" required autofocus autocomplete="email" aria-describedby="register-email-tip">
+				<span class="help-block" id="register-email-tip">{{$addrdesc}}</span>
 			</div>
 			<div id="register-email-end"></div>
-
-			<div id="register-repeat-wrapper" class="form-group">
-				<label for="register-repeat" id="label-register-repeat">{{$addrlabel2}}</label>
-				<input type="text" maxlength="60" name="repeat" id="register-repeat" class="form-control" value="" required>
-			</div>
-			<div id="register-repeat-end"></div>
 		{{/if}}
+
+		<div id="register-nickname-wrapper" class="form-group">
+			<label for="register-nickname" id="label-register-nickname">{{$nicklabel}} <span class="required" title="{{$requiredlabel}}">*</span></label>
+			{{* autocomplete="username": the password manager saves this as the login *}}
+			<input type="text" maxlength="60" size="32" name="nickname" id="register-nickname" class="form-control" value="{{$nickname}}" required autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" aria-describedby="nickname_tip">
+			<span class="help-block" id="nickname_tip">{{$nickdesc nofilter}}</span>
+		</div>
+		<div id="register-nickname-end"></div>
 
 		{{if $ask_password}}
 		{{include file="field_password.tpl" field=$password1}}
 		{{include file="field_password.tpl" field=$password2}}
 		{{/if}}
 
-		<div id="register-nickname-wrapper" class="form-group">
-			<label for="register-nickname" id="label-register-nickname">{{$nicklabel}}</label>
-			<input type="text" maxlength="60" size="32" name="nickname" id="register-nickname" class="form-control" value="{{$nickname}}" required>
-			<span class="help-block" id="nickname_tip">{{$nickdesc nofilter}}</span>
-		</div>
-		<div id="register-nickname-end"></div>
-
 		{{if $additional}}
 			{{include file="field_password.tpl" field=$parent_password}}
 		{{/if}}
 
-		<input type="input" id=tarpit" name="email" style="display: none;" placeholder="Don't enter anything here"/>
+		{{* Bot trap. autocomplete="off" + tabindex: Safari's autofill fills hidden fields named
+		  "email", which used to refuse real people with "You have entered too much information". *}}
+		<input type="text" id="tarpit" name="email" style="display: none;" placeholder="Don't enter anything here" autocomplete="off" tabindex="-1" aria-hidden="true"/>
 
 		{{if $permonly}}
 		{{include file="field_textarea.tpl" field=$permonlybox}}

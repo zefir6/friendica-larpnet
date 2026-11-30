@@ -11,6 +11,7 @@ use Friendica\BaseModule;
 use Friendica\Core\Renderer;
 use Friendica\DI;
 use Friendica\Model\LarpnetRegistration as Registration;
+use Friendica\Model\User;
 
 /**
  * larpnet: email confirmation pages for the web registration (Model\LarpnetRegistration).
@@ -58,12 +59,17 @@ class LarpnetRegisterVerify extends BaseModule
 		}
 
 		$publicId = (string) DI::session()->get(self::SESSION_KEY, '');
-		$pending  = $publicId !== '' && Registration::getByPublicId($publicId) !== null;
+		$row      = $publicId !== '' ? Registration::getByPublicId($publicId) : null;
+		$pending  = $row !== null;
+		$user     = $pending ? User::getById((int) $row['uid'], ['email', 'nickname']) : null;
 
 		return Renderer::replaceMacros(Renderer::getMarkupTemplate('larpnet_register_verify.tpl'), [
-			'$title'   => $this->t('Confirm your email address'),
-			'$message' => $pending
-				? $this->t('We sent you an email with a link and a code. Open the link, or enter the code below. Your account is activated after that.')
+			'$title' => $this->t('Confirm your email address'),
+			// Larpnet: say plainly that the account exists and what happens next -- people
+			// who missed this page re-registered or tried to log in before confirming.
+			'$created' => $user ? $this->t('Your account %s was created, but it is not active yet.', '<strong>' . htmlspecialchars((string) $user['nickname']) . '</strong>') : '',
+			'$message' => $user
+				? $this->t('We sent an email with a link and a code to %s. It usually arrives within a few minutes. Open the link, or enter the code below: your account is activated after that, and you can log in with your username or email address.', '<strong>' . htmlspecialchars((string) $user['email']) . '</strong>')
 				: $this->t('Open the link from the email we sent you to confirm your address.'),
 			'$pending'             => $pending,
 			'$code'                => ['code', $this->t('Code from the email'), '', '', '', 'autocomplete="one-time-code" inputmode="numeric"'],
@@ -79,7 +85,7 @@ class LarpnetRegisterVerify extends BaseModule
 		switch ($status) {
 			case Registration::STATUS_CONFIRMED:
 				DI::session()->remove(self::SESSION_KEY);
-				DI::sysmsg()->addInfo($this->t('Your email address is confirmed and your account is active. You can log in now.'));
+				DI::sysmsg()->addInfo($this->t('Your email address is confirmed and your account is active. You can log in now with your username or email address. If you don\'t know the password, use "Forgot your password?".'));
 				DI::baseUrl()->redirect('login');
 				// no break
 			case Registration::STATUS_APPROVAL_PENDING:

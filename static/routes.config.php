@@ -683,6 +683,8 @@ return [
 	'/smilies[/json]'  => [Module\Smilies::class,               [R::GET]],
 	'/statistics.json' => [Module\Statistics::class,            [R::GET]],
 	'/toggle_mobile'   => [Module\ToggleMobile::class,          [R::GET]],
+	// larpnet: first login after registration (display name, then the profile photo)
+	'/welcome'         => [Module\LarpnetWelcome::class,        [R::GET, R::POST]],
 	'/tos'             => [Module\Tos::class,                   [R::GET]],
 
 	'/ping_network' => [

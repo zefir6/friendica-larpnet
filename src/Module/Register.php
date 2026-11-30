@@ -225,34 +225,38 @@ class Register extends BaseModule
 			: ['permonlybox', DI::l10n()->t('Note for the admin'), '', DI::l10n()->t('Leave a message for the admin, why you want to join this node'), DI::l10n()->t('Required')];
 
 		$o = Renderer::replaceMacros($tpl, [
-			'$notices'               => $notices,
-			'$invitations'           => DI::config()->get('system', 'invitation_only'),
-			'$permonly'              => self::getPolicy() === self::APPROVE || $domainApproval,
-			'$permonlybox'           => $permonlybox,
-			'$invite_desc'           => DI::l10n()->t('Membership on this site is by invitation only.'),
-			'$invite_label'          => DI::l10n()->t('Your invitation code: '),
-			'$invite_id'             => $invite_id,
-			'$regtitle'              => DI::l10n()->t('Create an account'),
-			'$registertext'          => BBCode::convertForUriId(User::getSystemUriId(), DI::config()->get('config', 'register_text', '')),
-			'$fillwith'              => $fillwith,
-			'$fillext'               => $fillext,
-			'$oidlabel'              => $oidlabel,
-			'$openid'                => $openid_url,
-			'$namelabel'             => DI::l10n()->t('Your Display Name (as you would like it to be displayed on this system):'),
-			'$addrlabel'             => DI::l10n()->t('Your Email Address (initial information will be sent there, so this must be a valid address):'),
-			'$addrlabel2'            => DI::l10n()->t('Please repeat your e-mail address:'),
-			'$ask_password'          => $ask_password,
-			'$password1'             => ['password1', DI::l10n()->t('New Password:'), '', '', DI::l10n()->t('Required'), 'autocomplete="new-password"'],
-			'$password2'             => ['confirm', DI::l10n()->t('Confirm:'), '', '', DI::l10n()->t('Required'), 'autocomplete="new-password"'],
-			'$nickdesc'              => DI::l10n()->t('Usernames must begin with a text character. Your handle on this site will then be "<strong>username@%s</strong>".', DI::baseUrl()->getHost()),
-			'$nicklabel'             => DI::l10n()->t('Choose a username: '),
-			'$photo'                 => $photo,
-			'$publish'               => $profile_publish,
-			'$regbutt'               => $regbutton_label,
-			'$username'              => $username,
-			'$email'                 => $email,
-			'$nickname'              => $nickname,
-			'$sitename'              => DI::baseUrl()->getHost(),
+			'$notices'      => $notices,
+			'$invitations'  => DI::config()->get('system', 'invitation_only'),
+			'$permonly'     => self::getPolicy() === self::APPROVE || $domainApproval,
+			'$permonlybox'  => $permonlybox,
+			'$invite_desc'  => DI::l10n()->t('Membership on this site is by invitation only.'),
+			'$invite_label' => DI::l10n()->t('Your invitation code: '),
+			'$invite_id'    => $invite_id,
+			'$regtitle'     => DI::l10n()->t('Create an account'),
+			'$registertext' => BBCode::convertForUriId(User::getSystemUriId(), DI::config()->get('config', 'register_text', '')),
+			'$fillwith'     => $fillwith,
+			'$fillext'      => $fillext,
+			'$oidlabel'     => $oidlabel,
+			'$openid'       => $openid_url,
+			'$namelabel'    => DI::l10n()->t('Your Display Name (as you would like it to be displayed on this system):'),
+			// Larpnet: the signup form (larpnet register.tpl) asks for email, username and
+			// password only, and says plainly which one is the login.
+			'$addrlabel'     => DI::l10n()->t('Email address'),
+			'$addrdesc'      => DI::l10n()->t('We will send a confirmation link to it. You can also log in with it.'),
+			'$requiredlabel' => DI::l10n()->t('Required'),
+			'$addrlabel2'    => DI::l10n()->t('Please repeat your e-mail address:'),
+			'$ask_password'  => $ask_password,
+			'$password1'     => ['password1', DI::l10n()->t('Password'), '', '', DI::l10n()->t('Required'), 'autocomplete="new-password"'],
+			'$password2'     => ['confirm', DI::l10n()->t('Repeat the password'), '', '', DI::l10n()->t('Required'), 'autocomplete="new-password"'],
+			'$nickdesc'      => DI::l10n()->t('This is your login. Letters and digits only, starting with a letter. Your address in the network will be <strong>@username@%s</strong>. Your display name (your name or nickname) is set after the first login.', DI::baseUrl()->getHost()),
+			'$nicklabel'     => DI::l10n()->t('Username (login)'),
+			'$photo'         => $photo,
+			'$publish'       => $profile_publish,
+			'$regbutt'       => $regbutton_label,
+			'$username'      => $username,
+			'$email'         => $email,
+			'$nickname'      => $nickname,
+			'$sitename'      => DI::baseUrl()->getHost(),
 			// Larpnet: points new users at the phone apps (info.larpnet.pl's
 			// "Na twoim smartfonie" section, with the store badges).
 			'$appsh'                 => DI::l10n()->t('Larpnet on your phone'),
@@ -299,7 +303,7 @@ class Register extends BaseModule
 		}
 
 		$additional_account = false;
-		$regdata            = ['type' => $post['register_type'], 'nickname' => $post['nickname'], 'username' => $post['username']];
+		$regdata            = ['type' => $post['register_type'] ?? '', 'nickname' => $post['nickname'] ?? '', 'username' => $post['username'] ?? ''];
 
 		if (!DI::userSession()->getLocalUserId() && !empty($post['parent_password'])) {
 			DI::sysmsg()->addNotice(DI::l10n()->t('Permission denied.'));
@@ -374,6 +378,15 @@ class Register extends BaseModule
 		} else {
 			// Overwriting the "tar pit" field with the real one
 			$post['email'] = $post['field1'];
+		}
+
+		// Larpnet: the signup form has no "repeat email" or display name fields any more; the
+		// display name starts as the username and is set at the first login (LarpnetWelcome).
+		if (!$additional_account) {
+			$post['repeat'] ??= $post['email'];
+			if (trim((string) ($post['username'] ?? '')) === '') {
+				$post['username'] = (string) ($post['nickname'] ?? '');
+			}
 		}
 
 		if ($post['email'] != $post['repeat']) {
