@@ -396,33 +396,30 @@ class Image implements \Stringable
 			return;
 		}
 
+		// Larpnet: Imagick's flipImage() is the vertical mirror and flopImage() the horizontal one,
+		// so they were swapped here. The GD branch copied the pixels into imagecreate(), a
+		// 256-colour palette image, so every photo that needed a flip (EXIF orientation 2, 4, 5
+		// or 7, e.g. iPhone selfies) came out posterised in flat brown tones (2026-11-24).
 		if ($this->isImagick()) {
 			$this->image->setFirstIterator();
 			do {
 				if ($horiz) {
-					$this->image->flipImage();
+					$this->image->flopImage();
 				}
 				if ($vert) {
-					$this->image->flopImage();
+					$this->image->flipImage();
 				}
 			} while ($this->image->nextImage());
 			return;
 		}
 
-		$w       = imagesx($this->image);
-		$h       = imagesy($this->image);
-		$flipped = imagecreate($w, $h);
-		if ($horiz) {
-			for ($x = 0; $x < $w; $x++) {
-				imagecopy($flipped, $this->image, $x, 0, $w - $x - 1, 0, 1, $h);
-			}
+		if ($horiz && $vert) {
+			imageflip($this->image, IMG_FLIP_BOTH);
+		} elseif ($horiz) {
+			imageflip($this->image, IMG_FLIP_HORIZONTAL);
+		} elseif ($vert) {
+			imageflip($this->image, IMG_FLIP_VERTICAL);
 		}
-		if ($vert) {
-			for ($y = 0; $y < $h; $y++) {
-				imagecopy($flipped, $this->image, 0, $y, 0, $h - $y - 1, $w, 1);
-			}
-		}
-		$this->image = $flipped;
 	}
 
 	/**
