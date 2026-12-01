@@ -79,11 +79,11 @@ final class LostPass extends BaseModule
 					LarpnetRegistration::STATUS_TOO_MANY => $this->l10n->t('This account is not confirmed yet, and no more confirmation emails can be sent for it. It will be deleted within %d hours; you can then register again.', LarpnetRegistration::TTL_HOURS),
 					default                              => $this->l10n->t('No valid account found.'),
 				});
-				$this->baseUrl->redirect('lostpass');
+				$this->baseUrl->redirect(); // logged-out messages show on the front page
 			}
 			if ($pending && $pending['state'] === LarpnetRegistration::ACCOUNT_AWAITING_APPROVAL) {
 				$this->sysMessages->addNotice($this->l10n->t('This account is waiting for approval by an administrator. You will get an email when it is approved.'));
-				$this->baseUrl->redirect('lostpass');
+				$this->baseUrl->redirect(); // logged-out messages show on the front page
 			}
 			$this->sysMessages->addNotice($this->l10n->t('No valid account found.'));
 			$this->baseUrl->redirect();
