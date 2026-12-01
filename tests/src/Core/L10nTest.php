@@ -170,4 +170,13 @@ class L10nTest extends MockedTestCase
 
 		return new L10n($config, $dba, $session, $server, []);
 	}
+
+	/** larpnet: with the browser language off, Accept-Language is ignored but ?lang= still counts. */
+	public function testDetectLanguageWithoutBrowserLanguage(): void
+	{
+		$server = ['HTTP_ACCEPT_LANGUAGE' => 'en-US,en;q=0.9'];
+		self::assertEquals('pl', L10n::detectLanguage($server, [], 'pl', false));
+		self::assertEquals('en-us', L10n::detectLanguage($server, [], 'pl'));
+		self::assertEquals('de', L10n::detectLanguage($server, ['lang' => 'de'], 'pl', false));
+	}
 }

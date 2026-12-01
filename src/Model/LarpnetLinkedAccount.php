@@ -63,7 +63,7 @@ final class LarpnetLinkedAccount
 			'blocked'        => false,
 			'ignore_invites' => true,
 			'larpnet_linked' => true,
-			'language'       => $parent['language'] ?: L10n::detectLanguage($_SERVER, $_GET, DI::config()->get('system', 'language')),
+			'language'       => $parent['language'] ?: L10n::detectSiteLanguage(DI::config(), $_SERVER, $_GET),
 		]);
 
 		DBA::update(

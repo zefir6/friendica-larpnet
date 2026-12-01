@@ -269,6 +269,55 @@ final class LarpnetRegistration
 		return ['status' => self::STATUS_SENT];
 	}
 
+	/** An account still waiting for its email confirmation. */
+	public const ACCOUNT_UNCONFIRMED = 'unconfirmed';
+	/** Confirmed, waiting for an admin (a `register` approval entry). */
+	public const ACCOUNT_AWAITING_APPROVAL = 'awaiting_approval';
+
+	/**
+	 * Why a login or password reset for $login (email or username) can't go ahead, when the
+	 * account exists but isn't active yet: ACCOUNT_UNCONFIRMED, ACCOUNT_AWAITING_APPROVAL, or
+	 * null (no such account, or nothing larpnet-specific to say). Lets the login and password
+	 * reset pages explain the state instead of a bare "Login failed" / "No valid account found".
+	 *
+	 * @return array{state: string, uid: int}|null
+	 */
+	public static function pendingAccount(string $login): ?array
+	{
+		$login = trim($login);
+		if ($login === '') {
+			return null;
+		}
+		self::purgeExpired();
+		$user = DBA::selectFirst('user', ['uid'], [
+			"(`email` = ? OR `nickname` = ?) AND NOT `verified` AND NOT `account_removed` AND NOT `account_expired`",
+			$login, $login,
+		]);
+		if (!DBA::isResult($user)) {
+			return null;
+		}
+		$uid = (int) $user['uid'];
+		if (DBA::exists('larpnet-registration', ['uid' => $uid])) {
+			return ['state' => self::ACCOUNT_UNCONFIRMED, 'uid' => $uid];
+		}
+		if (DBA::exists('register', ['uid' => $uid])) {
+			return ['state' => self::ACCOUNT_AWAITING_APPROVAL, 'uid' => $uid];
+		}
+		return null;
+	}
+
+	/**
+	 * resend() for the unconfirmed account $uid, for the password reset page: the person may
+	 * not have the browser session the registration started in (or never saw it).
+	 *
+	 * @return array{status: string}
+	 */
+	public static function resendForUid(int $uid): array
+	{
+		$row = DBA::selectFirst('larpnet-registration', ['public-id'], ['uid' => $uid]);
+		return DBA::isResult($row) ? self::resend((string) $row['public-id']) : ['status' => self::STATUS_EXPIRED];
+	}
+
 	public static function getByPublicId(string $publicId): ?array
 	{
 		if (!preg_match('/^[0-9a-f]{32}$/', $publicId)) {
