@@ -427,7 +427,7 @@ class Register extends BaseModule
 
 		$post['blocked']  = $blocked;
 		$post['verified'] = $verified;
-		$post['language'] = L10n::detectLanguage($_SERVER, $_GET, DI::config()->get('system', 'language'));
+		$post['language'] = L10n::detectSiteLanguage(DI::config(), $_SERVER, $_GET);
 
 		try {
 			$result = Model\User::create($post);
@@ -656,7 +656,7 @@ class Register extends BaseModule
 				$post,
 				$needsApproval,
 				trim($note . "\n\n" . $risk->summary()),
-				L10n::detectLanguage($_SERVER, $_GET, DI::config()->get('system', 'language')),
+				L10n::detectSiteLanguage(DI::config(), $_SERVER, $_GET),
 			);
 		} catch (\Exception $e) {
 			DI::sysmsg()->addNotice($e->getMessage());

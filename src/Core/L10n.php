@@ -81,7 +81,7 @@ class L10n
 	 * phone mixed English (Friendica's strings, emails) with Polish (larpnet's own texts).
 	 * Everyone gets `system.language`; a logged-in user's own setting and `?lang=` still win.
 	 */
-	private static bool $useBrowserLanguage = true;
+	private bool $useBrowserLanguage;
 
 	/**
 	 * An array of translation strings whose key is the neutral english message.
@@ -92,8 +92,8 @@ class L10n
 
 	public function __construct(private IManageConfigValues $config, private Database $dba, private IHandleSessions $session, private array $server, array $get)
 	{
-		self::$useBrowserLanguage = (bool) $this->config->get('larpnet', 'browser_language', false);
-		$this->loadTranslationTable(L10n::detectLanguage($server, $get, $this->config->get('system', 'language', self::DEFAULT)));
+		$this->useBrowserLanguage = self::browserLanguageEnabled($this->config);
+		$this->loadTranslationTable(L10n::detectLanguage($server, $get, $this->config->get('system', 'language', self::DEFAULT), $this->useBrowserLanguage));
 		$this->setLocale($server);
 		$this->setSessionVariable($this->session);
 		$this->setLangFromSession($this->session);
@@ -121,7 +121,7 @@ class L10n
 	 */
 	private function setLocale(array $server)
 	{
-		if (!isset($server['HTTP_ACCEPT_LANGUAGE']) || !self::$useBrowserLanguage) {
+		if (!isset($server['HTTP_ACCEPT_LANGUAGE']) || !$this->useBrowserLanguage) {
 			return;
 		}
 		$this->locale = Locale::acceptFromHttp($server['HTTP_ACCEPT_LANGUAGE']);
@@ -203,18 +203,34 @@ class L10n
 		unset($a);
 	}
 
+	/** larpnet: see $useBrowserLanguage. */
+	public static function browserLanguageEnabled(IManageConfigValues $config): bool
+	{
+		return (bool) $config->get('larpnet', 'browser_language', false);
+	}
+
+	/**
+	 * larpnet: the language for a new account or a request without a session: `system.language`,
+	 * or the browser's when `larpnet.browser_language` is on (detectLanguage()).
+	 */
+	public static function detectSiteLanguage(IManageConfigValues $config, array $server, array $get): string
+	{
+		return self::detectLanguage($server, $get, (string) $config->get('system', 'language', self::DEFAULT), self::browserLanguageEnabled($config));
+	}
+
 	/**
 	 * Returns the preferred language from the HTTP_ACCEPT_LANGUAGE header
 	 *
 	 * @param string $sysLang The default fallback language
 	 * @param array  $server  The $_SERVER array
 	 * @param array  $get     The $_GET array
+	 * @param bool   $useBrowserLanguage larpnet: false ignores Accept-Language (only `$get['lang']` and $sysLang count)
 	 *
 	 * @return string The two-letter language code
 	 */
-	public static function detectLanguage(array $server, array $get, string $sysLang = self::DEFAULT): string
+	public static function detectLanguage(array $server, array $get, string $sysLang = self::DEFAULT, bool $useBrowserLanguage = true): string
 	{
-		$lang_variable = self::$useBrowserLanguage ? ($server['HTTP_ACCEPT_LANGUAGE'] ?? null) : null;
+		$lang_variable = $useBrowserLanguage ? ($server['HTTP_ACCEPT_LANGUAGE'] ?? null) : null;
 
 		if (empty($lang_variable)) {
 			$acceptedLanguages = [];
