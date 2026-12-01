@@ -7,7 +7,8 @@
 {{* larpnet: email confirmation page, src/Module/LarpnetRegisterVerify.php *}}
 <div class="generic-page-wrapper" id="larpnet-register-verify">
 	<h2>{{$title}}</h2>
-	<p>{{$message}}</p>
+	{{if $created}}<div class="alert alert-info" role="status">{{$created nofilter}}</div>{{/if}}
+	<p>{{$message nofilter}}</p>
 	{{if $pending}}
 	<form action="register/verify" method="post">
 		<input type="hidden" name="form_security_token" value="{{$form_security_token}}">

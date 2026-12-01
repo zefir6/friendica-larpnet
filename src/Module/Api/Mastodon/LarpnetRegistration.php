@@ -133,7 +133,7 @@ class LarpnetRegistration extends BaseApi
 
 		$note = trim($reason . "\n\n" . $risk->summary() . "\n" . 'Registered in the ' . ($platform === 'ios' ? 'iOS' : ($platform === 'android' ? 'Android' : '')) . ' app.');
 
-		$language = L10n::detectLanguage($_SERVER, $_GET, (string) DI::config()->get('system', 'language'));
+		$language = L10n::detectSiteLanguage(DI::config(), $_SERVER, $_GET);
 
 		try {
 			$result = Registration::createFromApp([

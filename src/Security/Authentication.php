@@ -20,6 +20,7 @@ use Friendica\Core\System;
 use Friendica\Database\Database;
 use Friendica\Database\DBA;
 use Friendica\DI;
+use Friendica\Model\LarpnetRegistration;
 use Friendica\Model\User;
 use Friendica\Network\HTTPException;
 use Friendica\Security\TwoFactor\Repository\TrustedBrowser;
@@ -234,7 +235,16 @@ class Authentication
 			);
 		} catch (Exception) {
 			$this->logger->warning('authenticate: failed login attempt', ['action' => 'login', 'username' => $username, 'ip' => $this->remoteAddress]);
-			DI::sysmsg()->addNotice($this->l10n->t('Login failed. Please check your credentials.'));
+			// Larpnet: a new account that isn't active yet says so, instead of looking like a
+			// wrong password (people kept retrying, then re-registering).
+			$pending = LarpnetRegistration::pendingAccount($username);
+			if ($pending && $pending['state'] === LarpnetRegistration::ACCOUNT_UNCONFIRMED) {
+				DI::sysmsg()->addNotice($this->l10n->t('This account is not active yet: confirm your email address with the link we sent you. No email, or you don\'t know the password? Use "Forgot your password?" and we will send the confirmation email again.'));
+			} elseif ($pending && $pending['state'] === LarpnetRegistration::ACCOUNT_AWAITING_APPROVAL) {
+				DI::sysmsg()->addNotice($this->l10n->t('This account is waiting for approval by an administrator. You will get an email when it is approved.'));
+			} else {
+				DI::sysmsg()->addNotice($this->l10n->t('Login failed. Please check your credentials.'));
+			}
 			$this->baseUrl->redirect();
 		}
 
@@ -375,9 +385,10 @@ class Authentication
 				// profile-photo nudge: a brand-new account's first login from a native
 				// app's OAuth sheet carries oauth/authorize there, and redirecting away
 				// left the app waiting forever for its authorization code.
+				// Larpnet: the signup form no longer asks for a display name, so the first
+				// stop is /welcome (display name, then on to the profile photo).
 				if (!$this->session->get('return_path')) {
-					DI::sysmsg()->addInfo($this->l10n->t('Please upload a profile photo.'));
-					$this->baseUrl->redirect('settings/profile/photo/new');
+					$this->baseUrl->redirect('welcome');
 				}
 			}
 		}
