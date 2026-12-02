@@ -1,6 +1,6 @@
 import { useState } from 'preact/hooks';
-import { roomDisplayName, formatRelativeTime, avatarUrlForUserId, roomPeerUserId, lastMessagePreview } from './matrix.js';
-import { Avatar } from './Avatar.jsx';
+import { roomDisplayName, formatRelativeTime, avatarUrlForUserId, roomPeerUserId, lastMessagePreview, roomAvatarMxc } from './matrix.js';
+import { RoomAvatar } from './Avatar.jsx';
 import { roomUnreadCount, isRoomMuted } from './notifications.js';
 
 /**
@@ -11,7 +11,7 @@ import { roomUnreadCount, isRoomMuted } from './notifications.js';
  * `window.confirm()`) to match `SettingsModal`'s existing
  * click-to-reveal-confirm pattern rather than introducing a second one.
  */
-export function RoomList({ rooms, selectedRoomId, onSelect, client, onNewChat, collapsed, contacts, serverName, onLeft, showTimestamps, width }) {
+export function RoomList({ rooms, selectedRoomId, onSelect, client, onNewChat, onNewGroup, collapsed, contacts, serverName, onLeft, showTimestamps, width }) {
   const [confirmingRoomId, setConfirmingRoomId] = useState(null);
   const [busyRoomId, setBusyRoomId] = useState(null);
 
@@ -39,6 +39,12 @@ export function RoomList({ rooms, selectedRoomId, onSelect, client, onNewChat, c
           <i class="ri ri-chat-new-line" aria-hidden="true"></i>
           <span>Nowy czat</span>
         </button>
+        {onNewGroup && (
+          <button type="button" class="lnc-new-chat-btn lnc-new-group-btn" onClick={onNewGroup}>
+            <i class="ri ri-group-line" aria-hidden="true"></i>
+            <span>Nowa grupa</span>
+          </button>
+        )}
       </div>
       {rooms.length === 0 && <div class="lnc-room-list-empty">Brak rozmów</div>}
       {rooms.map((room) => {
@@ -61,7 +67,7 @@ export function RoomList({ rooms, selectedRoomId, onSelect, client, onNewChat, c
               }
               onClick={() => onSelect(room.roomId)}
             >
-              <Avatar url={avatarUrl} name={name} size={44} />
+              <RoomAvatar client={client} mxc={roomAvatarMxc(room)} fallbackUrl={avatarUrl} name={name} size={44} />
               <span class="lnc-room-item-text">
                 <span class="lnc-room-item-line">
                   <span class="lnc-room-item-name">{name}</span>

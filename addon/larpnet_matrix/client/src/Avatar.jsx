@@ -1,4 +1,5 @@
-import { useState } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
+import { mxcThumbnailUrl } from './mediaAttachments.js';
 
 // Same fixed palette as the mobile apps' InitialsAvatar, picked by the
 // same kind of name hash, so a person's placeholder color reads the same
@@ -35,4 +36,24 @@ export function Avatar({ url, name, size = 32 }) {
       {label.charAt(0).toUpperCase() || '?'}
     </span>
   );
+}
+
+/**
+ * A conversation's picture: the room's own photo (`mxc`, e.g. a group photo)
+ * when it has one -- loaded with the access token, see mxcThumbnailUrl() --
+ * otherwise `fallbackUrl` (the 1:1 partner's Larpnet photo) or initials.
+ */
+export function RoomAvatar({ client, mxc, fallbackUrl, name, size = 32 }) {
+  const [roomUrl, setRoomUrl] = useState(null);
+  useEffect(() => {
+    let alive = true;
+    setRoomUrl(null);
+    if (mxc) {
+      mxcThumbnailUrl(client, mxc, Math.max(96, size * 2)).then((url) => alive && setRoomUrl(url));
+    }
+    return () => {
+      alive = false;
+    };
+  }, [client, mxc, size]);
+  return <Avatar url={roomUrl || fallbackUrl} name={name} size={size} />;
 }
