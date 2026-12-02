@@ -767,3 +767,14 @@ Same features as the apps (iOS 1.67 / Android 0.42.0):
   an older client's "> " fallback text from the body).
 - **Drag & drop**: dropping files on the conversation sends them like the attach button
   (same upload-limit check).
+
+## Other Matrix apps: "Zaloguj przez Larpnet" (2026-12, test first)
+
+Chat accounts have no password (JWT only), so ordinary Matrix clients can't log in by
+themselves. Synapse offers SSO through Larpnet's own OAuth instead (larpnet-config
+`write_synapse_sso_config`, `oidc_providers` idp `larpnet`): plain OAuth2, userinfo =
+`/api/v1/accounts/verify_credentials`, `allow_existing_users`, localpart = lowercased
+nickname. Synapse calls `/oauth/token` and verify_credentials with a `Synapse/` User-Agent,
+which the larpnet blockbot patch lets through on just those two paths.
+Chat Settings shows "Inne aplikacje Matrix" (steps: app, homeserver, "Kontynuuj z Larpnet",
+recovery phrase) only when `/_matrix/client/v3/login` lists `m.login.sso`.
