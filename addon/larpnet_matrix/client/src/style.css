@@ -1734,3 +1734,16 @@ input.lnc-hidden-file-input {
 .lnc-drop-overlay i {
   font-size: 2.2em;
 }
+
+/* Quote inside your own (accent-coloured) bubble: light on dark. */
+.lnc-message-mine .lnc-reply-quote {
+  border-left-color: rgba(255, 255, 255, 0.75);
+}
+
+.lnc-message-mine .lnc-reply-quote-name {
+  color: #ffffff;
+}
+
+.lnc-message-mine .lnc-reply-quote-text {
+  color: rgba(255, 255, 255, 0.85);
+}
