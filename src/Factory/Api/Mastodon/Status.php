@@ -115,8 +115,15 @@ class Status extends BaseFactory
 		$count_like    = Post::count(DBA::mergeConditions($condition, ['vid' => Verb::getID(Activity::LIKE)]));
 		$count_dislike = Post::count(DBA::mergeConditions($condition, ['vid' => Verb::getID(Activity::DISLIKE)]));
 
+		// Larpnet: a post's comment count covers the whole thread, replies to comments
+		// included -- the apps show it under the post, and counting only direct replies made a
+		// discussion of 7 comments read "2" (or "1"). A comment keeps its direct-reply count.
+		$replyCondition = $item['gravity'] == Item::GRAVITY_PARENT
+			? ['parent-uri-id' => $uriId, 'gravity' => Item::GRAVITY_COMMENT, 'deleted' => false]
+			: ['thr-parent-id' => $uriId, 'gravity' => Item::GRAVITY_COMMENT, 'deleted' => false];
+
 		$counts = new \Friendica\Object\Api\Mastodon\Status\Counts(
-			Post::countPosts(['thr-parent-id' => $uriId, 'gravity' => Item::GRAVITY_COMMENT, 'deleted' => false], []),
+			Post::countPosts($replyCondition, []),
 			$count_announce,
 			$count_like,
 			$count_dislike,
