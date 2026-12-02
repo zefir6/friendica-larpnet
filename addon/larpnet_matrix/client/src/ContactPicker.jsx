@@ -11,9 +11,33 @@ import { avatarUrlForNickname } from './matrix.js';
  * else. A search matches name or nickname and shows one flat list.
  *
  * Keyboard: arrows move the highlight, Enter picks it, Escape closes.
+ *
+ * `multi` ("Nowa grupa"): picking ticks people instead of opening a chat;
+ * a name field and "Utwórz grupę" (2+ people) call onCreateGroup(nicknames, name).
  */
-export function ContactPicker({ title = 'Nowy czat', contacts, recentNicknames = [], onPick, onClose }) {
+export function ContactPicker({ title = 'Nowy czat', contacts, recentNicknames = [], onPick, onClose, multi = false, onCreateGroup }) {
   const [query, setQuery] = useState('');
+  const [selected, setSelected] = useState([]);
+  const [groupName, setGroupName] = useState('');
+  const [creating, setCreating] = useState(false);
+  const [createError, setCreateError] = useState(null);
+  const pick = (nickname) => {
+    if (!multi) {
+      onPick(nickname);
+      return;
+    }
+    setSelected((s) => (s.includes(nickname) ? s.filter((n) => n !== nickname) : [...s, nickname]));
+  };
+  const create = async () => {
+    setCreating(true);
+    setCreateError(null);
+    try {
+      await onCreateGroup(selected, groupName);
+    } catch (e) {
+      setCreateError('Nie udało się utworzyć grupy. Spróbuj ponownie.');
+      setCreating(false);
+    }
+  };
   const [active, setActive] = useState(0);
   const listRef = useRef(null);
   const searchRef = useRef(null);
@@ -58,7 +82,7 @@ export function ContactPicker({ title = 'Nowy czat', contacts, recentNicknames =
       setActive((i) => Math.max(i - 1, 0));
     } else if (e.key === 'Enter' && flat[active]) {
       e.preventDefault();
-      onPick(flat[active].nickname);
+      pick(flat[active].nickname);
     }
   };
 
@@ -70,6 +94,28 @@ export function ContactPicker({ title = 'Nowy czat', contacts, recentNicknames =
           <span>{title}</span>
           <button type="button" class="lnc-picker-close" aria-label="Zamknij" onClick={onClose}><i class="ri ri-close-line" aria-hidden="true"></i></button>
         </div>
+        {multi && (
+          <div class="lnc-picker-group">
+            <input
+              type="text"
+              class="lnc-picker-search"
+              placeholder="Nazwa grupy (opcjonalnie)"
+              value={groupName}
+              onInput={(e) => setGroupName(e.currentTarget.value)}
+            />
+            <div class="lnc-picker-group-row">
+              <span class="lnc-picker-group-hint">
+                {selected.length < 2
+                  ? 'Zaznacz co najmniej dwie osoby.'
+                  : selected.map((n) => byNick.get(n.toLowerCase())?.name || n).join(', ')}
+              </span>
+              <button type="button" class="lnc-new-chat-btn lnc-picker-create" disabled={selected.length < 2 || creating} onClick={create}>
+                {creating ? 'Tworzenie…' : 'Utwórz grupę (' + selected.length + ')'}
+              </button>
+            </div>
+            {createError && <div class="lnc-recovery-error">{createError}</div>}
+          </div>
+        )}
         <input
           type="text"
           class="lnc-picker-search"
@@ -91,7 +137,7 @@ export function ContactPicker({ title = 'Nowy czat', contacts, recentNicknames =
                     key={c.nickname}
                     type="button"
                     class={'lnc-picker-item' + (i === active ? ' lnc-picker-item-active' : '')}
-                    onClick={() => onPick(c.nickname)}
+                    onClick={() => pick(c.nickname)}
                     onMouseEnter={() => setActive(i)}
                   >
                     <Avatar url={avatarUrlForNickname(c.nickname)} name={c.name} size={32} />
@@ -99,6 +145,12 @@ export function ContactPicker({ title = 'Nowy czat', contacts, recentNicknames =
                       <span class="lnc-picker-item-name">{c.name}</span>
                       <span class="lnc-picker-item-nick">@{c.nickname}</span>
                     </span>
+                    {multi && (
+                      <i
+                        class={'ri lnc-picker-check ' + (selected.includes(c.nickname) ? 'ri-checkbox-circle-fill' : 'ri-checkbox-blank-circle-line')}
+                        aria-hidden="true"
+                      ></i>
+                    )}
                   </button>
                 );
               })}

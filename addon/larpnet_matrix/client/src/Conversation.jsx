@@ -8,6 +8,28 @@ import { isChatActive, onChatActivityChange, markRoomRead, setRoomAtBottom } fro
 import { ImageMessage, FileMessage } from './AttachmentMessage.jsx';
 import { ensureFreshOutboundSession } from './sessionFreshness.js';
 
+// Quick reactions, same set and order as the apps (iOS 1.67 / Android 0.42.0).
+const QUICK_REACTIONS = ['👍', '❤️', '😂', '😮', '😢', '🙏'];
+
+// A reply's body may start with the quoted original ("> <@user> text"
+// lines, then a blank line) from older clients; the quote is shown from the
+// replied-to event instead, so drop it.
+function stripReplyFallback(body) {
+  if (typeof body !== 'string' || !body.startsWith('> ')) {
+    return body;
+  }
+  const lines = body.split('\n');
+  let i = 0;
+  while (i < lines.length && lines[i].startsWith('>')) {
+    i++;
+  }
+  return lines.slice(i).join('\n').replace(/^\n/, '');
+}
+
+function firstLine(text) {
+  return (text || '').split('\n').find((l) => l.trim()) || '';
+}
+
 // Same 60-second window as the iOS/Android ChatMessageGrouping.
 const GROUP_GAP_MS = 60 * 1000;
 // How long after a wheel/touch/key event a scroll still counts as the user's.
@@ -17,6 +39,17 @@ export function Conversation({ client, roomId, contacts, serverName, linkTarget,
   const scrollRef = useRef(null);
   const [uploadLimit, setUploadLimit] = useState(null);
   const [lightboxUrl, setLightboxUrl] = useState(null);
+  // The message the next send replies to, and the one whose reaction row is open.
+  const [replyTo, setReplyTo] = useState(null);
+  const [reactingTo, setReactingTo] = useState(null);
+  // Drag & drop: a file dragged over the conversation, and a failed drop.
+  const [dragging, setDragging] = useState(false);
+  const [dropError, setDropError] = useState(null);
+  useEffect(() => {
+    setReplyTo(null);
+    setReactingTo(null);
+    setDropError(null);
+  }, [roomId]);
 
   useEffect(() => {
     getUploadLimitBytes(client).then(setUploadLimit);
@@ -163,14 +196,73 @@ export function Conversation({ client, roomId, contacts, serverName, linkTarget,
       .concat(room.getMembersWithMembership('invite'))
       .filter((m) => m.userId !== client.getUserId()).length > 1;
 
-  const events = room
-    .getLiveTimeline()
-    .getEvents()
-    .filter((ev) => ev.getType() === 'm.room.message');
+  const timelineEvents = room.getLiveTimeline().getEvents();
+  const events = timelineEvents.filter((ev) => ev.getType() === 'm.room.message');
+  const eventsById = new Map(events.map((ev) => [ev.getId(), ev]));
+
+  // Reactions (m.reaction, m.annotation) per message: key -> {count, mine}
+  // where `mine` is our own reaction event id, so tapping it again takes it back.
+  const reactions = new Map();
+  for (const ev of timelineEvents) {
+    if (ev.getType() !== 'm.reaction' || ev.isRedacted()) {
+      continue;
+    }
+    const rel = ev.getContent()['m.relates_to'];
+    if (!rel || rel.rel_type !== 'm.annotation' || !rel.event_id || !rel.key) {
+      continue;
+    }
+    const perEvent = reactions.get(rel.event_id) || new Map();
+    const entry = perEvent.get(rel.key) || { count: 0, mine: null };
+    entry.count += 1;
+    if (ev.getSender() === client.getUserId()) {
+      entry.mine = ev.getId();
+    }
+    perEvent.set(rel.key, entry);
+    reactions.set(rel.event_id, perEvent);
+  }
+
+  const toggleReaction = async (ev, key) => {
+    setReactingTo(null);
+    const mine = reactions.get(ev.getId())?.get(key)?.mine;
+    try {
+      if (mine) {
+        await client.redactEvent(roomId, mine);
+      } else {
+        await ensureFreshOutboundSession(client, roomId);
+        await client.sendEvent(roomId, 'm.reaction', { 'm.relates_to': { rel_type: 'm.annotation', event_id: ev.getId(), key } });
+      }
+    } catch (e) {
+      console.warn('larpnet chat: reaction failed', e);
+    }
+  };
 
   const send = async (body) => {
     await ensureFreshOutboundSession(client, roomId);
+    if (replyTo) {
+      const target = replyTo;
+      setReplyTo(null);
+      return client.sendMessage(roomId, {
+        msgtype: 'm.text',
+        body,
+        'm.relates_to': { 'm.in_reply_to': { event_id: target.getId() } },
+      });
+    }
     return client.sendTextMessage(roomId, body);
+  };
+
+  const senderNameOf = (userId) => resolveDisplayName(userId, contacts) || room.getMember(userId)?.name || userId;
+  const previewOf = (ev) => {
+    const c = ev.getContent();
+    if (ev.isDecryptionFailure?.()) {
+      return 'Nie można odszyfrować wiadomości';
+    }
+    if (c.msgtype === 'm.image') {
+      return '📷 Zdjęcie';
+    }
+    if (c.msgtype === 'm.file') {
+      return '📎 ' + (c.body || 'Plik');
+    }
+    return firstLine(stripReplyFallback(c.body));
   };
 
   // Attachments are always sent via the room's normal E2EE megolm session --
@@ -190,8 +282,50 @@ export function Conversation({ client, roomId, contacts, serverName, linkTarget,
     await client.sendMessage(roomId, content);
   };
 
+  // Drag & drop: pictures (and other files) dropped on the conversation are
+  // sent like the composer's attach button, checked against the upload limit.
+  const hasFiles = (e) => Array.from(e.dataTransfer?.types || []).includes('Files');
+  const onDragOver = (e) => {
+    if (!hasFiles(e)) {
+      return;
+    }
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'copy';
+    setDragging(true);
+  };
+  const onDragLeave = (e) => {
+    if (!e.currentTarget.contains(e.relatedTarget)) {
+      setDragging(false);
+    }
+  };
+  const onDrop = async (e) => {
+    if (!hasFiles(e)) {
+      return;
+    }
+    e.preventDefault();
+    setDragging(false);
+    setDropError(null);
+    for (const file of Array.from(e.dataTransfer.files)) {
+      if (uploadLimit && file.size > uploadLimit) {
+        setDropError('Plik „' + file.name + '” jest za duży.');
+        continue;
+      }
+      try {
+        await sendFile(file);
+      } catch (e2) {
+        setDropError('Nie udało się wysłać „' + file.name + '”.');
+      }
+    }
+  };
+
   return (
-    <div class="lnc-conversation">
+    <div class="lnc-conversation" onDragOver={onDragOver} onDragLeave={onDragLeave} onDrop={onDrop}>
+      {dragging && (
+        <div class="lnc-drop-overlay">
+          <i class="ri ri-image-add-line" aria-hidden="true"></i>
+          <span>Upuść, aby wysłać</span>
+        </div>
+      )}
       <div
         class="lnc-timeline"
         ref={scrollRef}
@@ -217,7 +351,10 @@ export function Conversation({ client, roomId, contacts, serverName, linkTarget,
               !!next && next.getSender() === ev.getSender() && next.getTs() - ev.getTs() < GROUP_GAP_MS && isSameDay(next.getTs(), ev.getTs());
             const failed = ev.isDecryptionFailure?.();
             const content = ev.getContent();
-            const senderName = resolveDisplayName(ev.getSender(), contacts) || room.getMember(ev.getSender())?.name || ev.getSender();
+            const senderName = senderNameOf(ev.getSender());
+            const replyId = content['m.relates_to']?.['m.in_reply_to']?.event_id;
+            const replied = replyId ? eventsById.get(replyId) : null;
+            const eventReactions = reactions.get(ev.getId());
             const profileUrl = profileUrlForUserId(ev.getSender(), serverName, contacts);
             const avatar = isGroup && <Avatar url={avatarUrlForUserId(ev.getSender(), serverName, contacts)} name={senderName} size={22} />;
             return (
@@ -253,7 +390,30 @@ export function Conversation({ client, roomId, contacts, serverName, linkTarget,
                     </div>
                   )}
                   <div class="lnc-message-line">
+                    {!failed && ev.getId() && !ev.getId().startsWith('~') && (
+                      <div class="lnc-message-actions">
+                        <button type="button" class="lnc-icon-btn" title="Zareaguj" aria-label="Zareaguj" onClick={() => setReactingTo(reactingTo === ev.getId() ? null : ev.getId())}>
+                          <i class="ri ri-emotion-line" aria-hidden="true"></i>
+                        </button>
+                        <button type="button" class="lnc-icon-btn" title="Odpowiedz" aria-label="Odpowiedz" onClick={() => setReplyTo(ev)}>
+                          <i class="ri ri-reply-line" aria-hidden="true"></i>
+                        </button>
+                        {reactingTo === ev.getId() && (
+                          <div class="lnc-reaction-picker">
+                            {QUICK_REACTIONS.map((key) => (
+                              <button key={key} type="button" onClick={() => toggleReaction(ev, key)}>{key}</button>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    )}
                     <div class="lnc-message-body" title={formatFullTime(ev.getTs())}>
+                      {replyId && (
+                        <div class="lnc-reply-quote">
+                          <span class="lnc-reply-quote-name">{replied ? senderNameOf(replied.getSender()) : 'Odpowiedź'}</span>
+                          <span class="lnc-reply-quote-text">{replied ? previewOf(replied) : '…'}</span>
+                        </div>
+                      )}
                       {failed ? (
                         <em>Nie można odszyfrować wiadomości</em>
                       ) : content.msgtype === 'm.image' && content.file ? (
@@ -261,11 +421,27 @@ export function Conversation({ client, roomId, contacts, serverName, linkTarget,
                       ) : content.msgtype === 'm.file' && content.file ? (
                         <FileMessage client={client} content={content} />
                       ) : (
-                        content.body
+                        stripReplyFallback(content.body)
                       )}
                     </div>
                     {showMessageTimes && <span class="lnc-message-time">{formatMessageTime(ev.getTs())}</span>}
                   </div>
+                  {eventReactions && eventReactions.size > 0 && (
+                    <div class="lnc-reactions">
+                      {Array.from(eventReactions.entries()).map(([key, r]) => (
+                        <button
+                          key={key}
+                          type="button"
+                          class={'lnc-reaction' + (r.mine ? ' lnc-reaction-mine' : '')}
+                          onClick={() => toggleReaction(ev, key)}
+                          title={r.mine ? 'Cofnij reakcję' : 'Zareaguj'}
+                        >
+                          {key}
+                          {r.count > 1 && <span class="lnc-reaction-count">{r.count}</span>}
+                        </button>
+                      ))}
+                    </div>
+                  )}
                 </div>
               </Fragment>
             );
@@ -275,6 +451,20 @@ export function Conversation({ client, roomId, contacts, serverName, linkTarget,
       {lightboxUrl && (
         <div class="lnc-lightbox" onClick={() => setLightboxUrl(null)}>
           <img src={lightboxUrl} alt="" />
+        </div>
+      )}
+      {dropError && <div class="lnc-composer-error">{dropError}</div>}
+      {replyTo && (
+        <div class="lnc-reply-bar">
+          <div class="lnc-reply-bar-text">
+            <span class="lnc-reply-quote-name">
+              {replyTo.getSender() === client.getUserId() ? 'Odpowiadasz sobie' : 'Odpowiadasz: ' + senderNameOf(replyTo.getSender())}
+            </span>
+            <span class="lnc-reply-quote-text">{previewOf(replyTo)}</span>
+          </div>
+          <button type="button" class="lnc-icon-btn" aria-label="Anuluj odpowiedź" title="Anuluj odpowiedź" onClick={() => setReplyTo(null)}>
+            <i class="ri ri-close-line" aria-hidden="true"></i>
+          </button>
         </div>
       )}
       <Composer

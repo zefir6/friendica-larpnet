@@ -672,3 +672,24 @@ export async function consolidateDuplicateDirectRooms(client) {
     }
   }
 }
+
+// A new encrypted group conversation with `mxids` invited (not a DM: no
+// is_direct, no m.direct entry, so it never stands in for anyone's 1:1).
+// Same as the apps' createGroupRoom (iOS 1.67, Android 0.42.0).
+export async function createGroupRoom(client, mxids, name) {
+  const trimmed = (name || '').trim();
+  const { room_id } = await client.createRoom({
+    ...(trimmed ? { name: trimmed } : {}),
+    invite: mxids,
+    preset: 'private_chat',
+    initial_state: [
+      { type: 'm.room.encryption', state_key: '', content: { algorithm: 'm.megolm.v1.aes-sha2' } },
+    ],
+  });
+  return room_id;
+}
+
+// The room's own photo (m.room.avatar), as an mxc:// URL, or null.
+export function roomAvatarMxc(room) {
+  return room?.currentState?.getStateEvents('m.room.avatar', '')?.getContent()?.url || null;
+}
