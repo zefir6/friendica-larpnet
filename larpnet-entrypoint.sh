@@ -62,6 +62,7 @@ if [ -f /var/www/html/index.php ]; then
     src/Module/Api/Mastodon/Conversations.php \
     src/Module/Api/Mastodon/Conversations/Read.php \
     src/Factory/Api/Mastodon/Conversation.php \
+    src/Factory/Api/Mastodon/Status.php \
     src/Module/Api/Twitter/DirectMessagesEndpoint.php \
     src/Module/Api/Mastodon/LarpnetPushConfig.php \
     src/Module/Api/Mastodon/Statuses.php \
