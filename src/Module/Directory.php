@@ -14,6 +14,7 @@ use Friendica\Content\Widget;
 use Friendica\Core\Renderer;
 use Friendica\Core\Search;
 use Friendica\DI;
+use Friendica\Util\Strings;
 use Friendica\Event\ArrayFilterEvent;
 use Friendica\Model;
 use Friendica\Model\Profile;
@@ -57,7 +58,12 @@ class Directory extends BaseModule
 		$profiles = Profile::searchProfiles($pager->getStart(), $pager->getItemsPerPage(), $search);
 
 		if ($profiles['total'] !== 0) {
+			// Larpnet: your own profile isn't someone to find on the People page.
+			$ownUrl = DI::userSession()->getLocalUserId() ? DI::userSession()->getMyUrl() : '';
 			foreach ($profiles['entries'] as $entry) {
+				if ($ownUrl !== '' && Strings::compareLink($entry['url'], $ownUrl)) {
+					continue;
+				}
 				$contact = Model\Contact::getByURLForUser($entry['url'], DI::userSession()->getLocalUserId());
 				if (!empty($contact)) {
 					$entries[] = Contact::getContactTemplateVars($contact);
@@ -81,6 +87,10 @@ class Directory extends BaseModule
 			'$submit'           => DI::l10n()->t('Find'),
 			'$paginate'         => $pager->renderFull($profiles['total']),
 			'$num_results_text' => DI::l10n()->t("Accounts listed: %s", $profiles['total']),
+			// Larpnet: the People page links to your own contacts (people you follow and who
+			// follow you), which otherwise were only reachable from the profile menu.
+			'$mycontacts'     => DI::userSession()->getLocalUserId() ? DI::l10n()->t('Your contacts') : '',
+			'$mycontactsdesc' => DI::l10n()->t('People you follow and who follow you'),
 		]);
 
 		return $output;
