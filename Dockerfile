@@ -302,6 +302,7 @@ COPY src/Module/Api/Mastodon/Conversations.php               /usr/src/friendica/
 COPY src/Module/Api/Mastodon/Conversations/Read.php          /usr/src/friendica/src/Module/Api/Mastodon/Conversations/Read.php
 COPY src/Factory/Api/Mastodon/Conversation.php               /usr/src/friendica/src/Factory/Api/Mastodon/Conversation.php
 COPY src/Factory/Api/Mastodon/Status.php                     /usr/src/friendica/src/Factory/Api/Mastodon/Status.php
+COPY src/Module/Directory.php                                /usr/src/friendica/src/Module/Directory.php
 COPY src/Module/Api/Twitter/DirectMessagesEndpoint.php       /usr/src/friendica/src/Module/Api/Twitter/DirectMessagesEndpoint.php
 COPY src/Module/Api/Mastodon/LarpnetPushConfig.php           /usr/src/friendica/src/Module/Api/Mastodon/LarpnetPushConfig.php
 COPY src/Module/Api/Mastodon/Statuses.php                    /usr/src/friendica/src/Module/Api/Mastodon/Statuses.php
