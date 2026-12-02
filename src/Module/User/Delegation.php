@@ -125,7 +125,8 @@ class Delegation extends BaseModule
 
 		$this->systemMessages->addNotice($this->t('You are now logged in as %s', $user['username']));
 
-		$this->baseUrl->redirect('network');
+		// Larpnet: "Co-admins" next to a group or page switches and opens its co-admin settings.
+		$this->baseUrl->redirect(($request['next'] ?? '') === 'settings/delegation' ? 'settings/delegation' : 'network');
 	}
 
 	protected function content(array $request = []): string
@@ -141,6 +142,9 @@ class Delegation extends BaseModule
 			$identities[$key]['thumb'] = User::getAvatarUrl($identity, Util\Proxy::SIZE_THUMB);
 
 			$identities[$key]['selected'] = ($identity['nickname'] === $this->session->getLocalUserNickname());
+
+			// Larpnet: groups and pages get a "Co-admins" button (larpnet delegation.tpl).
+			$identities[$key]['is_page'] = \Friendica\Model\LarpnetLinkedAccount::isGroupOrPage((int) $identity['uid']);
 
 			$notifications = $this->notify->countForUser(
 				$identity['uid'],
@@ -167,6 +171,8 @@ class Delegation extends BaseModule
 				'desc'           => $this->t('Toggle between different identities or community/group pages which share your account details or which you have been granted "manage" permissions'),
 				'choose'         => $this->t('Select an identity to manage: '),
 				'submit'         => $this->t('Submit'),
+				'coadmins'       => $this->t('Co-admins'),
+				'coadmins_title' => $this->t('Who else can run this group or page'),
 			],
 
 			'$identities' => $identities,
