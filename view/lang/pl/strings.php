@@ -3167,6 +3167,14 @@ $a->strings['Posts and comments you removed from your stream ("Remove locally").
 $a->strings['You haven\'t hidden anything.'] = 'Nic nie zostało ukryte.';
 $a->strings['Show again'] = 'Pokaż ponownie';
 $a->strings['Open post'] = 'Otwórz wpis';
+$a->strings['Your password has been reset'] = 'Hasło zostało zresetowane';
+$a->strings['This is your new password. Copy it and log in with it; we also sent it to your email address.'] = 'To jest Twoje nowe hasło. Skopiuj je i zaloguj się nim; wysłaliśmy je też na Twój adres e-mail.';
+$a->strings['Copied'] = 'Skopiowano';
+$a->strings['You can change it to your own in Settings → Account after logging in.'] = 'Po zalogowaniu możesz zmienić je na własne w Ustawieniach → Konto.';
+$a->strings['Wall'] = 'Tablica';
+$a->strings['Your profile and your posts'] = 'Twój profil i Twoje wpisy';
+$a->strings['Copy'] = 'Kopiuj';
+$a->strings['Log in'] = 'Zaloguj się';
 $a->strings['Switch Accounts'] = 'Przełącz konto';
 $a->strings['Add Account'] = 'Dodaj konto';
 $a->strings['Groups and pages'] = 'Grupy i strony';

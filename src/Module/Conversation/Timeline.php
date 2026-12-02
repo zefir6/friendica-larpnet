@@ -594,6 +594,12 @@ class Timeline extends BaseModule
 			$condition = DBA::mergeConditions($condition, ['owner-contact-type' => $this->accountType]);
 		}
 
+		// Larpnet: posts you hid ("Remove locally", /hidden-posts) stay hidden on the Larpnet
+		// tab too -- selectOriginThread() below, unlike selectThreadForUser(), doesn't check them.
+		if ($this->session->getLocalUserId() && $this->selectedTab == Community::LOCAL) {
+			$condition = DBA::mergeConditions($condition, ["NOT `uri-id` IN (SELECT `uri-id` FROM `post-user` WHERE `uid` = ? AND `hidden`)", $this->session->getLocalUserId()]);
+		}
+
 		$params = ['order' => ['received' => true], 'limit' => $this->itemsPerPage];
 
 		if (!empty($this->itemUriId)) {
