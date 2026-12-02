@@ -233,8 +233,15 @@ function dropItem(url, elementId) {
 		var $el = $(document.getElementById(elementId));
 
 		$el.fadeTo('fast', 0.33, function () {
-			$.get(url).then(function() {
-				$el.remove();
+			$.get(url).then(function(response) {
+				// larpnet: someone else's post is only hidden (mod/item.php answers its uri-id as the
+				// third element) -- keep it in the page, out of sight, and offer "Undo".
+				if (Array.isArray(response) && response[2] > 0 && window.LarpnetHidden) {
+					$el.hide();
+					larpnetHiddenToast($el, response[0]);
+				} else {
+					$el.remove();
+				}
 			}).fail(function() {
 				// @todo Show related error message
 				$el.show();
@@ -243,6 +250,37 @@ function dropItem(url, elementId) {
 			});
 		});
 	}
+}
+
+/**
+ * larpnet: "Post hidden. Undo · Hidden posts" after hiding someone else's post. Undo shows it
+ * again (POST /hidden-posts/item/<id>/show) and puts it back on the page.
+ *
+ * @param {jQuery} $el The hidden item element
+ * @param {number} itemId The item id
+ * @returns {undefined}
+ */
+function larpnetHiddenToast($el, itemId) {
+	var strings = window.LarpnetHidden;
+	$('#larpnet-hidden-toast').remove();
+	var $toast = $('<div id="larpnet-hidden-toast" role="status"></div>').css({
+		position: 'fixed', left: '50%', bottom: '24px', transform: 'translateX(-50%)', zIndex: 2000,
+		background: '#333', color: '#fff', padding: '10px 16px', borderRadius: '8px',
+		boxShadow: '0 2px 8px rgba(0,0,0,.3)', display: 'flex', gap: '14px', alignItems: 'center',
+	});
+	$toast.append($('<span></span>').text(strings.hidden));
+	var $undo = $('<a href="#" style="color:#f0c0ff;font-weight:bold;"></a>').text(strings.undo);
+	$undo.on('click', function (event) {
+		event.preventDefault();
+		$.post('hidden-posts/item/' + itemId + '/show').then(function () {
+			$el.fadeTo('fast', 1).show();
+			$toast.remove();
+		});
+	});
+	$toast.append($undo);
+	$toast.append($('<a href="hidden-posts" style="color:#ddd;"></a>').text(strings.list));
+	$('body').append($toast);
+	setTimeout(function () { $toast.fadeOut(400, function () { $toast.remove(); }); }, 10000);
 }
 
 /**

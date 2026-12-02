@@ -403,9 +403,12 @@ function item_content()
 	switch ($args->get(1)) {
 		case 'drop':
 			if (DI::mode()->isAjax()) {
+				// Larpnet: the third element says the post was only hidden (someone else's), so
+				// the page can offer "Undo" (view/theme/larpnet/js/textedit.js, /hidden-posts).
+				$dropped = Post::selectFirst(['origin', 'uri-id'], ['id' => $args->get(2)]);
 				Item::deleteForUser(['id' => $args->get(2)], DI::userSession()->getLocalUserId());
-				// ajax return: [<item id>, 0 (no perm) | <owner id>]
-				System::jsonExit([intval($args->get(2)), DI::userSession()->getLocalUserId()]);
+				// ajax return: [<item id>, 0 (no perm) | <owner id>, <uri-id if only hidden, else 0>]
+				System::jsonExit([intval($args->get(2)), DI::userSession()->getLocalUserId(), empty($dropped['origin']) ? intval($dropped['uri-id'] ?? 0) : 0]);
 			} else {
 				if (!empty($args->get(3))) {
 					$o = drop_item($args->get(2), $args->get(3));
