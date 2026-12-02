@@ -131,7 +131,8 @@ class BaseSettings extends BaseModule
 		];
 
 		$tabs[] = [
-			'label'     => $this->t('Manage Accounts'),
+			// Larpnet: named after what the page now holds (Settings\Delegation).
+			'label'     => \Friendica\Model\LarpnetLinkedAccount::isGroupOrPage((int) $this->session->getLocalUserId()) ? $this->t('Co-admins') : $this->t('Groups and pages'),
 			'url'       => 'settings/delegation',
 			'selected'  => ($this instanceof Settings\Delegation) ? 'active' : '',
 			'accesskey' => 'd',
