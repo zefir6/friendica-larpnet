@@ -341,6 +341,8 @@ COPY src/Core/L10n.php                                    /usr/src/friendica/src
 COPY src/Module/LostPass.php                               /usr/src/friendica/src/Module/LostPass.php
 COPY src/Module/LarpnetWelcome.php                         /usr/src/friendica/src/Module/LarpnetWelcome.php
 COPY view/templates/larpnet_welcome.tpl                    /usr/src/friendica/view/templates/larpnet_welcome.tpl
+COPY src/Module/LarpnetHiddenPosts.php                     /usr/src/friendica/src/Module/LarpnetHiddenPosts.php
+COPY view/templates/larpnet_hidden_posts.tpl               /usr/src/friendica/view/templates/larpnet_hidden_posts.tpl
 COPY src/Model/LarpnetRegistration.php                      /usr/src/friendica/src/Model/LarpnetRegistration.php
 COPY src/Model/LarpnetRegistrationRisk.php                  /usr/src/friendica/src/Model/LarpnetRegistrationRisk.php
 COPY src/Util/LarpnetTurnstile.php                          /usr/src/friendica/src/Util/LarpnetTurnstile.php
