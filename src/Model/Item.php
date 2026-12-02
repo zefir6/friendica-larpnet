@@ -322,11 +322,17 @@ class Item
 			return;
 		}
 
-		$items = Post::select(['id', 'uid', 'uri-id'], $condition);
+		$items = Post::select(['id', 'uid', 'uri-id', 'origin'], $condition);
 		while ($item = Post::fetch($items)) {
 			if (in_array($item['uid'], [$uid, 0])) {
 				Post\User::update($item['uri-id'], $uid, ['hidden' => true], true);
 				Post\ThreadUser::update($item['uri-id'], $uid, ['hidden' => true], true);
+			}
+
+			// Larpnet: someone else's post that is stored in your stream is only hidden (above),
+			// not deleted, so /hidden-posts can show it again. Your own posts are still deleted.
+			if ($item['uid'] == $uid && empty($item['origin'])) {
+				continue;
 			}
 
 			if ($item['uid'] == $uid) {

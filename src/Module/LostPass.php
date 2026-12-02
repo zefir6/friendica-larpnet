@@ -214,6 +214,14 @@ final class LostPass extends BaseModule
 				'$lbl5'    => '<a href="' . $this->baseUrl . '">' . $this->l10n->t('click here to login') . '</a>.',
 				'$lbl6'    => $this->l10n->t('Your password may be changed from the <em>Settings</em> page after successful login.'),
 				'$newpass' => $new_password,
+				// Larpnet: a clearer page (view/theme/larpnet/templates/pwdreset.tpl).
+				'$title'     => $this->l10n->t('Your password has been reset'),
+				'$intro'     => $this->l10n->t('This is your new password. Copy it and log in with it; we also sent it to your email address.'),
+				'$copy'      => $this->l10n->t('Copy'),
+				'$copied'    => $this->l10n->t('Copied'),
+				'$loginbtn'  => $this->l10n->t('Log in'),
+				'$loginurl'  => $this->baseUrl . '/login',
+				'$changetip' => $this->l10n->t('You can change it to your own in Settings → Account after logging in.'),
 			]);
 
 			$this->sysMessages->addInfo($this->l10n->t("Your password has been reset."));

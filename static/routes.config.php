@@ -683,6 +683,10 @@ return [
 	'/smilies[/json]'  => [Module\Smilies::class,               [R::GET]],
 	'/statistics.json' => [Module\Statistics::class,            [R::GET]],
 	'/toggle_mobile'   => [Module\ToggleMobile::class,          [R::GET]],
+	// larpnet: posts you hid, and showing them again
+	'/hidden-posts'    => [Module\LarpnetHiddenPosts::class,    [R::GET]],
+	'/hidden-posts/{uriId:\d+}/show'   => [Module\LarpnetHiddenPosts::class, [R::POST]],
+	'/hidden-posts/item/{id:\d+}/show' => [Module\LarpnetHiddenPosts::class, [R::POST]],
 	// larpnet: first login after registration (display name, then the profile photo)
 	'/welcome'         => [Module\LarpnetWelcome::class,        [R::GET, R::POST]],
 	'/tos'             => [Module\Tos::class,                   [R::GET]],

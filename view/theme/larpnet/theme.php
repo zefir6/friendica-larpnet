@@ -113,6 +113,17 @@ function larpnet_nav_labels(array &$nav_info): void
 	if (!empty($nav_info['nav']['directory'])) {
 		$nav_info['nav']['directory'][4] = DI::l10n()->t(LARPNET_NAV_LABEL_DIRECTORY);
 	}
+	// Wall: your profile with your posts, first in the user menu.
+	if (DI::userSession()->getLocalUserId() && isset($nav_info['nav']['usermenu'])) {
+		array_unshift($nav_info['nav']['usermenu'], [
+			'profile/' . DI::userSession()->getLocalUserNickname(), DI::l10n()->t('Wall'), '',
+			DI::l10n()->t('Your profile and your posts'), 'ri-layout-masonry-line',
+		]);
+	}
+	// Posts you hid, with "Show again" (src/Module/LarpnetHiddenPosts.php).
+	if (DI::userSession()->getLocalUserId() && isset($nav_info['nav']['usermenu'])) {
+		$nav_info['nav']['usermenu'][] = ['hidden-posts', DI::l10n()->t('Hidden posts'), '', DI::l10n()->t('Posts you removed from your stream'), 'ri-eye-off-line'];
+	}
 	// Store links in the user menu (nav.tpl's "Aplikacje").
 	$nav_info['nav']['larpnet_apps'] = \Friendica\Content\LarpnetApps::links();
 }
@@ -216,6 +227,13 @@ function larpnet_head(string &$b): void
 	if (DI::args()->get(0) === 'settings' && DI::args()->get(1) === 'display') {
 		larpnet_protocol_handler_head($b);
 	}
+
+	// "Post hidden. Undo" after "Remove locally" on someone else's post (js/textedit.js dropItem).
+	$b .= "<script>window.LarpnetHidden = " . json_encode([
+		'hidden' => DI::l10n()->t('Post hidden.'),
+		'undo'   => DI::l10n()->t('Undo'),
+		'list'   => DI::l10n()->t('Hidden posts'),
+	], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) . ";</script>\n";
 
 	$b .= <<<'JS'
 <script>
