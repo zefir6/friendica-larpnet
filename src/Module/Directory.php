@@ -81,6 +81,10 @@ class Directory extends BaseModule
 			'$submit'           => DI::l10n()->t('Find'),
 			'$paginate'         => $pager->renderFull($profiles['total']),
 			'$num_results_text' => DI::l10n()->t("Accounts listed: %s", $profiles['total']),
+			// Larpnet: the People page links to your own contacts (people you follow and who
+			// follow you), which otherwise were only reachable from the profile menu.
+			'$mycontacts'     => DI::userSession()->getLocalUserId() ? DI::l10n()->t('Your contacts') : '',
+			'$mycontactsdesc' => DI::l10n()->t('People you follow and who follow you'),
 		]);
 
 		return $output;

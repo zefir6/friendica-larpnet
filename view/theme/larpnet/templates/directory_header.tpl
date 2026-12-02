@@ -14,6 +14,14 @@
 
 	{{include file="section_title.tpl"}}
 
+	{{if $mycontacts}}
+	{{* larpnet: link to your own contacts (src/Module/Directory.php) *}}
+	<p id="directory-my-contacts">
+		<a href="contact" class="btn btn-default"><i class="fa fa-users" aria-hidden="true"></i> {{$mycontacts}}</a>
+		<span class="help-block" style="display: inline; margin-left: .5em;">{{$mycontactsdesc}}</span>
+	</p>
+	{{/if}}
+
 	{{* The search input field to search for contacts *}}
 	<div id="directory-search-wrapper">
 		<form id="directory-search-form" class="navbar-form" role="search" action="{{$search_mod}}" method="get">
