@@ -312,6 +312,7 @@ COPY static/routes.config.php                                /usr/src/friendica/
 COPY view/lang/pl/strings.php                                /usr/src/friendica/view/lang/pl/strings.php
 COPY src/Security/Authentication.php                         /usr/src/friendica/src/Security/Authentication.php
 COPY src/Module/Conversation/Timeline.php                    /usr/src/friendica/src/Module/Conversation/Timeline.php
+COPY src/Module/Conversation/Community.php                   /usr/src/friendica/src/Module/Conversation/Community.php
 
 # Polls (local voting/creation only, not federated)
 COPY static/dbstructure.config.php                           /usr/src/friendica/static/dbstructure.config.php
