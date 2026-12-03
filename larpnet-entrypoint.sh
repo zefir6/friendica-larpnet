@@ -86,6 +86,7 @@ if [ -f /var/www/html/index.php ]; then
     src/Content/Conversation/StatusEditor.php \
     src/Module/Home.php \
     src/Util/Network.php \
+    src/Util/ParseUrl.php \
     src/Module/Register.php \
     src/Core/L10n.php \
     src/Module/LostPass.php \

@@ -327,6 +327,7 @@ COPY src/Module/Item/Vote.php                                /usr/src/friendica/
 COPY src/Content/Conversation/StatusEditor.php               /usr/src/friendica/src/Content/Conversation/StatusEditor.php
 COPY src/Module/Home.php                                     /usr/src/friendica/src/Module/Home.php
 COPY src/Util/Network.php                                    /usr/src/friendica/src/Util/Network.php
+COPY src/Util/ParseUrl.php                                   /usr/src/friendica/src/Util/ParseUrl.php
 
 # SEO (search engine access, meta tags, sitemap)
 COPY src/Util/LarpnetSeo.php                                 /usr/src/friendica/src/Util/LarpnetSeo.php

@@ -241,7 +241,8 @@ class ParseUrl
 		}
 
 		try {
-			$curlResult = DI::httpClient()->get($url, HttpClientAccept::HTML, [HttpClientOptions::CONTENT_LENGTH => 1000000, HttpClientOptions::REQUEST => HttpClientRequest::SITEINFO]);
+			// larpnet: ask for the site's language, not whatever the server's location gives (prod is in Finland).
+			$curlResult = DI::httpClient()->get($url, HttpClientAccept::HTML, [HttpClientOptions::CONTENT_LENGTH => 1000000, HttpClientOptions::REQUEST => HttpClientRequest::SITEINFO, HttpClientOptions::HEADERS => ['Accept-Language' => self::larpnetAcceptLanguage()]]);
 		} catch (\Throwable $th) {
 			DI::logger()->info('Exception when fetching', ['url' => $url, 'code' => $th->getCode(), 'message' => $th->getMessage()]);
 			return $siteinfo;
@@ -523,6 +524,8 @@ class ParseUrl
 		if (sizeof($siteinfo['schematypes']) === 0) {
 			unset($siteinfo['schematypes']);
 		}
+
+		$siteinfo = self::larpnetDropGenericYoutubeText($url, $xpath, $siteinfo);
 
 		$siteinfo = self::getOembedInfo($xpath, $siteinfo);
 
@@ -1960,6 +1963,33 @@ class ParseUrl
 		}
 
 		DI::logger()->debug('Found oEmbed iframe', ['embed' => $siteinfo['player']['embed'], 'width' => $siteinfo['player']['width'], 'height' => $siteinfo['player']['height']]);
+		return $siteinfo;
+	}
+
+	/**
+	 * larpnet: the Accept-Language for link previews -- the site's language first, then English.
+	 */
+	private static function larpnetAcceptLanguage(): string
+	{
+		$lang = (string) DI::config()->get('system', 'language') ?: 'en';
+		return $lang === 'en' ? 'en' : $lang . ', en;q=0.5';
+	}
+
+	/**
+	 * larpnet: from data-centre addresses YouTube often serves a stripped page instead of the video:
+	 * no og:description, only its own site slogan in the plain "description" tag (in the server
+	 * location's language -- Finnish on prod). That slogan became every preview's description. A real
+	 * video page always has og:description, so for YouTube nothing else is trusted.
+	 */
+	public static function larpnetDropGenericYoutubeText(string $url, \DOMXPath $xpath, array $siteinfo): array
+	{
+		$host = strtolower((string) parse_url($url, PHP_URL_HOST));
+		if (!preg_match('/(^|\.)(youtube\.com|youtu\.be|youtube-nocookie\.com)$/', $host)) {
+			return $siteinfo;
+		}
+		if ($xpath->query("//meta[@property='og:description'][@content!='']")->length === 0) {
+			unset($siteinfo['text']);
+		}
 		return $siteinfo;
 	}
 }
