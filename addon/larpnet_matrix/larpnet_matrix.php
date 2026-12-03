@@ -1341,6 +1341,25 @@ function larpnet_matrix_serve_asset(array $segments): void
  * larpnet_matrix_serve_asset()) -- same route, same origin, so the browser
  * never talks to a separate chat host at all.
  */
+/**
+ * The chat client's colour scheme from the user's larpnet theme scheme:
+ * 'auto' (the device's light/dark setting), 'dark' (dark or black) or 'light'.
+ */
+function larpnet_matrix_color_scheme(int $uid): string
+{
+	$schemeFile = __DIR__ . '/../../view/theme/larpnet/php/scheme.php';
+	if (!is_file($schemeFile)) {
+		return 'light';
+	}
+	require_once $schemeFile;
+
+	return match (larpnet_scheme_get_current_for_user($uid)) {
+		'auto'          => 'auto',
+		'dark', 'black' => 'dark',
+		default         => 'light',
+	};
+}
+
 function larpnet_matrix_content(): string
 {
 	$argv = DI::args()->getArgv();
@@ -1450,8 +1469,12 @@ function larpnet_matrix_content(): string
 			. '<meta name="robots" content="noindex">';
 	}
 
+	// Light/dark follows the site's colour scheme (style.css, html[data-scheme]).
+	$scheme = larpnet_matrix_color_scheme((int) $uid);
+	$head .= '<meta name="color-scheme" content="' . ($scheme === 'auto' ? 'light dark' : $scheme) . '">';
+
 	header('Content-Type: text/html; charset=utf-8');
-	echo '<!doctype html><html lang="pl"><head>' . $head . '</head>'
+	echo '<!doctype html><html lang="pl" data-scheme="' . $scheme . '"><head>' . $head . '</head>'
 		. '<body' . ($full ? ' class="lnc-fullpage"' : '') . '>' . $body . '</body></html>';
 	exit;
 }

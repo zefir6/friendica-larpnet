@@ -23,10 +23,59 @@
   --lnc-text-secondary: #74697a;
   --lnc-text-faint: #aaaaaa;
   --lnc-danger: #d9534f;
+  --lnc-danger-soft: #fbeceb;
+  --lnc-surface: #ffffff;
+  --lnc-surface-hover: rgba(255, 255, 255, 0.7);
+  --lnc-overlay: rgba(255, 255, 255, 0.85);
   --lnc-radius: 10px;
   --lnc-radius-bubble: 18px;
   --lnc-shadow-pop: 0 8px 30px rgba(40, 20, 45, 0.18), 0 1px 3px rgba(40, 20, 45, 0.08);
   --lnc-ease: 150ms ease;
+}
+
+/* Dark mode, following the site's colour scheme (Settings > Display):
+   larpnet_matrix.php puts it on <html data-scheme>, "auto" = the device's
+   light/dark setting. Only the tokens change. */
+html[data-scheme="dark"] {
+  --lnc-accent: #a54bad;
+  --lnc-accent-hover: #b866c0;
+  --lnc-accent-light: #3b2040;
+  --lnc-accent-soft: #4a2a50;
+  --lnc-border: #4d3a51;
+  --lnc-divider: #3b2c3e;
+  --lnc-surface: #241327;
+  --lnc-surface-muted: #2f1a33;
+  --lnc-surface-hover: rgba(255, 255, 255, 0.06);
+  --lnc-overlay: rgba(28, 14, 31, 0.88);
+  --lnc-bubble-in: #3b2a3f;
+  --lnc-text: #e6e1e7;
+  --lnc-text-secondary: #b5a8b8;
+  --lnc-text-faint: #7f7383;
+  --lnc-danger-soft: #4a2124;
+  --lnc-shadow-pop: 0 8px 30px rgba(0, 0, 0, 0.5), 0 1px 3px rgba(0, 0, 0, 0.4);
+  color-scheme: dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  html[data-scheme="auto"] {
+    --lnc-accent: #a54bad;
+    --lnc-accent-hover: #b866c0;
+    --lnc-accent-light: #3b2040;
+    --lnc-accent-soft: #4a2a50;
+    --lnc-border: #4d3a51;
+    --lnc-divider: #3b2c3e;
+    --lnc-surface: #241327;
+    --lnc-surface-muted: #2f1a33;
+    --lnc-surface-hover: rgba(255, 255, 255, 0.06);
+    --lnc-overlay: rgba(28, 14, 31, 0.88);
+    --lnc-bubble-in: #3b2a3f;
+    --lnc-text: #e6e1e7;
+    --lnc-text-secondary: #b5a8b8;
+    --lnc-text-faint: #7f7383;
+    --lnc-danger-soft: #4a2124;
+    --lnc-shadow-pop: 0 8px 30px rgba(0, 0, 0, 0.5), 0 1px 3px rgba(0, 0, 0, 0.4);
+    color-scheme: dark;
+  }
 }
 
 * {
@@ -129,6 +178,7 @@ body {
      in larpnet_matrix.php. */
   font-family: "Open Sans", sans-serif;
   color: var(--lnc-text);
+  background: var(--lnc-surface);
 }
 
 .lnc-status {
@@ -273,7 +323,7 @@ body {
    (body.lnc-fullpage). The html/body/#app height:100% rule above makes the
    chat fill the window; the timeline scrolls inside it. */
 body.lnc-fullpage {
-  background: #ffffff;
+  background: var(--lnc-surface);
 }
 
 /* The way back to the site (App.jsx, full page only). Same logo image the
@@ -315,7 +365,7 @@ body.lnc-fullpage {
 .lnc-app-fullpage .lnc-header {
   min-height: 60px;
   padding: 10px 16px;
-  background: #ffffff;
+  background: var(--lnc-surface);
   color: var(--lnc-text);
   border-bottom: 1px solid var(--lnc-divider);
 }
@@ -343,7 +393,7 @@ body.lnc-fullpage {
    blends into the card instead of standing out. The divider (.lnc-resizer)
    stays: that's a real content divider (list vs. conversation), not chrome. */
 .lnc-app-fullpage .lnc-room-list {
-  background: #ffffff;
+  background: var(--lnc-surface);
 }
 
 .lnc-room-list {
@@ -452,7 +502,7 @@ body.lnc-fullpage {
    #topbar-second dropdown), not a heavier generic-modal look --
    view/theme/larpnet/css/style.css's own card shadows never exceed this. */
 .lnc-picker {
-  background: #ffffff;
+  background: var(--lnc-surface);
   border-radius: 14px;
   width: 90%;
   max-width: 360px;
@@ -508,7 +558,7 @@ body.lnc-fullpage {
 .lnc-picker-search:focus {
   outline: none;
   border-color: var(--lnc-accent);
-  background: #ffffff;
+  background: var(--lnc-surface);
 }
 
 .lnc-picker-list {
@@ -635,7 +685,7 @@ body.lnc-fullpage {
   min-height: 0;
   overflow-y: auto;
   border-left: 1px solid var(--lnc-divider);
-  background: #ffffff;
+  background: var(--lnc-surface);
 }
 
 .lnc-room-info-panel-head {
@@ -788,7 +838,7 @@ a.lnc-room-info-member-link:hover .lnc-room-info-member-name {
   padding: 6px 28px 6px 12px;
   border: 1px solid var(--lnc-border);
   border-radius: 999px;
-  background: #ffffff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%2374697a' stroke-width='1.5'/%3E%3C/svg%3E") no-repeat right 11px center;
+  background: var(--lnc-surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%2374697a' stroke-width='1.5'/%3E%3C/svg%3E") no-repeat right 11px center;
   font-size: 0.85em;
   cursor: pointer;
   appearance: none;
@@ -887,7 +937,7 @@ a.lnc-room-info-member-link:hover .lnc-room-info-member-name {
 }
 
 .lnc-room-info-leave:hover {
-  background: #fbeceb;
+  background: var(--lnc-danger-soft);
 }
 
 .lnc-room-info-leave:disabled {
@@ -905,7 +955,7 @@ a.lnc-room-info-member-link:hover .lnc-room-info-member-name {
 }
 
 .lnc-room-row:hover {
-  background: rgba(255, 255, 255, 0.7);
+  background: var(--lnc-surface-hover);
 }
 
 .lnc-app-fullpage .lnc-room-row:hover {
@@ -1009,7 +1059,7 @@ a.lnc-room-info-member-link:hover .lnc-room-info-member-name {
 /* Selected conversation: white on the popup's tinted list, a soft accent
    tint on the white full-page list. */
 .lnc-room-row:has(.lnc-room-item-active) {
-  background: #ffffff;
+  background: var(--lnc-surface);
 }
 
 .lnc-app-fullpage .lnc-room-row:has(.lnc-room-item-active) {
@@ -1054,7 +1104,7 @@ a.lnc-room-info-member-link:hover .lnc-room-info-member-name {
 }
 
 .lnc-room-delete-btn:hover {
-  background: #ffffff;
+  background: var(--lnc-surface);
   color: var(--lnc-danger);
 }
 
@@ -1289,7 +1339,7 @@ a.lnc-room-info-member-link:hover .lnc-room-info-member-name {
 .lnc-composer input[type="text"]:focus {
   outline: none;
   border-color: var(--lnc-accent-soft);
-  background: #ffffff;
+  background: var(--lnc-surface);
 }
 
 /* Attach / emoji / send: round accent-coloured icon buttons. */
@@ -1335,7 +1385,7 @@ input.lnc-hidden-file-input {
   left: 12px;
   width: 300px;
   max-height: 280px;
-  background: #ffffff;
+  background: var(--lnc-surface);
   border: 1px solid var(--lnc-divider);
   border-radius: 14px;
   box-shadow: var(--lnc-shadow-pop);
@@ -1397,7 +1447,7 @@ input.lnc-hidden-file-input {
   width: 260px;
   max-height: 260px;
   overflow-y: auto;
-  background: #ffffff;
+  background: var(--lnc-surface);
   border: 1px solid var(--lnc-divider);
   border-radius: 12px;
   box-shadow: var(--lnc-shadow-pop);
@@ -1447,7 +1497,7 @@ input.lnc-hidden-file-input {
   display: flex;
   align-items: center;
   gap: 8px;
-  background: #ffffff;
+  background: var(--lnc-surface);
   border: 1px solid var(--lnc-border);
   border-radius: 12px;
   padding: 8px 12px;
@@ -1601,7 +1651,7 @@ input.lnc-hidden-file-input {
   display: flex;
   gap: 2px;
   padding: 4px 6px;
-  background: #ffffff;
+  background: var(--lnc-surface);
   border: 1px solid var(--lnc-border);
   border-radius: 999px;
   box-shadow: var(--lnc-shadow-pop);
@@ -1725,7 +1775,7 @@ input.lnc-hidden-file-input {
   gap: 8px;
   border: 2px dashed var(--lnc-accent);
   border-radius: var(--lnc-radius);
-  background: rgba(255, 255, 255, 0.85);
+  background: var(--lnc-overlay);
   color: var(--lnc-accent);
   font-weight: 600;
   pointer-events: none;

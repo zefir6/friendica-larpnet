@@ -398,7 +398,7 @@ function larpnet_scheme_auto_head(string &$b): void
 	]);
 
 	$b .= '<meta name="color-scheme" content="light dark" />' . "\n";
-	$b .= '<link rel="stylesheet" href="' . htmlspecialchars($dark) . '" type="text/css" media="(prefers-color-scheme: dark)" />' . "\n";
+	$b .= '<link rel="stylesheet" href="' . htmlspecialchars($dark) . '" type="text/css" media="screen and (prefers-color-scheme: dark)" />' . "\n";
 }
 
 /**
