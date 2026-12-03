@@ -203,9 +203,12 @@ if ($scheme_modified > $modified) {
 // Apply the settings to the css template.
 $css = str_replace(array_keys($options), array_values($options), $css_tpl);
 
-// Native form controls and scrollbars in the dark schemes.
+// Dark schemes: native form controls and scrollbars, and the few white
+// boxes from stylesheets that don't go through the scheme variables (the
+// chat panel behind its iframe, the empty profile banner).
 if (in_array($scheme, ['dark', 'black'], true)) {
-	$css .= "\n:root {\n\tcolor-scheme: dark;\n}\n";
+	$css .= "\n:root {\n\tcolor-scheme: dark;\n}\n"
+		. "#larpnet-chat-panel,\n#profile-page-banner {\n\tbackground-color: " . $background_color . ";\n}\n";
 }
 
 $modified = gmdate('r', $modified);
