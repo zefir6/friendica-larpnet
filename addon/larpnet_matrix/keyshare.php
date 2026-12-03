@@ -32,6 +32,8 @@ const LARPNET_MATRIX_SSSS_ALGORITHM   = 'm.secret_storage.v1.aes-hmac-sha2';
 const LARPNET_MATRIX_PBKDF2_ITERATIONS = 500000;
 /** Upper bound of HTTP-heavy work per cron tick, see larpnet_matrix_keyshare_cron(). */
 const LARPNET_MATRIX_KEYSHARE_TIME_BUDGET = 120;
+/** A keyless device idle this long is a leftover, not a client mid-setup. */
+const LARPNET_MATRIX_STALE_DEVICE_SECONDS = 3600;
 
 // ---------------------------------------------------------------- encoding
 
@@ -238,6 +240,38 @@ function larpnet_matrix_backup_private_key(int $uid, array $settings, string $us
 }
 
 /**
+ * True when no device but LARPNET_SERVER can be running a client of its own:
+ * every other device has never uploaded E2EE device keys and was last seen
+ * more than LARPNET_MATRIX_STALE_DEVICE_SECONDS ago (or never). Such leftovers
+ * (old logins that never got as far as crypto, ~28 accounts on prod in
+ * 2026-12) used to block the bootstrap forever. A client that logged in just
+ * now has a recent last_seen_ts or already has keys, so it still counts. (In
+ * the few seconds before its first authenticated request it has neither; if
+ * we bootstrap then, the cross-signing upload is the lock and the loser just
+ * restores, see the bootstrap's own comment.)
+ *
+ * @param array    $devices  /devices entries (device_id, last_seen_ts)
+ * @param string[] $withKeys device ids that have device keys (/keys/query)
+ */
+function larpnet_matrix_only_stale_devices(array $devices, array $withKeys, int $now): bool
+{
+	foreach ($devices as $device) {
+		$id = (string)($device['device_id'] ?? '');
+		if ($id === LARPNET_MATRIX_SERVER_DEVICE_ID) {
+			continue;
+		}
+		if (in_array($id, $withKeys, true)) {
+			return false;
+		}
+		$lastSeen = isset($device['last_seen_ts']) ? intdiv((int)$device['last_seen_ts'], 1000) : 0;
+		if ($lastSeen > $now - LARPNET_MATRIX_STALE_DEVICE_SECONDS) {
+			return false;
+		}
+	}
+	return true;
+}
+
+/**
  * Gives a standard-mode user who has never opened chat the same setup a
  * client's setUpRecovery(passphrase) would: cross-signing keys, secret
  * storage keyed by the escrowed passphrase, and a key backup signed by the
@@ -245,7 +279,8 @@ function larpnet_matrix_backup_private_key(int $uid, array $settings, string $us
  * before they ever have a device, and their first client just *restores*
  * (escrow state 'active' + device 'needs_restore' in ensureEncryption()).
  *
- * Only when the account has no device but LARPNET_SERVER and no secret
+ * Only when the account has no device but LARPNET_SERVER (keyless, long-idle
+ * leftovers aside, see larpnet_matrix_only_stale_devices()) and no secret
  * storage / cross-signing at all: a client in the middle of its own first
  * setup must never race this (a second device_signing upload needs UIA these
  * accounts can't do, see CLAUDE.md). Returns the new backup info or null.
@@ -257,22 +292,21 @@ function larpnet_matrix_bootstrap_backup(int $uid, array $settings, string $user
 		return null;
 	}
 
+	$query = larpnet_matrix_server_request($uid, $settings, 'POST', '/keys/query', ['device_keys' => [$userId => []]]);
+	if (!$query || !$query['ok'] || !empty($query['body']['master_keys'][$userId])) {
+		return null;
+	}
 	$devices = larpnet_matrix_server_request($uid, $settings, 'GET', '/devices');
 	if (!$devices || !$devices['ok']) {
 		return null;
 	}
-	foreach ($devices['body']['devices'] ?? [] as $device) {
-		if (($device['device_id'] ?? '') !== LARPNET_MATRIX_SERVER_DEVICE_ID) {
-			return null; // a real client exists: it does its own setup
-		}
+	$withKeys = array_keys($query['body']['device_keys'][$userId] ?? []);
+	if (!larpnet_matrix_only_stale_devices($devices['body']['devices'] ?? [], $withKeys, time())) {
+		return null; // a real client exists: it does its own setup
 	}
 	$path = larpnet_matrix_user_path($userId) . '/account_data/';
 	$default = larpnet_matrix_server_request($uid, $settings, 'GET', $path . 'm.secret_storage.default_key');
 	if (!$default || $default['code'] !== 404) {
-		return null;
-	}
-	$query = larpnet_matrix_server_request($uid, $settings, 'POST', '/keys/query', ['device_keys' => [$userId => []]]);
-	if (!$query || !$query['ok'] || !empty($query['body']['master_keys'][$userId])) {
 		return null;
 	}
 	if (larpnet_matrix_backup_info($uid, $settings)) {

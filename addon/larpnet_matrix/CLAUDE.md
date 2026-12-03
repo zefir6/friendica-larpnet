@@ -806,6 +806,12 @@ before their join was "Nie można odszyfrować" (toperz and borsuk on prod,
   (`active` + `needs_restore`). The "no other device" check is what keeps this
   from racing a client's own first setup (a second `device_signing/upload` needs
   UIA these accounts can't do). Refusals are re-checked daily.
+  "Other device" ignores leftovers: a device with no E2EE device keys that was
+  last seen over an hour ago, or never (`larpnet_matrix_only_stale_devices()`).
+  Old logins that never got to crypto blocked the bootstrap for ~28 prod
+  accounts (oczko; tracker row 10, 2026-12-03). Verified on test the same day:
+  a fresh keyless device still blocks, the same device aged 2 h does not, and
+  the bootstrapped account's next client restored and read the history.
 - **Skipping work**: donor backup indexes are cached per version+etag, and a room
   is skipped while its fingerprint (donor session ids + local members + their
   backup versions) is unchanged (`DI::keyValue()`, keys `lnm_ks_*`: `key-value.k` is only 50 bytes).
