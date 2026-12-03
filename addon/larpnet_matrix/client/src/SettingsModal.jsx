@@ -1,4 +1,4 @@
-import { useState } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 import { CopyButton } from './CopyButton.jsx';
 import { absoluteUrl } from './matrix.js';
 
@@ -107,6 +107,7 @@ export function SettingsModal({
                   </div>
                 </div>
               )}
+              {userId && <OtherClientsHelp userId={userId} />}
               <label class="lnc-settings-toggle">
                 <span>Pokazuj godziny w liście czatów</span>
                 <input
@@ -247,5 +248,53 @@ function ChatSoundSetting() {
         </button>
       </span>
     </div>
+  );
+}
+
+/**
+ * "Inne aplikacje Matrix": how to use Larpnet chat in Element, FluffyChat & co.
+ * Only shown when this chat server offers single sign-on ("Zaloguj przez
+ * Larpnet", larpnet-config write_synapse_sso_config) -- without it there is
+ * no way for another app to log in (chat accounts have no password).
+ */
+function OtherClientsHelp({ userId }) {
+  const [ssoAvailable, setSsoAvailable] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    fetch('/_matrix/client/v3/login')
+      .then((r) => r.json())
+      .then((d) => alive && setSsoAvailable((d.flows || []).some((f) => f.type === 'm.login.sso')))
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, []);
+  if (!ssoAvailable) {
+    return null;
+  }
+  const server = userId.split(':').slice(1).join(':');
+  return (
+    <details class="lnc-settings-help">
+      <summary>Inne aplikacje Matrix (Element, FluffyChat)</summary>
+      <ol>
+        <li>
+          Zainstaluj aplikację Matrix, np.{' '}
+          <a href="https://element.io/download" target="_blank" rel="noopener">Element</a> albo{' '}
+          <a href="https://fluffychat.im" target="_blank" rel="noopener">FluffyChat</a>.
+        </li>
+        <li>
+          Przy logowaniu zmień serwer (homeserver) na <strong>{server}</strong>.
+        </li>
+        <li>
+          Wybierz <strong>„Kontynuuj z Larpnet”</strong> (Continue with Larpnet), zaloguj się na Larpnecie i zatwierdź
+          dostęp. Trafisz do swojego konta czatu <strong>{userId}</strong> z tymi samymi rozmowami.
+        </li>
+        <li>
+          Gdy aplikacja poprosi o klucz bezpieczeństwa (Security Key / Security Phrase), wpisz frazę odzyskiwania
+          — znajdziesz ją niżej w „Pokaż frazę odzyskiwania” (w trybie prywatnym: Twój własny klucz). Bez niej nowe
+          wiadomości działają, ale starsze się nie odszyfrują.
+        </li>
+      </ol>
+    </details>
   );
 }

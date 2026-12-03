@@ -1747,3 +1747,25 @@ input.lnc-hidden-file-input {
 .lnc-message-mine .lnc-reply-quote-text {
   color: rgba(255, 255, 255, 0.85);
 }
+
+/* Settings: "Inne aplikacje Matrix" instructions. */
+.lnc-settings-help {
+  margin: 4px 0 10px;
+  font-size: 0.9em;
+}
+
+.lnc-settings-help summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--lnc-accent);
+}
+
+.lnc-settings-help ol {
+  margin: 8px 0 0;
+  padding-left: 1.3em;
+  line-height: 1.45;
+}
+
+.lnc-settings-help li {
+  margin-bottom: 4px;
+}
