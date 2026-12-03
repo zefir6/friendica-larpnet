@@ -808,7 +808,7 @@ before their join was "Nie można odszyfrować" (toperz and borsuk on prod,
   UIA these accounts can't do). Refusals are re-checked daily.
 - **Skipping work**: donor backup indexes are cached per version+etag, and a room
   is skipped while its fingerprint (donor session ids + local members + their
-  backup versions) is unchanged (`DI::keyValue()`, keys `larpnet_matrix_keyshare_*`).
+  backup versions) is unchanged (`DI::keyValue()`, keys `lnm_ks_*`: `key-value.k` is only 50 bytes).
   A room is only marked done when every recipient succeeded.
 - Logs uid/room/count only, never keys.
 - Crypto was cross-checked against matrix-js-sdk and matrix-sdk-crypto-wasm in both
@@ -817,3 +817,15 @@ before their join was "Nie można odszyfrować" (toperz and borsuk on prod,
 - Limits: only history the room's *current* visibility allows; sessions no donor
   ever backed up (all members private, or the sender's device never uploaded) stay
   undecryptable. Needs a worker (cron) -- on test run it by hand.
+- **Verified on test.larpnet.pl 2026-12-03** with matrix-js-sdk + this client's
+  `recovery.js` in Node: a donor restored from a server-bootstrapped setup; a user
+  who had never opened chat was bootstrapped and handed 3 sessions by one cron pass,
+  then their first device restored silently and decrypted all 3 earlier messages.
+  The next pass took 0.4 s (fingerprints).
+- **Restore race found on the way** (affects every new device, not just this):
+  `bootstrapCrossSigning()` right after the first sync failed 3/4 times with
+  "importCrossSigningKeys failed to import the keys" because the device hadn't
+  downloaded its own public identity yet, leaving the backup untrusted (no uploads
+  of its own keys). `restoreFromRecoveryKey()` now calls
+  `userHasCrossSigningKeys(ownId, true)` first (fresh `/keys/query`): 5/5 after.
+  Native apps use the Rust SDK's `recover()`, not this code -- not checked there.

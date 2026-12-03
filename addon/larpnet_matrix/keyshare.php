@@ -430,7 +430,12 @@ function larpnet_matrix_keyshare_cron(array $settings): void
 		if (time() - $started > LARPNET_MATRIX_KEYSHARE_TIME_BUDGET) {
 			break; // the rest next tick; fingerprints make finished rooms cheap
 		}
-		larpnet_matrix_keyshare_room($settings, $roomId, $sessions, $donors, $privateKeys, $backups, $stats);
+		try {
+			larpnet_matrix_keyshare_room($settings, $roomId, $sessions, $donors, $privateKeys, $backups, $stats);
+		} catch (\Throwable $e) {
+			// One bad room must not stop the others.
+			DI::logger()->warning('larpnet_matrix: keyshare room failed', ['room' => $roomId, 'exception' => $e]);
+		}
 	}
 
 	if ($stats['sessions'] || $stats['bootstrapped']) {
@@ -444,7 +449,7 @@ function larpnet_matrix_keyshare_cron(array $settings): void
  */
 function larpnet_matrix_keyshare_donor_index(int $uid, array $settings, array $backup): ?array
 {
-	$cacheKey = 'larpnet_matrix_keyshare_donor_' . $uid;
+	$cacheKey = 'lnm_ks_d_' . $uid;
 	$cached = DI::keyValue()->get($cacheKey);
 	$tag = $backup['version'] . '/' . $backup['etag'];
 	if (is_array($cached) && ($cached['tag'] ?? null) === $tag && $backup['etag'] !== '') {
@@ -499,7 +504,7 @@ function larpnet_matrix_keyshare_room(array $settings, string $roomId, array $se
 		if (!array_key_exists($uid, $backups)) {
 			$backups[$uid] = larpnet_matrix_backup_info($uid, $settings);
 			// A refusal (a client exists, private mode...) is re-checked daily, not every tick.
-			$noBootKey = 'larpnet_matrix_keyshare_noboot_' . $uid;
+			$noBootKey = 'lnm_ks_nb_' . $uid;
 			if (!$backups[$uid] && time() - (int) DI::keyValue()->get($noBootKey) > 86400) {
 				$backups[$uid] = larpnet_matrix_bootstrap_backup($uid, $settings, $userId);
 				if ($backups[$uid]) {
@@ -517,7 +522,8 @@ function larpnet_matrix_keyshare_room(array $settings, string $roomId, array $se
 		$ids,
 		array_map(fn ($uid) => $backups[$uid]['version'] ?? null, array_combine(array_keys($recipients), array_keys($recipients))),
 	]));
-	$fpKey = 'larpnet_matrix_keyshare_room_' . hash('sha256', $roomId);
+	// key-value.k is varbinary(50).
+	$fpKey = 'lnm_ks_r_' . substr(hash('sha256', $roomId), 0, 40);
 	if (DI::keyValue()->get($fpKey) === $fingerprint) {
 		return;
 	}

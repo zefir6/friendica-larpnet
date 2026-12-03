@@ -324,8 +324,8 @@ function larpnet_matrix_cron(): void
 
 	// Late joiners: copy room keys into members' backups (keyshare.php).
 	// Throttled: it reads every standard-mode user's backup version.
-	if (time() - (int) DI::keyValue()->get('larpnet_matrix_keyshare_at') >= 300) {
-		DI::keyValue()->set('larpnet_matrix_keyshare_at', time());
+	if (time() - (int) DI::keyValue()->get('lnm_ks_at') >= 300) {
+		DI::keyValue()->set('lnm_ks_at', time());
 		try {
 			larpnet_matrix_keyshare_cron($settings);
 		} catch (\Throwable $e) {
