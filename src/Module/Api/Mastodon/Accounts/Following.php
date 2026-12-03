@@ -11,6 +11,7 @@ use Friendica\Content\Widget;
 use Friendica\Database\DBA;
 use Friendica\DI;
 use Friendica\Model\Contact;
+use Friendica\Model\LarpnetProfileDetails;
 use Friendica\Module\BaseApi;
 
 /**
@@ -42,7 +43,30 @@ class Following extends BaseApi
 			'limit'    => 40, // Maximum number of results to return. Defaults to 40.
 		], $request);
 
-		if ($id == Contact::getPublicIdByUserId($uid)) {
+		// larpnet: a local account's lists are its own contact list, like the web contacts
+		// tab, and empty when the person hides their contacts (contact-relation ignores that).
+		$ownerUid = LarpnetProfileDetails::ownerUid((int) $id);
+		if ($ownerUid && $ownerUid != $uid) {
+			$accounts = [];
+			if (LarpnetProfileDetails::contactsVisible($ownerUid, $uid)) {
+				$params    = ['order' => ['pid' => true], 'limit' => $request['limit']];
+				$condition = LarpnetProfileDetails::contactCondition($ownerUid, [Contact::SHARING, Contact::FRIEND]);
+				if (!empty($request['max_id'])) {
+					$condition = DBA::mergeConditions($condition, ["`pid` < ?", $request['max_id']]);
+				}
+				if (!empty($request['since_id'])) {
+					$condition = DBA::mergeConditions($condition, ["`pid` > ?", $request['since_id']]);
+				}
+				if (!empty($request['min_id'])) {
+					$condition       = DBA::mergeConditions($condition, ["`pid` > ?", $request['min_id']]);
+					$params['order'] = ['pid'];
+				}
+				foreach (Contact::selectAccountToArray(['pid'], $condition, $params) as $contact) {
+					self::setBoundaries($contact['pid']);
+					$accounts[] = DI::mstdnAccount()->createFromContactId($contact['pid'], $uid);
+				}
+			}
+		} elseif ($id == Contact::getPublicIdByUserId($uid)) {
 			$params = ['order' => ['pid' => true], 'limit' => $request['limit']];
 
 			$condition = ['uid' => $uid, 'self' => false, 'rel' => [Contact::SHARING, Contact::FRIEND]];
