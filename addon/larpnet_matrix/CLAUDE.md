@@ -778,3 +778,61 @@ nickname. Synapse calls `/oauth/token` and verify_credentials with a `Synapse/` 
 which the larpnet blockbot patch lets through on just those two paths.
 Chat Settings shows "Inne aplikacje Matrix" (steps: app, homeserver, "Kontynuuj z Larpnet",
 recovery phrase) only when `/_matrix/client/v3/login` lists `m.login.sso`.
+
+## Late joiners: server-side key handover (2026-12, `keyshare.php`)
+
+Megolm keys only reach devices that exist when a message is sent. Someone invited
+to a group (or DM) who opens chat days later had no device then, so everything
+before their join was "Nie można odszyfrować" (toperz and borsuk on prod,
+2026-12-03, fixed by hand; plan doc: claude.ai artifact 5RuyaYAYXu1FJhLAfVxJUZ).
+`larpnet_matrix_keyshare_cron()` (from `larpnet_matrix_cron()`, at most every
+5 min, 120 s budget) fixes this from the key backups:
+
+- **Donors**: standard-mode users with `state = active`. Their backup private key
+  is unlocked with the escrowed passphrase (PBKDF2 -> SSSS -> `m.megolm_backup.v1`)
+  and checked against the live backup version's public key.
+- **Rooms**: every room in a donor's backup with `history_visibility` `shared` or
+  `world_readable`. Members who are `join` or `invite` (not left/banned) get every
+  session missing from their own backup (or present only from a later index),
+  re-encrypted to their backup *public* key (`forwarded_count + 1`,
+  `is_verified: false`). Invitees too, so the keys are there the moment their
+  client hits an undecryptable event (clients ask the backup per session then).
+  Own-passphrase users receive but never donate.
+- **Bootstrap for people who never opened chat**: a member without a backup, in
+  standard mode, `pending`, with no device except `LARPNET_SERVER`, no secret
+  storage and no cross-signing gets what `setUpRecovery(passphrase)` would make:
+  cross-signing keys, SSSS keyed by the escrowed passphrase, a backup signed by
+  the master key; escrow goes `active`. Their first client then just restores
+  (`active` + `needs_restore`). The "no other device" check is what keeps this
+  from racing a client's own first setup (a second `device_signing/upload` needs
+  UIA these accounts can't do). Refusals are re-checked daily.
+- **Skipping work**: donor backup indexes are cached per version+etag, and a room
+  is skipped while its fingerprint (donor session ids + local members + their
+  backup versions) is unchanged (`DI::keyValue()`, keys `lnm_ks_*`: `key-value.k` is only 50 bytes).
+  A room is only marked done when every recipient succeeded.
+- Logs uid/room/count only, never keys.
+- Crypto was cross-checked against matrix-js-sdk and matrix-sdk-crypto-wasm in both
+  directions (PBKDF2, SSSS key check + secrets, backup encrypt/decrypt incl. the
+  8-byte empty-string MAC, canonical JSON + ed25519) before shipping.
+- Limits: only history the room's *current* visibility allows; sessions no donor
+  ever backed up (all members private, or the sender's device never uploaded) stay
+  undecryptable. Needs a worker (cron) -- on test run it by hand.
+- **Verified on test.larpnet.pl 2026-12-03** with matrix-js-sdk + this client's
+  `recovery.js` in Node: a donor restored from a server-bootstrapped setup; a user
+  who had never opened chat was bootstrapped and handed 3 sessions by one cron pass,
+  then their first device restored silently and decrypted all 3 earlier messages.
+  The next pass took 0.4 s (fingerprints).
+- **Restore race found on the way** (affects every new device, not just this):
+  `bootstrapCrossSigning()` right after the first sync failed 3/4 times with
+  "importCrossSigningKeys failed to import the keys" because the device hadn't
+  downloaded its own public identity yet, leaving the backup untrusted (no uploads
+  of its own keys). `restoreFromRecoveryKey()` now calls
+  `userHasCrossSigningKeys(ownId, true)` first (fresh `/keys/query`): 5/5 after.
+  Native apps use the Rust SDK's `recover()`, not this code -- not checked there.
+- **Native apps (checked in matrix-rust-sdk source, 2026-12-03):** no restore race --
+  `SecretStore::import_secrets()` (used by `recover()`) does a fresh own `/keys/query`
+  before `import_cross_signing_keys()`. The FFI `ClientBuilder` defaults to
+  `BackupDownloadStrategy::AfterDecryptionFailure`, so the apps fetch a handed-over key
+  from backup on the next undecryptable event. Android sets `autoEnableCrossSigning(true)`:
+  the bootstrap's cross-signing upload is the lock (whoever uploads second gets UIA and
+  stops), so PBKDF2 runs before it and the backup is created before `default_key`.

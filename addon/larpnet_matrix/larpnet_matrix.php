@@ -72,6 +72,8 @@ use Friendica\Module\BaseApi;
 use Friendica\Util\DateTimeFormat;
 use Friendica\Util\Strings;
 
+require_once __DIR__ . '/keyshare.php';
+
 function larpnet_matrix_install()
 {
 	Hook::register('app_menu', __FILE__, 'larpnet_matrix_app_menu');
@@ -318,6 +320,17 @@ function larpnet_matrix_cron(): void
 		}
 		larpnet_matrix_ensure_web_pusher($uid, $settings);
 		$registered++;
+	}
+
+	// Late joiners: copy room keys into members' backups (keyshare.php).
+	// Throttled: it reads every standard-mode user's backup version.
+	if (time() - (int) DI::keyValue()->get('lnm_ks_at') >= 300) {
+		DI::keyValue()->set('lnm_ks_at', time());
+		try {
+			larpnet_matrix_keyshare_cron($settings);
+		} catch (\Throwable $e) {
+			DI::logger()->error('larpnet_matrix: keyshare failed', ['exception' => $e]);
+		}
 	}
 }
 
