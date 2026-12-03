@@ -290,14 +290,6 @@ function larpnet_matrix_bootstrap_backup(int $uid, array $settings, string $user
 	$user   = $keyObject('user_signing');
 	$user['signatures'] = [$userId => [$masterKeyId => larpnet_matrix_sign_json($user, $seeds['master'])]];
 
-	$upload = larpnet_matrix_server_request($uid, $settings, 'POST', '/keys/device_signing/upload', [
-		'master_key' => $master, 'self_signing_key' => $self, 'user_signing_key' => $user,
-	]);
-	if (!$upload || !$upload['ok']) {
-		DI::logger()->warning('larpnet_matrix: keyshare bootstrap: cross-signing upload failed', ['uid' => $uid, 'code' => $upload['code'] ?? null]);
-		return null;
-	}
-
 	// Secret storage keyed by the escrowed passphrase.
 	$salt    = bin2hex(random_bytes(16));
 	$ssssKey = larpnet_matrix_ssss_key_from_passphrase($escrow['passphrase'], $salt, LARPNET_MATRIX_PBKDF2_ITERATIONS);
@@ -316,12 +308,34 @@ function larpnet_matrix_bootstrap_backup(int $uid, array $settings, string $user
 	$authData = ['public_key' => larpnet_matrix_b64(sodium_crypto_scalarmult_base($backupPrivate))];
 	$authData['signatures'] = [$userId => [$masterKeyId => larpnet_matrix_sign_json($authData, $seeds['master'])]];
 
+	// Everything slow (PBKDF2) is done above, so the window between this upload
+	// and default_key below is a few HTTP calls. The upload is also the lock: if
+	// an app logged in meanwhile and its SDK (Android: autoEnableCrossSigning)
+	// uploaded cross-signing first, ours is refused (UIA) and nothing is written.
+	$upload = larpnet_matrix_server_request($uid, $settings, 'POST', '/keys/device_signing/upload', [
+		'master_key' => $master, 'self_signing_key' => $self, 'user_signing_key' => $user,
+	]);
+	if (!$upload || !$upload['ok']) {
+		DI::logger()->warning('larpnet_matrix: keyshare bootstrap: cross-signing upload failed', ['uid' => $uid, 'code' => $upload['code'] ?? null]);
+		return null;
+	}
+
 	$secrets = [
 		'm.cross_signing.master'       => larpnet_matrix_b64($seeds['master']),
 		'm.cross_signing.self_signing' => larpnet_matrix_b64($seeds['self_signing']),
 		'm.cross_signing.user_signing' => larpnet_matrix_b64($seeds['user_signing']),
 		'm.megolm_backup.v1'           => larpnet_matrix_b64($backupPrivate),
 	];
+	// Backup before secret storage: a client that sees default_key finds a backup too.
+	$version = larpnet_matrix_server_request($uid, $settings, 'POST', '/room_keys/version', [
+		'algorithm' => LARPNET_MATRIX_BACKUP_ALGORITHM,
+		'auth_data' => $authData,
+	]);
+	if (!$version || !$version['ok']) {
+		DI::logger()->warning('larpnet_matrix: keyshare bootstrap: backup version failed', ['uid' => $uid]);
+		return null;
+	}
+
 	$writes = [['m.secret_storage.key.' . $keyId, $description]];
 	foreach ($secrets as $name => $value) {
 		$writes[] = [$name, ['encrypted' => [$keyId => larpnet_matrix_ssss_encrypt($value, $ssssKey, $name)]]];
@@ -334,15 +348,6 @@ function larpnet_matrix_bootstrap_backup(int $uid, array $settings, string $user
 			DI::logger()->warning('larpnet_matrix: keyshare bootstrap: account data write failed', ['uid' => $uid, 'type' => $type]);
 			return null;
 		}
-	}
-
-	$version = larpnet_matrix_server_request($uid, $settings, 'POST', '/room_keys/version', [
-		'algorithm' => LARPNET_MATRIX_BACKUP_ALGORITHM,
-		'auth_data' => $authData,
-	]);
-	if (!$version || !$version['ok']) {
-		DI::logger()->warning('larpnet_matrix: keyshare bootstrap: backup version failed', ['uid' => $uid]);
-		return null;
 	}
 
 	larpnet_matrix_escrow_confirm($uid);
