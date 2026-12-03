@@ -51,21 +51,18 @@ $is_singleuser_class = $is_singleuser ? "is-singleuser" : "is-not-singleuser";
 
 // Add the theme color meta
 // It makes mobile Chrome UI match Larpnet's top bar color.
-$uid    = Profile::getThemeUid($a);
-$scheme = larpnet_scheme_get_current_for_user($uid);
-if ($scheme != LARPNET_CUSTOM_SCHEME) {
-	if (file_exists('view/theme/larpnet/scheme/' . $scheme . '.php')) {
-		$schemefile    = 'view/theme/larpnet/scheme/' . $scheme . '.php';
-		$scheme_accent = DI::pConfig()->get($uid, 'larpnet', 'scheme_accent')
-				?: DI::config()->get('larpnet', 'scheme_accent') ?: LARPNET_SCHEME_ACCENT_PURPLE;
+$uid           = Profile::getThemeUid($a);
+$scheme        = larpnet_scheme_get_current_for_user($uid);
+$scheme_accent = DI::pConfig()->get($uid, 'larpnet', 'scheme_accent')
+		?: DI::config()->get('larpnet', 'scheme_accent') ?: LARPNET_SCHEME_ACCENT_PURPLE;
+$default_nav_bg = DI::pConfig()->get($uid, 'larpnet', 'nav_bg', DI::config()->get('larpnet', 'nav_bg', '#708fa0'));
 
-		require_once $schemefile;
-	}
+if ($scheme === LARPNET_AUTO_SCHEME) {
+	echo '<meta name="theme-color" media="(prefers-color-scheme: light)" content="' . (larpnet_scheme_nav_bg('light', $scheme_accent) ?? $default_nav_bg) . '" />';
+	echo '<meta name="theme-color" media="(prefers-color-scheme: dark)" content="' . (larpnet_scheme_nav_bg('dark', $scheme_accent) ?? $default_nav_bg) . '" />';
+} else {
+	echo '<meta name="theme-color" content="' . (larpnet_scheme_nav_bg($scheme, $scheme_accent) ?? $default_nav_bg) . '" />';
 }
-
-$nav_bg ??= DI::pConfig()->get($uid, 'larpnet', 'nav_bg', DI::config()->get('larpnet', 'nav_bg', '#708fa0'));
-
-echo '<meta name="theme-color" content="' . $nav_bg . '" />';
 ?>
 	</head>
 

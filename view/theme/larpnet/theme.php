@@ -18,11 +18,13 @@ use Friendica\Content\Text\Plaintext;
 use Friendica\Core\Hook;
 use Friendica\Core\Protocol;
 use Friendica\Core\Renderer;
+use Friendica\Core\Theme;
 use Friendica\Database\DBA;
 use Friendica\DI;
 use Friendica\Model\Contact;
 use Friendica\Model\Item;
 use Friendica\Model\LarpnetPush;
+use Friendica\Model\Profile;
 use Friendica\Util\DateTimeFormat;
 use Friendica\Util\Strings;
 
@@ -36,7 +38,11 @@ const LARPNET_SCHEME_ACCENT_PURPLE = '#a54bad';
 const LARPNET_SCHEME_ACCENT_GREEN  = '#218f39';
 const LARPNET_SCHEME_ACCENT_PINK   = '#d900a9';
 
-const LARPNET_DEFAULT_SCHEME = 'light';
+// 'auto' follows the device's light/dark setting (prefers-color-scheme): the
+// page loads the light stylesheet plus the dark one behind a media query, see
+// larpnet_scheme_auto_head().
+const LARPNET_AUTO_SCHEME    = 'auto';
+const LARPNET_DEFAULT_SCHEME = LARPNET_AUTO_SCHEME;
 const LARPNET_CUSTOM_SCHEME  = '---';
 
 // Top-nav labels, applied in larpnet_nav_labels() below via DI::l10n()->t().
@@ -229,6 +235,9 @@ function larpnet_head(string &$b): void
 	// Before the login check: the banner is mostly for visitors.
 	larpnet_app_banner_head($b);
 
+	// Visitors follow the site's scheme, which may be 'auto' too.
+	larpnet_scheme_auto_head($b);
+
 	$uid = DI::userSession()->getLocalUserId();
 	if (!$uid) {
 		return;
@@ -366,6 +375,49 @@ const LARPNET_ANDROID_APP_URL = \Friendica\Content\LarpnetApps::ANDROID_URL;
  * in through exactly this site in the system browser (Custom Tabs /
  * ASWebAuthenticationSession), where suggesting the app would be absurd.
  */
+/**
+ * For the 'auto' scheme: after the main (light) stylesheet, load the dark one
+ * for devices set to dark mode. The dark sheet is the complete stylesheet
+ * rendered with the dark scheme, so where it applies it overrides every
+ * scheme-dependent rule of the light one; the browser switches live when the
+ * system setting changes.
+ */
+function larpnet_scheme_auto_head(string &$b): void
+{
+	require_once __DIR__ . '/php/scheme.php';
+
+	$uid = Profile::getThemeUid(DI::appHelper());
+	if (larpnet_scheme_get_current_for_user($uid) !== LARPNET_AUTO_SCHEME) {
+		return;
+	}
+
+	$light = Theme::getStylesheetPath('larpnet');
+	$dark  = $light . (str_contains($light, '?') ? '&' : '?') . http_build_query([
+		'variant' => 'dark',
+		'v'       => LARPNET_BUILD,
+	]);
+
+	$b .= '<meta name="color-scheme" content="light dark" />' . "\n";
+	$b .= '<link rel="stylesheet" href="' . htmlspecialchars($dark) . '" type="text/css" media="(prefers-color-scheme: dark)" />' . "\n";
+}
+
+/**
+ * The top bar colour of a scheme (for <meta name="theme-color">), computed the
+ * way style.php does it. Null for a scheme without its own file (custom).
+ */
+function larpnet_scheme_nav_bg(string $scheme, string $scheme_accent): ?string
+{
+	$file = __DIR__ . '/scheme/' . Strings::sanitizeFilePathItem($scheme) . '.php';
+	if (!is_file($file)) {
+		return null;
+	}
+
+	$nav_bg = null;
+	include $file;
+
+	return $nav_bg;
+}
+
 function larpnet_app_banner_head(string &$b): void
 {
 	if (DI::args()->get(0) === 'oauth' || !empty($_REQUEST['return_authorize'])

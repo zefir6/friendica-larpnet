@@ -77,6 +77,13 @@ if (!$login_bg_image && !$login_bg_color) {
 }
 $login_bg_color = $login_bg_color ?: '#fff';
 
+// 'auto': the page loads this stylesheet twice, plain (light) and with
+// variant=dark behind a prefers-color-scheme media query (theme.php
+// larpnet_scheme_auto_head()).
+if ($scheme === LARPNET_AUTO_SCHEME) {
+	$scheme = ($_REQUEST['variant'] ?? '') === 'dark' ? 'dark' : 'light';
+}
+
 $scheme = Strings::sanitizeFilePathItem($scheme);
 
 if ($scheme != LARPNET_CUSTOM_SCHEME) {
@@ -195,6 +202,11 @@ if ($scheme_modified > $modified) {
 }
 // Apply the settings to the css template.
 $css = str_replace(array_keys($options), array_values($options), $css_tpl);
+
+// Native form controls and scrollbars in the dark schemes.
+if (in_array($scheme, ['dark', 'black'], true)) {
+	$css .= "\n:root {\n\tcolor-scheme: dark;\n}\n";
+}
 
 $modified = gmdate('r', $modified);
 
