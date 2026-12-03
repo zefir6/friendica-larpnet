@@ -64,7 +64,6 @@ class Contacts extends Module\BaseProfile
 			'pending' => false,
 			'hidden'  => false,
 			'archive' => false,
-			'failed'  => false,
 			'self'    => false,
 			'network' => [Protocol::ACTIVITYPUB, Protocol::DFRN, Protocol::DIASPORA],
 		];
@@ -80,6 +79,9 @@ class Contacts extends Module\BaseProfile
 				$condition['rel'] = Model\Contact::FRIEND;
 				break;
 		}
+
+		// larpnet: NULL `failed` counts as not failed (see LarpnetProfileDetails::notFailed()).
+		$condition = Model\LarpnetProfileDetails::notFailed($condition);
 
 		$total = $this->database->count('contact', $condition);
 

@@ -60,17 +60,26 @@ class LarpnetProfileDetails
 	 */
 	public static function contactCondition(int $ownerUid, array $rel): array
 	{
-		return [
+		return self::notFailed([
 			'uid'     => $ownerUid,
 			'rel'     => $rel,
 			'blocked' => false,
 			'pending' => false,
 			'hidden'  => false,
 			'archive' => false,
-			'failed'  => false,
 			'self'    => false,
 			'network' => [Protocol::ACTIVITYPUB, Protocol::DFRN, Protocol::DIASPORA],
-		];
+		]);
+	}
+
+	/**
+	 * Adds "not failed" to a contact condition, counting NULL as not failed (as
+	 * upstream's circle queries do): `'failed' => false` is SQL `failed = 0`, which
+	 * drops every contact whose `failed` was never written.
+	 */
+	public static function notFailed(array $condition): array
+	{
+		return DBA::mergeConditions($condition, ['(`failed` IS NULL OR NOT `failed`)']);
 	}
 
 	/**
@@ -132,7 +141,7 @@ class LarpnetProfileDetails
 
 		if ($profile['pub_keywords']) {
 			$tags = array_map(
-				fn (string $tag) => '<a href="' . DI::baseUrl() . '/search?tag=' . urlencode($tag) . '">#' . htmlspecialchars($tag) . '</a>',
+				fn (string $tag): string => '<a href="' . DI::baseUrl() . '/search?tag=' . urlencode($tag) . '">#' . htmlspecialchars($tag) . '</a>',
 				explode(', ', (string) $profile['pub_keywords']),
 			);
 			$fields[] = self::field($l10n->t('Tags:'), implode(' ', $tags));
@@ -175,16 +184,16 @@ class LarpnetProfileDetails
 
 		$fields = [];
 		if (!empty($contact['location'])) {
-			$fields[] = self::field($l10n->t('Location:'), htmlspecialchars($contact['location']));
+			$fields[] = self::field($l10n->t('Location:'), htmlspecialchars((string) $contact['location']));
 		}
 		if (!empty($contact['xmpp'])) {
-			$fields[] = self::field($l10n->t('XMPP:'), htmlspecialchars($contact['xmpp']));
+			$fields[] = self::field($l10n->t('XMPP:'), htmlspecialchars((string) $contact['xmpp']));
 		}
 		if (!empty($contact['matrix'])) {
-			$fields[] = self::field($l10n->t('Matrix:'), htmlspecialchars($contact['matrix']));
+			$fields[] = self::field($l10n->t('Matrix:'), htmlspecialchars((string) $contact['matrix']));
 		}
 		if (!empty($contact['keywords'])) {
-			$fields[] = self::field($l10n->t('Tags:'), htmlspecialchars($contact['keywords']));
+			$fields[] = self::field($l10n->t('Tags:'), htmlspecialchars((string) $contact['keywords']));
 		}
 
 		return $fields;
