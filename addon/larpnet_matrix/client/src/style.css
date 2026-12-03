@@ -1193,6 +1193,16 @@ a.lnc-room-info-member-link:hover .lnc-room-info-member-name {
   font-weight: 600;
 }
 
+/* Who was added, removed, joined or left (Conversation.jsx), centred in the
+   log like the day separators but lighter. */
+.lnc-membership-notice {
+  margin: 10px auto 2px;
+  max-width: 85%;
+  text-align: center;
+  font-size: 0.78em;
+  color: var(--lnc-text-secondary);
+}
+
 .lnc-message {
   max-width: 75%;
   margin-top: 10px;
@@ -1678,11 +1688,17 @@ input.lnc-hidden-file-input {
   background: var(--lnc-accent-light);
 }
 
+/* Reactions sit on the bubble's bottom edge, overlapping it a little
+   (Messenger-style): pulled up over the bubble, inset from its outer corner,
+   with a ring in the page colour so they read as stuck on top of it. */
 .lnc-reactions {
+  position: relative;
+  z-index: 1;
   display: flex;
   flex-wrap: wrap;
   gap: 4px;
-  margin-top: 3px;
+  margin-top: -9px;
+  padding: 0 10px;
 }
 
 .lnc-message-mine .lnc-reactions {
@@ -1693,11 +1709,14 @@ input.lnc-hidden-file-input {
   display: inline-flex;
   align-items: center;
   gap: 3px;
-  padding: 1px 8px;
-  font-size: 0.9em;
-  background: var(--lnc-surface-muted);
-  border: 1px solid transparent;
+  padding: 0 6px;
+  min-height: 20px;
+  font-size: 0.85em;
+  line-height: 1.2;
+  background: var(--lnc-surface);
+  border: 1px solid var(--lnc-border);
   border-radius: 999px;
+  box-shadow: 0 0 0 2px var(--lnc-surface), 0 1px 3px rgba(40, 20, 45, 0.12);
   cursor: pointer;
 }
 
