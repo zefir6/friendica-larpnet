@@ -829,3 +829,10 @@ before their join was "Nie można odszyfrować" (toperz and borsuk on prod,
   of its own keys). `restoreFromRecoveryKey()` now calls
   `userHasCrossSigningKeys(ownId, true)` first (fresh `/keys/query`): 5/5 after.
   Native apps use the Rust SDK's `recover()`, not this code -- not checked there.
+- **Native apps (checked in matrix-rust-sdk source, 2026-12-03):** no restore race --
+  `SecretStore::import_secrets()` (used by `recover()`) does a fresh own `/keys/query`
+  before `import_cross_signing_keys()`. The FFI `ClientBuilder` defaults to
+  `BackupDownloadStrategy::AfterDecryptionFailure`, so the apps fetch a handed-over key
+  from backup on the next undecryptable event. Android sets `autoEnableCrossSigning(true)`:
+  the bootstrap's cross-signing upload is the lock (whoever uploads second gets UIA and
+  stops), so PBKDF2 runs before it and the backup is created before `default_key`.
