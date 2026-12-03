@@ -25,6 +25,7 @@ use Friendica\Content\Text\HTML;
 use Friendica\Content\Widget;
 use Friendica\Content\Widget\TrendingTags;
 use Friendica\Core\Cache\Capability\ICanCache;
+use Friendica\Core\ACL;
 use Friendica\Core\Config\Capability\IManageConfigValues;
 use Friendica\Core\L10n;
 use Friendica\Core\PConfig\Capability\IManagePersonalConfigValues;
@@ -102,8 +103,17 @@ class Community extends Timeline
 				$this->page['aside'] .= TrendingTags::getHTML($this->selectedTab);
 			}
 
-			// We need the editor here to be able to reshare an item.
-			if ($this->session->isAuthenticated()) {
+			// larpnet: a local user gets the full editor, like on the network
+			// page, so the "New post" button shows on the Larpnet tab too.
+			// Others keep the hidden one that resharing needs.
+			if ($this->session->getLocalUserId()) {
+				$o .= $this->statusEditor->renderEditor([
+					'lockstate' => ACL::getLockstateForUserId($this->session->getLocalUserId()) ? 'lock' : 'unlock',
+					'acl'       => ACL::getFullSelectorHTML($this->page, $this->session->getLocalUserId(), true),
+					'bang'      => '',
+					'content'   => '',
+				]);
+			} elseif ($this->session->isAuthenticated()) {
 				$o .= $this->statusEditor->renderEditor([], 0, true);
 			}
 		}

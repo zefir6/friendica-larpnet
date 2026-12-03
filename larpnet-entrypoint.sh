@@ -73,6 +73,7 @@ if [ -f /var/www/html/index.php ]; then
     view/lang/pl/strings.php \
     src/Security/Authentication.php \
     src/Module/Conversation/Timeline.php \
+    src/Module/Conversation/Community.php \
     static/dbstructure.config.php \
     mod/item.php \
     src/Model/Post/Question.php \
