@@ -406,16 +406,16 @@ class Profile
 			$contact_block = ContactBlock::getHTML($profile, DI::userSession()->getLocalUserId());
 
 			if (is_array($profile) && !$profile['hide-friends']) {
-				$contact_count = DBA::count('contact', [
+				// larpnet: NULL `failed` counts as not failed (see LarpnetProfileDetails::notFailed()).
+				$contact_count = DBA::count('contact', LarpnetProfileDetails::notFailed([
 					'uid'     => $profile['uid'],
 					'self'    => false,
 					'blocked' => false,
 					'pending' => false,
 					'hidden'  => false,
 					'archive' => false,
-					'failed'  => false,
 					'network' => Protocol::FEDERATED,
-				]);
+				]));
 			}
 		}
 

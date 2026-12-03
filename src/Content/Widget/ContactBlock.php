@@ -14,6 +14,7 @@ use Friendica\Database\DBA;
 use Friendica\DI;
 use Friendica\Event\HtmlFilterEvent;
 use Friendica\Model\Contact;
+use Friendica\Model\LarpnetProfileDetails;
 use Friendica\Model\User;
 
 /**
@@ -49,16 +50,16 @@ class ContactBlock
 
 		$contacts = [];
 
-		$total = DBA::count('contact', [
+		// larpnet: NULL `failed` counts as not failed (see LarpnetProfileDetails::notFailed()).
+		$total = DBA::count('contact', LarpnetProfileDetails::notFailed([
 			'uid'     => $profile['uid'],
 			'self'    => false,
 			'blocked' => false,
 			'pending' => false,
 			'hidden'  => false,
 			'archive' => false,
-			'failed'  => false,
 			'network' => [Protocol::DFRN, Protocol::ACTIVITYPUB, Protocol::DIASPORA, Protocol::FEED],
-		]);
+		]));
 
 		$contacts_title = DI::l10n()->t('No contacts');
 
