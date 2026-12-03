@@ -91,14 +91,15 @@ function larpnet_get_scheme_info($scheme)
 function larpnet_scheme_get_list(): array
 {
 	$schemes = [
-		'light' => DI::l10n()->t('Light'),
-		'dark'  => DI::l10n()->t('Dark'),
-		'black' => DI::l10n()->t('Black'),
+		LARPNET_AUTO_SCHEME => DI::l10n()->t('Automatic (follow the device)'),
+		'light'             => DI::l10n()->t('Light'),
+		'dark'              => DI::l10n()->t('Dark'),
+		'black'             => DI::l10n()->t('Black'),
 	];
 
 	foreach (glob('view/theme/larpnet/scheme/*.php') ?: [] as $file) {
 		$scheme = basename($file, '.php');
-		if (!in_array($scheme, ['default', 'light', 'dark', 'black'])) {
+		if (!in_array($scheme, ['default', LARPNET_AUTO_SCHEME, 'light', 'dark', 'black'])) {
 			$scheme_info      = larpnet_get_scheme_info($scheme);
 			$schemes[$scheme] = $scheme_info['name'] ?? ucfirst($scheme);
 		}
