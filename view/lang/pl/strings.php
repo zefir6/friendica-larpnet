@@ -3202,3 +3202,4 @@ $a->strings['You don\'t have any groups or pages yet.'] = 'Nie masz jeszcze żad
 $a->strings['Switch'] = 'Przełącz';
 $a->strings['you are a co-admin'] = 'jesteś współadministratorem';
 $a->strings['Advanced: link to another account'] = 'Zaawansowane: połącz z innym kontem';
+$a->strings['Automatic (follow the device)'] = 'Automatyczny (jak w urządzeniu)';
