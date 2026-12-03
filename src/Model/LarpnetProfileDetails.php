@@ -60,17 +60,26 @@ class LarpnetProfileDetails
 	 */
 	public static function contactCondition(int $ownerUid, array $rel): array
 	{
-		return [
+		return self::notFailed([
 			'uid'     => $ownerUid,
 			'rel'     => $rel,
 			'blocked' => false,
 			'pending' => false,
 			'hidden'  => false,
 			'archive' => false,
-			'failed'  => false,
 			'self'    => false,
 			'network' => [Protocol::ACTIVITYPUB, Protocol::DFRN, Protocol::DIASPORA],
-		];
+		]);
+	}
+
+	/**
+	 * Adds "not failed" to a contact condition, counting NULL as not failed (as
+	 * upstream's circle queries do): `'failed' => false` is SQL `failed = 0`, which
+	 * drops every contact whose `failed` was never written.
+	 */
+	public static function notFailed(array $condition): array
+	{
+		return DBA::mergeConditions($condition, ['(`failed` IS NULL OR NOT `failed`)']);
 	}
 
 	/**

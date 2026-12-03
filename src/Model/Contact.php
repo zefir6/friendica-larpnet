@@ -222,6 +222,13 @@ class Contact
 			$fields['created'] = DateTimeFormat::utcNow();
 		}
 
+		// larpnet: `failed` has no default and only the probe/update paths write it, so a
+		// contact made by a local follow kept NULL forever, and the profile contact lists
+		// (`'failed' => false` = `failed = 0`) never showed it.
+		if (!array_key_exists('failed', $fields)) {
+			$fields['failed'] = false;
+		}
+
 		$fields = DI::dbaDefinition()->truncateFieldsForTable('contact', $fields);
 		DBA::insert('contact', $fields, $duplicate_mode);
 		$id = DBA::lastInsertId();

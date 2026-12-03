@@ -41,6 +41,9 @@ if [ -f /var/www/html/index.php ]; then
     src/Model/Item.php \
     src/Model/Photo.php \
     src/Model/Profile.php \
+    src/Model/Contact.php \
+    src/Module/Profile/Contacts.php \
+    src/Content/Widget/ContactBlock.php \
     src/Module/Contact.php \
     src/Module/BaseProfile.php \
     src/Content/Conversation/PostTemplateBuilder.php \
