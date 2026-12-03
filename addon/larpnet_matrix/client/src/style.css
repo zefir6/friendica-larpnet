@@ -1769,3 +1769,13 @@ input.lnc-hidden-file-input {
 .lnc-settings-help li {
   margin-bottom: 4px;
 }
+
+.lnc-settings-help-link {
+  background: none;
+  border: none;
+  padding: 0;
+  font: inherit;
+  color: var(--lnc-accent);
+  text-decoration: underline;
+  cursor: pointer;
+}

@@ -107,7 +107,7 @@ export function SettingsModal({
                   </div>
                 </div>
               )}
-              {userId && <OtherClientsHelp userId={userId} />}
+              {userId && <OtherClientsHelp userId={userId} isStandard={isStandard} isPrivate={isPrivate} onShowPhrase={onShowPhrase} />}
               <label class="lnc-settings-toggle">
                 <span>Pokazuj godziny w liście czatów</span>
                 <input
@@ -257,7 +257,7 @@ function ChatSoundSetting() {
  * Larpnet", larpnet-config write_synapse_sso_config) -- without it there is
  * no way for another app to log in (chat accounts have no password).
  */
-function OtherClientsHelp({ userId }) {
+function OtherClientsHelp({ userId, isStandard, isPrivate, onShowPhrase }) {
   const [ssoAvailable, setSsoAvailable] = useState(false);
   useEffect(() => {
     let alive = true;
@@ -290,9 +290,21 @@ function OtherClientsHelp({ userId }) {
           dostęp. Trafisz do swojego konta czatu <strong>{userId}</strong> z tymi samymi rozmowami.
         </li>
         <li>
-          Gdy aplikacja poprosi o klucz bezpieczeństwa (Security Key / Security Phrase), wpisz frazę odzyskiwania
-          — znajdziesz ją niżej w „Pokaż frazę odzyskiwania” (w trybie prywatnym: Twój własny klucz). Bez niej nowe
-          wiadomości działają, ale starsze się nie odszyfrują.
+          Gdy aplikacja poprosi o klucz bezpieczeństwa (Security Key / Security Phrase), wpisz{' '}
+          {isStandard ? (
+            <>
+              swoją frazę odzyskiwania:{' '}
+              <button type="button" class="lnc-settings-help-link" onClick={onShowPhrase}>
+                pokaż frazę odzyskiwania
+              </button>
+              .
+            </>
+          ) : isPrivate ? (
+            'klucz odzyskiwania, który zapisałeś, włączając tryb prywatny (Larpnet go nie zna).'
+          ) : (
+            'klucz odzyskiwania, który zapisałeś, konfigurując czat (Larpnet go nie zna).'
+          )}{' '}
+          Bez niego nowe wiadomości działają, ale starsze się nie odszyfrują.
         </li>
       </ol>
     </details>
