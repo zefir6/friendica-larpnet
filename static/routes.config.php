@@ -250,6 +250,7 @@ return [
 			'/larpnet/registration/{action:challenge|confirm|resend|claim}' => [Module\Api\Mastodon\LarpnetRegistration::class, [        R::POST]],
 			'/larpnet/linked_accounts'                 => [Module\Api\Mastodon\LarpnetLinkedAccounts::class,     [R::GET, R::POST]], // larpnet: groups and pages in the apps
 			'/larpnet/linked_accounts/{uid:\d+}/token' => [Module\Api\Mastodon\LarpnetLinkedAccounts::class,     [        R::POST]],
+			'/larpnet/accounts/{id:\d+}/profile'      => [Module\Api\Mastodon\LarpnetProfile::class,            [R::GET         ]], // larpnet: profile details in the apps
 			'/lists'                                   => [Module\Api\Mastodon\Lists::class,                    [R::GET, R::POST]],
 			'/lists/{id:\d+}'                          => [Module\Api\Mastodon\Lists::class,                    [R::GET, R::PUT, R::DELETE]],
 			'/lists/{id:\d+}/accounts'                 => [Module\Api\Mastodon\Lists\Accounts::class,           [R::GET, R::POST, R::DELETE]],
