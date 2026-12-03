@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { Fragment } from 'preact';
 import { Composer } from './Composer.jsx';
-import { resolveDisplayName, profileUrlForUserId, avatarUrlForUserId, formatMessageTime, formatFullTime, formatDayLabel, isSameDay } from './matrix.js';
+import { resolveDisplayName, profileUrlForUserId, avatarUrlForUserId, formatMessageTime, formatFullTime, formatDayLabel, isSameDay, isDirectRoom, membershipNotice } from './matrix.js';
 import { Avatar } from './Avatar.jsx';
 import { getUploadLimitBytes, uploadEncryptedAttachment } from './mediaAttachments.js';
 import { isChatActive, onChatActivityChange, markRoomRead, setRoomAtBottom } from './notifications.js';
@@ -197,8 +197,24 @@ export function Conversation({ client, roomId, contacts, serverName, linkTarget,
       .filter((m) => m.userId !== client.getUserId()).length > 1;
 
   const timelineEvents = room.getLiveTimeline().getEvents();
-  const events = timelineEvents.filter((ev) => ev.getType() === 'm.room.message');
-  const eventsById = new Map(events.map((ev) => [ev.getId(), ev]));
+  const senderNameOf = (userId) => resolveDisplayName(userId, contacts) || room.getMember(userId)?.name || userId;
+  // Group rooms also log who was added, removed, joined or left, as centred
+  // notices between the messages. A 1:1 DM doesn't (its only membership
+  // events are the two people starting it), unless it has become a group.
+  const showMembership = isGroup || !isDirectRoom(client, roomId);
+  const notices = new Map();
+  const events = timelineEvents.filter((ev) => {
+    if (ev.getType() === 'm.room.message') {
+      return true;
+    }
+    const notice = showMembership ? membershipNotice(ev, senderNameOf) : null;
+    if (notice) {
+      notices.set(ev, notice);
+    }
+    return !!notice;
+  });
+  const isMessage = (ev) => !!ev && !notices.has(ev);
+  const eventsById = new Map(events.filter(isMessage).map((ev) => [ev.getId(), ev]));
 
   // Reactions (m.reaction, m.annotation) per message: key -> {count, mine}
   // where `mine` is our own reaction event id, so tapping it again takes it back.
@@ -250,7 +266,6 @@ export function Conversation({ client, roomId, contacts, serverName, linkTarget,
     return client.sendTextMessage(roomId, body);
   };
 
-  const senderNameOf = (userId) => resolveDisplayName(userId, contacts) || room.getMember(userId)?.name || userId;
   const previewOf = (ev) => {
     const c = ev.getContent();
     if (ev.isDecryptionFailure?.()) {
@@ -346,9 +361,24 @@ export function Conversation({ client, roomId, contacts, serverName, linkTarget,
             const prev = events[i - 1];
             const next = events[i + 1];
             const newDay = !prev || !isSameDay(prev.getTs(), ev.getTs());
-            const continued = !newDay && prev.getSender() === ev.getSender() && ev.getTs() - prev.getTs() < GROUP_GAP_MS;
+            if (notices.has(ev)) {
+              return (
+                <Fragment key={ev.getId()}>
+                  {newDay && (
+                    <div class="lnc-day-separator">
+                      <span>{formatDayLabel(ev.getTs())}</span>
+                    </div>
+                  )}
+                  <div class="lnc-membership-notice" title={formatFullTime(ev.getTs())}>
+                    {notices.get(ev)}
+                  </div>
+                </Fragment>
+              );
+            }
+            // A membership notice in between ends the run.
+            const continued = !newDay && isMessage(prev) && prev.getSender() === ev.getSender() && ev.getTs() - prev.getTs() < GROUP_GAP_MS;
             const continues =
-              !!next && next.getSender() === ev.getSender() && next.getTs() - ev.getTs() < GROUP_GAP_MS && isSameDay(next.getTs(), ev.getTs());
+              isMessage(next) && next.getSender() === ev.getSender() && next.getTs() - ev.getTs() < GROUP_GAP_MS && isSameDay(next.getTs(), ev.getTs());
             const failed = ev.isDecryptionFailure?.();
             const content = ev.getContent();
             const senderName = senderNameOf(ev.getSender());

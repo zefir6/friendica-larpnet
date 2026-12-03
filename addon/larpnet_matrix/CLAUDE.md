@@ -767,6 +767,14 @@ Same features as the apps (iOS 1.67 / Android 0.42.0):
   an older client's "> " fallback text from the body).
 - **Drag & drop**: dropping files on the conversation sends them like the attach button
   (same upload-limit check).
+- **Membership log** (2026-12): group rooms (not m.direct DMs, unless they gained a third
+  person) show who joins, leaves, is invited, removed or blocked as centred notices
+  between messages, from `matrix.js` `membershipNotice()`. Name/photo changes (join ->
+  join) are skipped. Present tense with a colon ("Ania zaprasza: Kuba") so Polish needs
+  neither gendered verb forms nor declined names.
+- **Reactions overlap the bubble** (2026-12): `.lnc-reactions` is pulled up 9px over the
+  bubble's bottom edge, inset 10px from its outer corner, pills with a ring in the page
+  colour, Messenger-style.
 
 ## Other Matrix apps: "Zaloguj przez Larpnet" (2026-12, test first)
 

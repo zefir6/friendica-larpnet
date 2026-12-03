@@ -673,6 +673,46 @@ export async function consolidateDuplicateDirectRooms(client) {
   }
 }
 
+// True for a room listed in m.direct (a 1:1 DM). Group rooms never are
+// (createGroupRoom() below writes no m.direct entry).
+export function isDirectRoom(client, roomId) {
+  const direct = client.getAccountData('m.direct')?.getContent() || {};
+  return Object.values(direct).some((ids) => Array.isArray(ids) && ids.includes(roomId));
+}
+
+// One line for an m.room.member event in the conversation log ("Ania zaprasza
+// Kubę"), or null when nothing about membership changed (a new name or photo
+// is also an m.room.member join). Present tense, so no he/she verb forms.
+// `nameOf(userId)` resolves display names.
+export function membershipNotice(ev, nameOf) {
+  if (ev.getType() !== 'm.room.member') {
+    return null;
+  }
+  const now = ev.getContent()?.membership;
+  const before = ev.getPrevContent()?.membership;
+  const target = nameOf(ev.getStateKey());
+  const actor = nameOf(ev.getSender());
+  const self = ev.getSender() === ev.getStateKey();
+  if (now === before && now !== 'invite') {
+    return null;
+  }
+  switch (now) {
+    case 'invite':
+      return before === 'invite' ? null : actor + ' zaprasza: ' + target;
+    case 'join':
+      return target + ' dołącza do rozmowy';
+    case 'leave':
+      if (self) {
+        return before === 'invite' ? target + ' odrzuca zaproszenie' : target + ' opuszcza rozmowę';
+      }
+      return before === 'invite' ? actor + ' cofa zaproszenie: ' + target : actor + ' usuwa z rozmowy: ' + target;
+    case 'ban':
+      return actor + ' blokuje: ' + target;
+    default:
+      return null;
+  }
+}
+
 // A new encrypted group conversation with `mxids` invited (not a DM: no
 // is_direct, no m.direct entry, so it never stands in for anyone's 1:1).
 // Same as the apps' createGroupRoom (iOS 1.67, Android 0.42.0).
