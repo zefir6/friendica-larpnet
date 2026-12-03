@@ -261,6 +261,14 @@ export async function restoreFromRecoveryKey(client, keyCache, input) {
     const crypto = client.getCrypto();
     await crypto.loadSessionBackupPrivateKeyFromSecretStorage();
     await crypto.restoreKeyBackup();
+    // importCrossSigningKeys() (inside bootstrapCrossSigning) only works once
+    // this device knows the account's PUBLIC cross-signing identity, which a
+    // new device downloads in the background after its first sync. Racing it
+    // failed 3 of 4 restores in a Node test on test.larpnet.pl (2026-12-03):
+    // "importCrossSigningKeys failed to import the keys", leaving backup
+    // untrusted, so the device never backed up its own new keys. For our own
+    // user this does a fresh /keys/query and stores the result first.
+    await crypto.userHasCrossSigningKeys(client.getUserId(), true);
     await crypto.bootstrapCrossSigning({
       authUploadDeviceSigningKeys: async (makeRequest) => {
         await makeRequest({});
