@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { resolveDisplayName, profileUrlForUserId, avatarUrlForUserId, formatMessageTime, absoluteUrl } from './matrix.js';
+import { resolveDisplayName, profileUrlForUserId, avatarUrlForUserId, formatMessageTime, absoluteUrl, roomAvatarMxc } from './matrix.js';
+import { setRoomPhoto } from './mediaAttachments.js';
 import { CopyButton } from './CopyButton.jsx';
-import { Avatar } from './Avatar.jsx';
+import { Avatar, RoomAvatar } from './Avatar.jsx';
 import { isRoomMuted, muteUntil, muteRoom, unmuteRoom, MUTE_OPTIONS } from './notifications.js';
 
 /**
@@ -64,6 +65,25 @@ export function RoomInfoModal({ client, config, room, contacts, serverName, link
     setBusy(false);
   };
 
+  // Group photo (m.room.avatar). The new avatar comes back over /sync and
+  // re-renders this panel, the room list and the header.
+  const photoInputRef = useRef(null);
+  const handlePhoto = async (e) => {
+    const file = e.currentTarget.files?.[0];
+    e.currentTarget.value = '';
+    if (!file) {
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      await setRoomPhoto(client, room.roomId, file);
+    } catch (e2) {
+      setError('Nie udało się zmienić zdjęcia grupy.');
+    }
+    setBusy(false);
+  };
+
   const handleRemove = async (userId) => {
     setBusy(true);
     setError(null);
@@ -117,6 +137,18 @@ export function RoomInfoModal({ client, config, room, contacts, serverName, link
   const content = (
     <div class="lnc-room-info-body">
       {!isPanel && profileActions}
+      {isGroup && (
+        <section class="lnc-info-section">
+          <h3 class="lnc-info-section-title">Zdjęcie grupy</h3>
+          <div class="lnc-room-info-photo">
+            <RoomAvatar client={client} mxc={roomAvatarMxc(room)} name={room.name || title || '?'} size={56} />
+            <button type="button" class="lnc-btn-secondary" disabled={busy} onClick={() => photoInputRef.current?.click()}>
+              {roomAvatarMxc(room) ? 'Zmień zdjęcie' : 'Dodaj zdjęcie'}
+            </button>
+            <input ref={photoInputRef} type="file" accept="image/*" hidden onChange={handlePhoto} />
+          </div>
+        </section>
+      )}
       {isGroup && (
         <section class="lnc-info-section">
           <h3 class="lnc-info-section-title">Nazwa rozmowy</h3>
@@ -243,12 +275,12 @@ export function RoomInfoModal({ client, config, room, contacts, serverName, link
         <div class="lnc-room-info-panel-head">
           {profileUrl ? (
             <a class="lnc-room-info-panel-person" href={profileUrl} target={linkTarget} rel="noopener" title={'Profil: ' + title}>
-              <Avatar url={avatarUrl} name={title} size={72} />
+              <RoomAvatar client={client} mxc={roomAvatarMxc(room)} fallbackUrl={avatarUrl} name={title} size={72} />
               <span class="lnc-room-info-panel-title">{title}</span>
             </a>
           ) : (
             <span class="lnc-room-info-panel-person">
-              <Avatar url={avatarUrl} name={title} size={72} />
+              <RoomAvatar client={client} mxc={roomAvatarMxc(room)} fallbackUrl={avatarUrl} name={title} size={72} />
               <span class="lnc-room-info-panel-title">{title}</span>
             </span>
           )}

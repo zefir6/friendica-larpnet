@@ -8,6 +8,7 @@
 namespace Friendica\Model;
 
 use Friendica\Core\L10n;
+use Friendica\Database\Database;
 use Friendica\Database\DBA;
 use Friendica\DI;
 use Friendica\Security\OAuth;
@@ -121,6 +122,80 @@ final class LarpnetLinkedAccount
 		}
 
 		return OAuth::createTokenForUser($application, $targetUid, (string) $application['scopes']) ?: null;
+	}
+
+	/** True for a group or page (anything that isn't a person's own account). */
+	public static function isGroupOrPage(int $uid): bool
+	{
+		$user = DBA::selectFirst('user', ['account-type'], ['uid' => $uid]);
+
+		return DBA::isResult($user) && (int) $user['account-type'] !== User::ACCOUNT_TYPE_PERSON;
+	}
+
+	/**
+	 * The co-admins of a group or page: people it gave the `manage` right to. They can act as
+	 * it (web /delegation, apps via tokenFor()) but can't change its co-admins or account
+	 * settings. The owner (`parent-uid`) isn't one of them; it always has full control.
+	 *
+	 * @return array[] user rows (uid, username, nickname)
+	 */
+	public static function coAdmins(int $pageUid): array
+	{
+		$ids = array_column(DBA::selectToArray('manage', ['uid'], ['mid' => $pageUid]), 'uid');
+		if (!$ids) {
+			return [];
+		}
+
+		return DBA::selectToArray('user', ['uid', 'username', 'nickname'], ['uid' => $ids, 'account_removed' => false], ['order' => ['username']]);
+	}
+
+	/**
+	 * People who can be made co-admins of $pageUid: Larpnet people among its contacts (group
+	 * members, page followers), minus its owner and current co-admins. Being a contact is
+	 * upstream's rule and keeps strangers out of the list.
+	 *
+	 * @return array[] user rows (uid, username, nickname)
+	 */
+	public static function coAdminCandidates(int $pageUid): array
+	{
+		$page = DBA::selectFirst('user', ['parent-uid'], ['uid' => $pageUid]);
+		if (!DBA::isResult($page)) {
+			return [];
+		}
+
+		$baseUrl  = (string) DI::baseUrl();
+		$contacts = DBA::selectToArray('contact', ['nick', 'nurl'], ['baseurl' => $baseUrl, 'self' => false, 'uid' => $pageUid, 'blocked' => false, 'pending' => false]);
+		$nurls    = array_flip(array_column($contacts, 'nurl'));
+		$nicks    = array_values(array_unique(array_filter(array_column($contacts, 'nick'))));
+		if (!$nicks) {
+			return [];
+		}
+
+		$exclude = array_merge([$pageUid, (int) $page['parent-uid']], array_column(self::coAdmins($pageUid), 'uid'));
+		$users   = DBA::selectToArray(
+			'user',
+			['uid', 'username', 'nickname'],
+			['nickname' => $nicks, 'account-type' => User::ACCOUNT_TYPE_PERSON, 'parent-uid' => null, 'verified' => true, 'blocked' => false, 'account_removed' => false, 'account_expired' => false],
+			['order'    => ['username']],
+		);
+
+		return array_values(array_filter($users, fn (array $user): bool => !in_array((int) $user['uid'], $exclude, true)
+			&& isset($nurls[Strings::normaliseLink($baseUrl . '/profile/' . $user['nickname'])])));
+	}
+
+	/** Makes $personUid a co-admin of $pageUid if coAdminCandidates() allows it. */
+	public static function addCoAdmin(int $pageUid, int $personUid): bool
+	{
+		if (!in_array($personUid, array_column(self::coAdminCandidates($pageUid), 'uid'), true)) {
+			return false;
+		}
+
+		return DBA::insert('manage', ['uid' => $personUid, 'mid' => $pageUid], Database::INSERT_IGNORE);
+	}
+
+	public static function removeCoAdmin(int $pageUid, int $personUid): bool
+	{
+		return DBA::delete('manage', ['uid' => $personUid, 'mid' => $pageUid]);
 	}
 
 	/** The register type (User::PUBGROUP, ...) a user row stands for, or '' for a person. */

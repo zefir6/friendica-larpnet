@@ -124,6 +124,16 @@ function larpnet_nav_labels(array &$nav_info): void
 	if (DI::userSession()->getLocalUserId() && isset($nav_info['nav']['usermenu'])) {
 		$nav_info['nav']['usermenu'][] = ['hidden-posts', DI::l10n()->t('Hidden posts'), '', DI::l10n()->t('Posts you removed from your stream'), 'ri-eye-off-line'];
 	}
+	// Groups and pages (src/Module/Settings/Delegation.php). While acting as a group or page,
+	// its co-admins are one click away in the user menu. A person without groups or pages gets
+	// "Groups and pages" instead of upstream's "Add Account".
+	$uid = (int) DI::userSession()->getLocalUserId();
+	if ($uid && isset($nav_info['nav']['usermenu']) && \Friendica\Model\LarpnetLinkedAccount::isGroupOrPage($uid)) {
+		$nav_info['nav']['usermenu'][] = ['settings/delegation', DI::l10n()->t('Co-admins'), '', DI::l10n()->t('Who else can run this group or page'), 'ri-team-line'];
+	}
+	if (($nav_info['nav']['delegation'][0] ?? '') === 'settings/delegation') {
+		$nav_info['nav']['delegation'][1] = DI::l10n()->t('Groups and pages');
+	}
 	// Store links in the user menu (nav.tpl's "Aplikacje").
 	$nav_info['nav']['larpnet_apps'] = \Friendica\Content\LarpnetApps::links();
 }

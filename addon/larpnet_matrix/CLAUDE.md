@@ -749,3 +749,32 @@ intended -- don't replace this with a single-tab lock (user decision).
   replace the legacy private message with chat for local users (matched by
   profile URL, not nick). Remote contacts keep "Message". The larpnet
   `hovercard.tpl` override renders it and opens the corner chat.
+
+## Groups, reactions, replies, drag & drop (2026-12)
+
+Same features as the apps (iOS 1.67 / Android 0.42.0):
+- **Nowa grupa** (`RoomList` button -> `ContactPicker` with `multi`): tick 2+ people,
+  optional name -> `matrix.js` `createGroupRoom()` (encrypted, not a DM, no m.direct).
+- **Group photo**: Room info "Zdjęcie grupy" -> `mediaAttachments.js` `setRoomPhoto()`
+  (canvas -> JPEG <= 1024 px, unencrypted upload, `m.room.avatar` state). Room photos show
+  in the list, header and info panel through `Avatar.jsx` `RoomAvatar`, which loads the
+  mxc thumbnail with the access token (`mxcThumbnailUrl()`; authenticated media can't be
+  an `<img src>`), falling back to the 1:1 partner's Larpnet photo.
+- **Reactions**: hover toolbar on a message -> 👍 ❤️ 😂 😮 😢 🙏 (`m.reaction`,
+  `m.annotation`); chips under the bubble, yours outlined; clicking yours redacts it.
+- **Replies**: hover toolbar -> reply bar above the composer; sends `m.in_reply_to`;
+  the quoted original is rendered from the replied-to event (`stripReplyFallback()` drops
+  an older client's "> " fallback text from the body).
+- **Drag & drop**: dropping files on the conversation sends them like the attach button
+  (same upload-limit check).
+
+## Other Matrix apps: "Zaloguj przez Larpnet" (2026-12, test first)
+
+Chat accounts have no password (JWT only), so ordinary Matrix clients can't log in by
+themselves. Synapse offers SSO through Larpnet's own OAuth instead (larpnet-config
+`write_synapse_sso_config`, `oidc_providers` idp `larpnet`): plain OAuth2, userinfo =
+`/api/v1/accounts/verify_credentials`, `allow_existing_users`, localpart = lowercased
+nickname. Synapse calls `/oauth/token` and verify_credentials with a `Synapse/` User-Agent,
+which the larpnet blockbot patch lets through on just those two paths.
+Chat Settings shows "Inne aplikacje Matrix" (steps: app, homeserver, "Kontynuuj z Larpnet",
+recovery phrase) only when `/_matrix/client/v3/login` lists `m.login.sso`.

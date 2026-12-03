@@ -61,6 +61,15 @@ function blockbot_init_1()
 		return;
 	}
 
+	// larpnet: our own Synapse logs Matrix clients in through Larpnet's OAuth
+	// ("Zaloguj przez Larpnet", larpnet-config write_synapse_sso_config) and calls
+	// these two endpoints with its "Synapse/<version>" User-Agent. Both need valid
+	// OAuth credentials, so letting that User-Agent through here opens nothing.
+	if (str_starts_with($_SERVER['HTTP_USER_AGENT'], 'Synapse/')
+		&& in_array(parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH), ['/oauth/token', '/api/v1/accounts/verify_credentials'], true)) {
+		return;
+	}
+
 	$crawlerDetect = new CrawlerDetect();
 
 	$isCrawler = $crawlerDetect->isCrawler();

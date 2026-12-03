@@ -3,6 +3,8 @@ import {
   loginAndStart,
   dmTargetMxid,
   findOrCreateDirectRoom,
+  createGroupRoom,
+  roomAvatarMxc,
   roomDisplayName,
   consolidateDuplicateDirectRooms,
   autoJoinLocalInvites,
@@ -14,7 +16,7 @@ import { setUpRecovery, resetRecovery, restoreFromRecoveryKey } from './recovery
 import { encryptionApi, ensureEncryption, switchToPrivate, switchToStandard, DeviceLockedError } from './encryption.js';
 import { unreadRoomCount, setReportedRoom, reportUnreadToParent, onPanelOpened, roomBeingRead, onChatActivityChange } from './notifications.js';
 import { RoomList } from './RoomList.jsx';
-import { Avatar } from './Avatar.jsx';
+import { Avatar, RoomAvatar } from './Avatar.jsx';
 import { Conversation } from './Conversation.jsx';
 import { ContactPicker } from './ContactPicker.jsx';
 import { RecoveryKeyModal } from './RecoveryKeyModal.jsx';
@@ -364,6 +366,13 @@ export function App({ config }) {
     selectRoom(roomId);
   };
 
+  // "Nowa grupa": several people at once, optional name; opens the new room.
+  const handleCreateGroup = async (nicknames, name) => {
+    const roomId = await createGroupRoom(client, nicknames.map((n) => '@' + n + ':' + config.serverName), name);
+    setPickerMode(null);
+    selectRoom(roomId);
+  };
+
   const handleChooseSetup = async (passphrase) => {
     const key = await setUpRecovery(client, passphrase);
     setRecoveryKeyToShow(key);
@@ -524,13 +533,13 @@ export function App({ config }) {
           {showingConversation && selectedRoom && peerProfileUrl ? (
             // 1:1: the person's avatar + name lead to their Larpnet profile.
             <a class="lnc-header-person" href={peerProfileUrl} target={isFullPage ? '_blank' : '_top'} rel="noopener" title={'Profil: ' + headerTitle}>
-              <Avatar url={avatarUrlForUserId(peerUserId, config.serverName, config.contacts)} name={headerTitle} size={32} />
+              <RoomAvatar client={client} mxc={roomAvatarMxc(selectedRoom)} fallbackUrl={avatarUrlForUserId(peerUserId, config.serverName, config.contacts)} name={headerTitle} size={32} />
               <span class="lnc-header-title-text">{headerTitle}</span>
             </a>
           ) : (
             <>
               {showingConversation && selectedRoom && (
-                <Avatar url={avatarUrlForUserId(peerUserId, config.serverName, config.contacts)} name={headerTitle} size={32} />
+                <RoomAvatar client={client} mxc={roomAvatarMxc(selectedRoom)} fallbackUrl={avatarUrlForUserId(peerUserId, config.serverName, config.contacts)} name={headerTitle} size={32} />
               )}
               <span class="lnc-header-title-text">{showingConversation ? headerTitle : 'Rozmowy'}</span>
             </>
@@ -558,6 +567,7 @@ export function App({ config }) {
           onSelect={selectRoom}
           client={client}
           onNewChat={() => setPickerMode('new_chat')}
+          onNewGroup={() => setPickerMode('new_group')}
           collapsed={singlePane ? !showingList : roomListCollapsed}
           contacts={config.contacts}
           serverName={config.serverName}
@@ -623,7 +633,9 @@ export function App({ config }) {
       )}
       {pickerMode && (
         <ContactPicker
-          title={pickerMode === 'add_member' ? 'Dodaj osobę' : 'Nowy czat'}
+          title={pickerMode === 'add_member' ? 'Dodaj osobę' : pickerMode === 'new_group' ? 'Nowa grupa' : 'Nowy czat'}
+          multi={pickerMode === 'new_group'}
+          onCreateGroup={handleCreateGroup}
           contacts={(config.contacts || []).filter((c) => !existingMemberNicknames.has(c.nickname.toLowerCase()))}
           recentNicknames={recentPeerNicknames}
           onPick={handlePick}

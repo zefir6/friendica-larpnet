@@ -115,6 +115,9 @@ if [ -f /var/www/html/index.php ]; then
     src/Module/LarpnetOpenLink.php \
     src/Module/Profile/Profile.php \
     src/Module/Profile/Conversations.php \
+    src/Module/Settings/Delegation.php \
+    src/Module/User/Delegation.php \
+    src/Module/BaseSettings.php \
     build-version.txt
   do
     if [ -f "/usr/src/friendica/$f" ]; then

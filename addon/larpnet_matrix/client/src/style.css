@@ -1508,3 +1508,264 @@ input.lnc-hidden-file-input {
   max-height: 90%;
   border-radius: 4px;
 }
+
+/* --- Groups, reactions, replies, drag & drop (2026-12) --- */
+
+.lnc-room-list-top {
+  display: flex;
+  gap: 6px;
+}
+
+.lnc-new-group-btn {
+  background: none;
+  color: var(--lnc-accent);
+  border: 1px solid var(--lnc-accent);
+}
+
+.lnc-picker-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--lnc-divider);
+}
+
+.lnc-picker-group-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 10px;
+}
+
+.lnc-picker-group-hint {
+  flex: 1;
+  min-width: 0;
+  font-size: 0.85em;
+  color: var(--lnc-text-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lnc-picker-create {
+  width: auto;
+  flex-shrink: 0;
+}
+
+.lnc-picker-check {
+  margin-left: auto;
+  font-size: 1.3em;
+  color: var(--lnc-accent);
+}
+
+.lnc-room-info-photo {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+/* Hover toolbar beside a bubble: react, reply. */
+.lnc-message-line .lnc-message-body {
+  order: 1;
+}
+
+.lnc-message-actions {
+  order: 2;
+  position: relative;
+  display: flex;
+  gap: 2px;
+  align-self: center;
+  opacity: 0;
+  transition: opacity 0.15s var(--lnc-ease);
+}
+
+.lnc-message:hover .lnc-message-actions,
+.lnc-message-actions:focus-within {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .lnc-message-actions {
+    opacity: 0.6;
+  }
+}
+
+.lnc-message-time {
+  order: 3;
+}
+
+.lnc-reaction-picker {
+  position: absolute;
+  bottom: 100%;
+  z-index: 5;
+  display: flex;
+  gap: 2px;
+  padding: 4px 6px;
+  background: #ffffff;
+  border: 1px solid var(--lnc-border);
+  border-radius: 999px;
+  box-shadow: var(--lnc-shadow-pop);
+}
+
+.lnc-message:not(.lnc-message-mine) .lnc-reaction-picker {
+  left: 0;
+}
+
+.lnc-message-mine .lnc-reaction-picker {
+  right: 0;
+}
+
+.lnc-reaction-picker button {
+  background: none;
+  border: none;
+  font-size: 1.3em;
+  padding: 2px 4px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.lnc-reaction-picker button:hover {
+  background: var(--lnc-accent-light);
+}
+
+.lnc-reactions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 3px;
+}
+
+.lnc-message-mine .lnc-reactions {
+  justify-content: flex-end;
+}
+
+.lnc-reaction {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 8px;
+  font-size: 0.9em;
+  background: var(--lnc-surface-muted);
+  border: 1px solid transparent;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.lnc-reaction-mine {
+  background: var(--lnc-accent-light);
+  border-color: var(--lnc-accent);
+}
+
+.lnc-reaction-count {
+  font-size: 0.8em;
+  font-weight: 600;
+  color: var(--lnc-text-secondary);
+}
+
+/* The quoted original above a reply, and the bar above the composer. */
+.lnc-reply-quote {
+  display: flex;
+  flex-direction: column;
+  margin-bottom: 4px;
+  padding-left: 8px;
+  border-left: 3px solid var(--lnc-accent);
+  font-size: 0.85em;
+}
+
+.lnc-reply-quote-name {
+  font-weight: 600;
+  color: var(--lnc-accent);
+}
+
+.lnc-reply-quote-text {
+  color: var(--lnc-text-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+.lnc-reply-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 12px;
+  padding: 6px 4px 6px 10px;
+  border-left: 3px solid var(--lnc-accent);
+  background: var(--lnc-surface-muted);
+  border-radius: 6px;
+}
+
+.lnc-reply-bar-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  font-size: 0.85em;
+}
+
+.lnc-reply-bar .lnc-reply-quote-text {
+  -webkit-line-clamp: 1;
+}
+
+/* Drag & drop: shown while a file is dragged over the conversation. */
+.lnc-conversation {
+  position: relative;
+}
+
+.lnc-drop-overlay {
+  position: absolute;
+  inset: 8px;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 2px dashed var(--lnc-accent);
+  border-radius: var(--lnc-radius);
+  background: rgba(255, 255, 255, 0.85);
+  color: var(--lnc-accent);
+  font-weight: 600;
+  pointer-events: none;
+}
+
+.lnc-drop-overlay i {
+  font-size: 2.2em;
+}
+
+/* Quote inside your own (accent-coloured) bubble: light on dark. */
+.lnc-message-mine .lnc-reply-quote {
+  border-left-color: rgba(255, 255, 255, 0.75);
+}
+
+.lnc-message-mine .lnc-reply-quote-name {
+  color: #ffffff;
+}
+
+.lnc-message-mine .lnc-reply-quote-text {
+  color: rgba(255, 255, 255, 0.85);
+}
+
+/* Settings: "Inne aplikacje Matrix" instructions. */
+.lnc-settings-help {
+  margin: 4px 0 10px;
+  font-size: 0.9em;
+}
+
+.lnc-settings-help summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--lnc-accent);
+}
+
+.lnc-settings-help ol {
+  margin: 8px 0 0;
+  padding-left: 1.3em;
+  line-height: 1.45;
+}
+
+.lnc-settings-help li {
+  margin-bottom: 4px;
+}

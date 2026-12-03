@@ -62,3 +62,44 @@ export function formatFileSize(bytes) {
   }
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
+
+// Thumbnail of an unencrypted mxc:// image (a room photo) as an object URL.
+// Media needs the access token (authenticated media), so a plain <img src>
+// can't load it; cached per mxc + size for the session.
+const thumbnailCache = new Map();
+
+export function mxcThumbnailUrl(client, mxc, size = 96) {
+  const key = mxc + '@' + size;
+  if (!thumbnailCache.has(key)) {
+    const httpUrl = client.mxcUrlToHttp(mxc, size, size, 'crop', false, true, true);
+    thumbnailCache.set(
+      key,
+      fetch(httpUrl, { headers: { Authorization: `Bearer ${client.getAccessToken()}` } })
+        .then((r) => (r.ok ? r.blob() : Promise.reject(new Error('HTTP ' + r.status))))
+        .then((blob) => URL.createObjectURL(blob))
+        .catch(() => {
+          thumbnailCache.delete(key);
+          return null;
+        }),
+    );
+  }
+  return thumbnailCache.get(key);
+}
+
+// Group photo: shrinks `file` to at most `maxSide` px as a JPEG (drawn on a
+// canvas, so sRGB and upright), uploads it unencrypted (room avatars are
+// plain state) and sets it as the room's m.room.avatar.
+export async function setRoomPhoto(client, roomId, file, maxSide = 1024) {
+  const bitmap = await createImageBitmap(file);
+  const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round(bitmap.width * scale);
+  canvas.height = Math.round(bitmap.height * scale);
+  canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.85));
+  const { content_uri } = await client.uploadContent(blob, { type: 'image/jpeg', name: 'group.jpg' });
+  await client.sendStateEvent(roomId, 'm.room.avatar', {
+    url: content_uri,
+    info: { mimetype: 'image/jpeg', w: canvas.width, h: canvas.height, size: blob.size },
+  }, '');
+}
