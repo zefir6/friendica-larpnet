@@ -257,10 +257,11 @@ class Register extends BaseModule
 			'$email'         => $email,
 			'$nickname'      => $nickname,
 			'$sitename'      => DI::baseUrl()->getHost(),
-			// Larpnet: points new users at the phone apps (info.larpnet.pl's
-			// "Na twoim smartfonie" section, with the store badges).
+			// Larpnet: the phone apps, same links as the login card
+			// (LarpnetApps), plus info.larpnet.pl's home-screen how-to.
 			'$appsh'                 => DI::l10n()->t('Larpnet on your phone'),
-			'$appst'                 => DI::l10n()->t('Apps for iPhone and Android, and how to add Larpnet to your home screen:'),
+			'$larpnet_apps'          => \Friendica\Content\LarpnetApps::links(),
+			'$appshome'              => DI::l10n()->t('How to add Larpnet to your home screen'),
 			'$appsurl'               => 'https://info.larpnet.pl/#smartfon',
 			'$turnstile_sitekey'     => LarpnetTurnstile::isEnabled() && !DI::userSession()->getLocalUserId() ? LarpnetTurnstile::siteKey() : '',
 			'$importh'               => DI::l10n()->t('Import'),
