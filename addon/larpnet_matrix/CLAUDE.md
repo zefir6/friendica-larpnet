@@ -843,6 +843,21 @@ before their join was "Nie można odszyfrować" (toperz and borsuk on prod,
   of its own keys). `restoreFromRecoveryKey()` now calls
   `userHasCrossSigningKeys(ownId, true)` first (fresh `/keys/query`): 5/5 after.
   Native apps use the Rust SDK's `recover()`, not this code -- not checked there.
+- **Cross-signing self-heal (2026-12-04, `larpnet_matrix_repair_cross_signing()`):** the
+  iOS/Android apps' recovery setup made secret storage + a backup but never cross-signing
+  (tracker #3), so their devices showed as unverified and FluffyChat failed on unlock. Each
+  cron pass (`larpnet_matrix_repair_cross_signing_cron()`) checks standard/active users with
+  no published master key, at most daily (`lnm_xs_<uid>` = `ok` once done, else the time
+  of the last try). It opens the EXISTING secret storage with the escrowed passphrase
+  (refuses unless the key description is PBKDF2 and its MAC matches), refuses if any
+  `m.cross_signing.*` secret exists, uploads new keys (first upload, no UIA; a 401 means a
+  client got there first: stop), stores the 3 seeds under the same key id, signs every
+  device with keys (`/keys/signatures/upload`) and adds a master signature to the backup.
+  Never creates secret storage or a backup. Verified on test with an app-like account: a
+  new device restored silently, with cross-signing ready and the backup trusted. Still
+  needed in the apps themselves (own-passphrase users can't be healed here). Accounts
+  with secrets stored but no keys published (zefir's old state) are refused on purpose:
+  those need the keys re-published from the stored secrets, by hand.
 - **Native apps (checked in matrix-rust-sdk source, 2026-12-03):** no restore race --
   `SecretStore::import_secrets()` (used by `recover()`) does a fresh own `/keys/query`
   before `import_cross_signing_keys()`. The FFI `ClientBuilder` defaults to
