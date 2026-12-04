@@ -641,3 +641,54 @@ main .nav-tabs > li.active > a:hover,
 .table-hover > tbody > tr:hover {
 	background-color: var(--ln-surface-hover);
 }
+
+/*
+ * larpnet: dark login card. style.css hard-codes the login card white on
+ * desktop (and $login_bg_color, white too, below 992px), while the rules
+ * above only darkened the boxes inside it: dark blocks on a white card,
+ * faint grey app buttons, and the teal "stacked cards" behind it showing as
+ * misaligned boxes. One raised dark card over the photo instead.
+ */
+div.login-form,
+.login-content-wrapper,
+.mod-home.is-not-singleuser .login-form,
+.mod-login #content .login-form {
+	background-color: color-mix(in srgb, var(--ln-surface) 88%, transparent);
+	-webkit-backdrop-filter: blur(10px);
+	backdrop-filter: blur(10px);
+	border: 1px solid var(--ln-edge-strong);
+	border-radius: 12px;
+	box-shadow: var(--ln-shadow-raised);
+}
+.mod-home.is-not-singleuser .login-form > #login-form,
+.mod-home.is-not-singleuser .login-form > #login-extra-links,
+.mod-login #content #login-form,
+#login-form,
+#login-extra-links {
+	background-color: transparent;
+}
+.mod-home.is-not-singleuser .login-form::before,
+.mod-login #content #login-form::before,
+.mod-home.is-not-singleuser .login-form::after,
+.mod-login #content #login-form::after {
+	display: none;
+}
+.mod-home.is-not-singleuser .login-form > #login-form label,
+.mod-login #content #login-form label,
+#login-head h1,
+#new-here {
+	color: $font_color;
+}
+.login-form hr {
+	border-color: var(--ln-edge-strong);
+}
+#login-app-links p {
+	color: var(--ln-text-muted);
+}
+#login-app-links .btn {
+	color: $font_color;
+}
+.mod-home.is-not-singleuser .login-panel-content,
+.mod-login .login-panel-content {
+	background-color: color-mix(in srgb, var(--ln-surface) 85%, transparent);
+}
