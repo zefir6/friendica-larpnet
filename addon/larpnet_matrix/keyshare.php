@@ -389,6 +389,186 @@ function larpnet_matrix_bootstrap_backup(int $uid, array $settings, string $user
 	return larpnet_matrix_backup_info($uid, $settings);
 }
 
+// ------------------------------------------------------ cross-signing repair
+
+/**
+ * Gives a standard-mode account that has secret storage and a key backup but
+ * no cross-signing the cross-signing it should have had. The iOS/Android apps'
+ * recovery setup (matrix-rust-sdk) created secret storage + backup without
+ * ever bootstrapping cross-signing (tracker issue #3, 2026-12-04), so those
+ * users' devices showed as unverified and FluffyChat failed on unlock.
+ *
+ * Mirrors the manual repair done on prod for huncwocik, ideczka and narien:
+ * open the EXISTING secret storage with the escrowed passphrase, publish new
+ * master/self-signing/user-signing keys (first upload, no UIA), store their
+ * seeds in that same secret storage, sign the user's devices with the
+ * self-signing key and the backup with the master key. Never creates a new
+ * secret storage key or backup, never overwrites an m.cross_signing.* secret,
+ * and stops if a master key appears in between (the upload is the lock: a
+ * second one needs UIA these accounts can't do).
+ *
+ * @return string 'ok' (has cross-signing), 'repaired', 'skip' (not repairable
+ *                by us: private mode, no secret storage, foreign key...) or
+ *                'retry' (transient error)
+ */
+function larpnet_matrix_repair_cross_signing(int $uid, array $settings, string $userId): string
+{
+	$escrow = larpnet_matrix_escrow_get($uid);
+	$query  = larpnet_matrix_server_request($uid, $settings, 'POST', '/keys/query', ['device_keys' => [$userId => []]]);
+	if (!$query || !$query['ok']) {
+		return 'retry';
+	}
+	if (!empty($query['body']['master_keys'][$userId])) {
+		return 'ok';
+	}
+	if ($escrow['mode'] !== LARPNET_MATRIX_MODE_STANDARD || $escrow['state'] !== LARPNET_MATRIX_STATE_ACTIVE || !$escrow['passphrase']) {
+		return 'skip';
+	}
+
+	// The existing secret storage, opened with the escrowed passphrase.
+	$path    = larpnet_matrix_user_path($userId) . '/account_data/';
+	$default = larpnet_matrix_server_request($uid, $settings, 'GET', $path . 'm.secret_storage.default_key');
+	if (!$default) {
+		return 'retry';
+	}
+	$keyId = $default['ok'] ? ($default['body']['key'] ?? null) : null;
+	if (!$keyId) {
+		return $default['code'] === 404 ? 'skip' : 'retry'; // no secret storage: the bootstrap's case, not ours
+	}
+	$desc = larpnet_matrix_server_request($uid, $settings, 'GET', $path . rawurlencode('m.secret_storage.key.' . $keyId));
+	if (!$desc || !$desc['ok']) {
+		return $desc && $desc['code'] === 404 ? 'skip' : 'retry';
+	}
+	$pbkdf = $desc['body']['passphrase'] ?? null;
+	if (($desc['body']['algorithm'] ?? '') !== LARPNET_MATRIX_SSSS_ALGORITHM || ($pbkdf['algorithm'] ?? '') !== 'm.pbkdf2' || empty($pbkdf['salt']) || empty($pbkdf['iterations'])) {
+		return 'skip'; // a key the user chose (or a recovery key): not ours to open
+	}
+	$ssssKey = larpnet_matrix_ssss_key_from_passphrase($escrow['passphrase'], $pbkdf['salt'], (int) $pbkdf['iterations'], (int) ($pbkdf['bits'] ?? 256));
+	if (empty($desc['body']['iv']) || empty($desc['body']['mac']) || !larpnet_matrix_ssss_key_matches($desc['body'], $ssssKey)) {
+		return 'skip'; // only write into a secret storage we can prove is ours
+	}
+
+	// Never overwrite: any existing m.cross_signing.* secret means someone else owns this.
+	$names = ['master', 'self_signing', 'user_signing'];
+	foreach ($names as $name) {
+		$secret = larpnet_matrix_server_request($uid, $settings, 'GET', $path . 'm.cross_signing.' . $name);
+		if (!$secret || ($secret['code'] !== 404 && !$secret['ok'])) {
+			return 'retry';
+		}
+		if ($secret['ok']) {
+			return 'skip';
+		}
+	}
+
+	$seeds = ['master' => random_bytes(32), 'self_signing' => random_bytes(32), 'user_signing' => random_bytes(32)];
+	$pub   = array_map(fn (string $seed): string => larpnet_matrix_b64(sodium_crypto_sign_publickey(sodium_crypto_sign_seed_keypair($seed))), $seeds);
+	$masterKeyId = 'ed25519:' . $pub['master'];
+	$keyObject = fn (string $usage): array => ['user_id' => $userId, 'usage' => [$usage], 'keys' => ['ed25519:' . $pub[$usage] => $pub[$usage]]];
+	$master = $keyObject('master');
+	$self   = $keyObject('self_signing');
+	$self['signatures'] = [$userId => [$masterKeyId => larpnet_matrix_sign_json($self, $seeds['master'])]];
+	$user   = $keyObject('user_signing');
+	$user['signatures'] = [$userId => [$masterKeyId => larpnet_matrix_sign_json($user, $seeds['master'])]];
+
+	$upload = larpnet_matrix_server_request($uid, $settings, 'POST', '/keys/device_signing/upload', [
+		'master_key' => $master, 'self_signing_key' => $self, 'user_signing_key' => $user,
+	]);
+	if (!$upload || !$upload['ok']) {
+		// 401 = UIA: a master key appeared meanwhile (a client got there first). Leave it.
+		DI::logger()->warning('larpnet_matrix: cross-signing repair: upload refused', ['uid' => $uid, 'code' => $upload['code'] ?? null]);
+		return 'skip';
+	}
+
+	foreach ($names as $name) {
+		$type = 'm.cross_signing.' . $name;
+		$res  = larpnet_matrix_server_request($uid, $settings, 'PUT', $path . $type, [
+			'encrypted' => [$keyId => larpnet_matrix_ssss_encrypt(larpnet_matrix_b64($seeds[$name]), $ssssKey, $type)],
+		]);
+		if (!$res || !$res['ok']) {
+			// Keys are published but a secret is missing: clients can't import it. Loud, not retried
+			// automatically (a second upload would need UIA) -- fix by hand, see CLAUDE.md.
+			DI::logger()->error('larpnet_matrix: cross-signing repair: secret write failed after upload', ['uid' => $uid, 'type' => $type]);
+			return 'skip';
+		}
+	}
+
+	// Sign the user's devices with the self-signing key, so they show as verified.
+	$selfKeyId = 'ed25519:' . $pub['self_signing'];
+	$signed = [];
+	foreach ($query['body']['device_keys'][$userId] ?? [] as $deviceId => $deviceKeys) {
+		if ($deviceId === LARPNET_MATRIX_SERVER_DEVICE_ID || !is_array($deviceKeys)) {
+			continue;
+		}
+		unset($deviceKeys['unsigned']);
+		$deviceKeys['signatures'] = [$userId => [$selfKeyId => larpnet_matrix_sign_json($deviceKeys, $seeds['self_signing'])]];
+		$signed[$deviceId] = $deviceKeys;
+	}
+	if ($signed) {
+		$res = larpnet_matrix_server_request($uid, $settings, 'POST', '/keys/signatures/upload', [$userId => $signed]);
+		if (!$res || !$res['ok'] || !empty($res['body']['failures'])) {
+			DI::logger()->warning('larpnet_matrix: cross-signing repair: device signatures failed', ['uid' => $uid, 'code' => $res['code'] ?? null]);
+		}
+	}
+
+	// And the backup, so clients trust it through the master key too.
+	$backup = larpnet_matrix_server_request($uid, $settings, 'GET', '/room_keys/version');
+	if ($backup && $backup['ok'] && ($backup['body']['algorithm'] ?? '') === LARPNET_MATRIX_BACKUP_ALGORITHM && is_array($backup['body']['auth_data'] ?? null)) {
+		$authData = $backup['body']['auth_data'];
+		$authData['signatures'][$userId][$masterKeyId] = larpnet_matrix_sign_json($authData, $seeds['master']);
+		$version = (string) $backup['body']['version'];
+		$res = larpnet_matrix_server_request($uid, $settings, 'PUT', '/room_keys/version/' . rawurlencode($version), [
+			'algorithm' => LARPNET_MATRIX_BACKUP_ALGORITHM, 'auth_data' => $authData, 'version' => $version,
+		]);
+		if (!$res || !$res['ok']) {
+			DI::logger()->warning('larpnet_matrix: cross-signing repair: backup signature failed', ['uid' => $uid, 'code' => $res['code'] ?? null]);
+		}
+	}
+
+	DI::logger()->notice('larpnet_matrix: cross-signing repair: set up cross-signing', ['uid' => $uid, 'devices' => count($signed)]);
+	return 'repaired';
+}
+
+/**
+ * Runs larpnet_matrix_repair_cross_signing() for standard-mode users with an
+ * active escrow, at most once a day per user until it answers 'ok' (then never
+ * again -- cross-signing doesn't go away). Key `lnm_xs_<uid>` = 'ok' or the
+ * time of the last attempt.
+ */
+function larpnet_matrix_repair_cross_signing_cron(array $settings, int $started): array
+{
+	$stats = ['checked' => 0, 'repaired' => 0];
+	$rows = DBA::select('larpnet-matrix-escrow', ['uid'], ['mode' => LARPNET_MATRIX_MODE_STANDARD, 'state' => LARPNET_MATRIX_STATE_ACTIVE]);
+	while ($row = DBA::fetch($rows)) {
+		if (time() - $started > LARPNET_MATRIX_KEYSHARE_TIME_BUDGET) {
+			break;
+		}
+		$uid    = (int) $row['uid'];
+		$marker = DI::keyValue()->get('lnm_xs_' . $uid);
+		if ($marker === 'ok' || ($marker && time() - (int) $marker < 86400)) {
+			continue;
+		}
+		$identity = larpnet_matrix_identity($uid, $settings);
+		if (!$identity) {
+			continue;
+		}
+		try {
+			$result = larpnet_matrix_repair_cross_signing($uid, $settings, $identity['user_id']);
+		} catch (\Throwable $e) {
+			DI::logger()->warning('larpnet_matrix: cross-signing repair failed', ['uid' => $uid, 'exception' => $e]);
+			$result = 'skip';
+		}
+		$stats['checked']++;
+		if ($result === 'repaired') {
+			$stats['repaired']++;
+		}
+		if ($result !== 'retry') {
+			DI::keyValue()->set('lnm_xs_' . $uid, in_array($result, ['ok', 'repaired'], true) ? 'ok' : (string) time());
+		}
+	}
+	DBA::close($rows);
+	return $stats;
+}
+
 // ------------------------------------------------------------- handover
 
 /** Local uid for a mxid on our server, or null. */
@@ -477,7 +657,11 @@ function larpnet_matrix_keyshare_cron(array $settings): void
 		}
 	}
 
-	if ($stats['sessions'] || $stats['bootstrapped']) {
+	// App-made accounts without cross-signing (see larpnet_matrix_repair_cross_signing()).
+	$xs = larpnet_matrix_repair_cross_signing_cron($settings, $started);
+	$stats['xsign_repaired'] = $xs['repaired'];
+
+	if ($stats['sessions'] || $stats['bootstrapped'] || $stats['xsign_repaired']) {
 		DI::logger()->notice('larpnet_matrix: keyshare pass', $stats + ['seconds' => time() - $started]);
 	}
 }
