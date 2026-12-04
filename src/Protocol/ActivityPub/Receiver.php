@@ -7,7 +7,6 @@
 
 namespace Friendica\Protocol\ActivityPub;
 
-use Friendica\Content\Text\BBCode;
 use Friendica\Database\DBA;
 use Friendica\Content\Text\HTML;
 use Friendica\Content\Text\Markdown;
@@ -51,7 +50,7 @@ class Receiver
 	public const PUBLIC_COLLECTION = 'as:Public';
 
 	public const ACCOUNT_TYPES  = ['as:Person', 'as:Organization', 'as:Service', 'as:Group', 'as:Application'];
-	public const CONTENT_TYPES  = ['as:Note', 'as:Article', 'as:Video', 'as:Image', 'as:Event', 'as:Audio', 'as:Page', 'as:Question'];
+	public const CONTENT_TYPES  = ['as:Note', 'as:Article', 'as:Video', 'as:Image', 'as:Event', 'as:Audio', 'as:Page', 'as:Question', '_:Comment', '_:Quotation', '_:Review'];
 	public const ACTIVITY_TYPES = ['as:Like', 'as:Dislike', 'as:Accept', 'as:Reject', 'as:TentativeAccept', 'as:View', 'as:Read', 'litepub:EmojiReact'];
 
 	public const TARGET_UNKNOWN  = 0;
@@ -132,10 +131,13 @@ class Receiver
 			$ld_signer = LDSignature::getSigner($activity);
 			if (empty($ld_signer)) {
 				DI::logger()->info('Invalid JSON-LD signature from ' . $actor);
+			} elseif ($ld_signer !== $actor) {
+				DI::logger()->info('The JSON-LD signer does not fit the actor', ['actor' => $actor, 'ld_signer' => $ld_signer, 'http_signer' => $http_signer]);
+				$ld_signer = false;
 			} elseif ($ld_signer != $http_signer) {
 				$signer[] = $ld_signer;
 			}
-			if (!empty($ld_signer && ($actor == $http_signer))) {
+			if (!empty($ld_signer) && ($actor == $http_signer)) {
 				DI::logger()->info('The HTTP and the JSON-LD signature belong to ' . $ld_signer);
 				$trust_source = true;
 			} elseif (!empty($ld_signer)) {
@@ -351,8 +353,9 @@ class Receiver
 				if (($fetched_id == $id) && !empty($fetched_type) && ($fetched_type == $type)) {
 					DI::logger()->info('Activity had been fetched successfully', ['id' => $id]);
 					$trust_source = true;
-					$activity     = $object;
-				} elseif (($fetched_id == $object_id) && !empty($fetched_type) && ($fetched_type == $object_type)) {
+					$activity     = self::dropForeignInlineObject($object, $fetched_id);
+				} elseif (in_array($type, ['as:Create', 'as:Update']) && ($fetched_id == $object_id) && !empty($fetched_type) && ($fetched_type == $object_type)) {
+					// The fetched object only vouches for its own content, not for any other activity
 					DI::logger()->info('Fetched data is the object instead of the activity', ['id' => $id]);
 					$trust_source = true;
 					unset($object['@context']);
@@ -472,7 +475,7 @@ class Receiver
 			$object_data = [];
 
 			$object_data['id']          = JsonLD::fetchElement($activity, '@id');
-			$object_data['target_id']   = JsonLD::fetchElement($activity, 'as:instrument', '@id', '@type', 'as:Note');
+			$object_data['target_id']   = self::fetchQuoteRequestInstrument($activity);
 			$object_data['object_id']   = JsonLD::fetchElement($activity, 'as:object', '@id');
 			$object_data['object_type'] = JsonLD::fetchElement($activity['as:object'], '@type');
 		} else {
@@ -489,7 +492,8 @@ class Receiver
 				$object_data['object_object_type'] = self::fetchObjectType([], $object_data['object_object'], $fetch_uid);
 			}
 
-			if (!$trust_source && ($type == 'as:Delete') && in_array($object_data['object_type'], array_merge(['as:Tombstone', ''], self::CONTENT_TYPES))) {
+			if (!$trust_source && ($type == 'as:Delete') && in_array($object_data['object_type'], array_merge(['as:Tombstone', ''], self::CONTENT_TYPES))
+				&& !DI::baseUrl()->isLocalUrl((string) $object_data['object_id'])) {
 				$trust_source = Processor::isActivityGone($object_data['object_id']);
 				if (!$trust_source) {
 					$trust_source = !empty(APContact::getByURL($object_data['object_id'], false));
@@ -526,6 +530,27 @@ class Receiver
 		DI::logger()->info('Processing', ['type' => $object_data['type'], 'object_type' => $object_data['object_type'], 'id' => $object_data['id'], 'actor' => $actor, 'platform' => $platform]);
 
 		return $object_data;
+	}
+
+	/**
+	 * Fetch the id of the quoting post from the instrument of a quote request
+	 *
+	 * The instrument can either be the embedded post or just its id.
+	 *
+	 * @param array $activity
+	 * @return string|null
+	 */
+	private static function fetchQuoteRequestInstrument(array $activity): ?string
+	{
+		foreach (JsonLD::fetchElementArray($activity, 'as:instrument') ?? [] as $instrument) {
+			if (empty($instrument['@id'])) {
+				continue;
+			}
+			if (empty($instrument['@type']) || in_array($instrument['@type'], self::CONTENT_TYPES)) {
+				return $instrument['@id'];
+			}
+		}
+		return null;
 	}
 
 	/**
@@ -711,6 +736,24 @@ class Receiver
 			} else {
 				DI::logger()->info('Unhandled announced activity', ['type' => $object_type, 'object_type' => $object_object_type]);
 			}
+		}
+
+		// The signature of a group doesn't prove anything about actors on other systems.
+		// Their activities have to be confirmed by their origin.
+		if ($trust_source && ($original_actor !== '')) {
+			$inner_actor = (string) JsonLD::fetchElement($activity, 'as:actor', '@id');
+			if (!self::isHostedBySigner($inner_actor, $signer)) {
+				DI::logger()->info('Announced actor is not hosted by the signer. The activity has to be confirmed.', ['type' => $type, 'actor' => $inner_actor, 'group' => $original_actor, 'signer' => $signer]);
+				$trust_source = false;
+			}
+		}
+
+		// An inline object is only trusted when it belongs to the system of one of the signers.
+		// Otherwise the object is fetched from its origin.
+		if ($trust_source && in_array($type, ['as:Create', 'as:Update', 'as:Invite']) && is_array($activity['as:object'])
+			&& !self::isInlineObjectOfSigner($activity['as:object'], $signer)) {
+			DI::logger()->info('Inline object does not belong to the signer. The object will be fetched.', ['type' => $type, 'object-id' => JsonLD::fetchElement($activity, 'as:object', '@id'), 'signer' => $signer, 'actor' => $actor]);
+			$trust_source = false;
 		}
 
 		// $trust_source is called by reference and is set to true if the content was retrieved successfully
@@ -1460,6 +1503,69 @@ class Receiver
 	}
 
 	/**
+	 * Checks if the given object id is located on the host of one of the signers
+	 */
+	private static function isHostedBySigner(string $object_id, array $signer): bool
+	{
+		$object_host = strtolower((string) parse_url($object_id, PHP_URL_HOST));
+		if ($object_host === '') {
+			return false;
+		}
+
+		foreach ($signer as $url) {
+			if (strtolower((string) parse_url((string) $url, PHP_URL_HOST)) === $object_host) {
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	/**
+	 * Checks if an inline object and its creator are located on the host of one of the signers
+	 *
+	 * Objects without a type only reference the object, so its content is fetched from its origin anyway.
+	 *
+	 * @param array $object Compacted object
+	 * @param array $signer List of signers
+	 */
+	private static function isInlineObjectOfSigner(array $object, array $signer): bool
+	{
+		if (empty(JsonLD::fetchElement($object, '@type'))) {
+			return true;
+		}
+
+		if (!self::isHostedBySigner((string) JsonLD::fetchElement($object, '@id'), $signer)) {
+			return false;
+		}
+
+		$attributed_to = (string) JsonLD::fetchElement($object, 'as:attributedTo', '@id');
+
+		return ($attributed_to === '') || self::isHostedBySigner($attributed_to, $signer);
+	}
+
+	/**
+	 * Reduces the inline object of a fetched activity to its id when it belongs to a different system
+	 *
+	 * @param array  $activity    Compacted activity
+	 * @param string $activity_id Id under which the activity has been fetched
+	 */
+	private static function dropForeignInlineObject(array $activity, string $activity_id): array
+	{
+		if (!in_array(JsonLD::fetchElement($activity, '@type'), ['as:Create', 'as:Update', 'as:Invite']) || !is_array($activity['as:object'] ?? null)) {
+			return $activity;
+		}
+
+		if (!self::isInlineObjectOfSigner($activity['as:object'], [$activity_id])) {
+			$object_id = JsonLD::fetchElement($activity, 'as:object', '@id');
+			DI::logger()->info('Inline object of the fetched activity belongs to a different system. The object will be fetched.', ['id' => $activity_id, 'object-id' => $object_id]);
+			$activity['as:object'] = ['@id' => $object_id];
+		}
+
+		return $activity;
+	}
+
+	/**
 	 * Fetches the object data from external resources if needed
 	 *
 	 * @param string  $object_id    Object ID of the provided object
@@ -1526,6 +1632,60 @@ class Receiver
 
 		DI::logger()->info('Unhandled object type: ' . $type);
 		return false;
+	}
+
+	/**
+	 * Fetches the raw text parts of a place object: its name followed by its address (Used by Mobilizon)
+	 *
+	 * @param array|null $place Compacted "as:Place" element
+	 * @return string[] Text parts
+	 */
+	private static function fetchLocationParts(?array $place): array
+	{
+		if (empty($place)) {
+			return [];
+		}
+
+		$parts   = [JsonLD::fetchElement($place, 'as:name', '@value')];
+		$country = JsonLD::fetchElement($place, 'sc:addressCountry', '@value');
+		$address = JsonLD::fetchElementArray($place, 'sc:address')[0] ?? null;
+
+		if (!is_array($address)) {
+			$parts[] = $address;
+		} elseif (isset($address['@value'])) {
+			$parts[] = $address['@value'];
+		} else {
+			$parts[] = JsonLD::fetchElement($address, 'sc:streetAddress', '@value');
+			$parts[] = trim(JsonLD::fetchElement($address, 'sc:postalCode', '@value') . ' ' . JsonLD::fetchElement($address, 'sc:addressLocality', '@value'));
+			$parts[] = JsonLD::fetchElement($address, 'sc:addressRegion', '@value');
+			$country = JsonLD::fetchElement($address, 'sc:addressCountry', '@value') ?? $country;
+		}
+
+		$parts[] = $country;
+
+		// Mobilizon already puts the formatted address into the name, but with a different word order
+		$words  = fn (string $text): array => preg_split('/[^\p{L}\p{N}]+/u', mb_strtolower($text), -1, PREG_SPLIT_NO_EMPTY);
+		$result = [];
+		foreach ($parts as $part) {
+			// Some AP software allow formatted text in post location, so we boil it down to plaintext.
+			$part = is_string($part) ? trim(HTML::toPlaintext($part, 0)) : '';
+			if ($part !== '' && !empty(array_diff($words($part), $words(implode(' ', $result))))) {
+				$result[] = $part;
+			}
+		}
+
+		return $result;
+	}
+
+	/**
+	 * Builds the plaintext location of a place object
+	 *
+	 * @param array|null $place Compacted "as:Place" element
+	 * @return string|null Plain text location or null if there is none
+	 */
+	private static function fetchLocationName(?array $place): ?string
+	{
+		return mb_substr(implode(', ', self::fetchLocationParts($place)), 0, 255) ?: null;
 	}
 
 	/**
@@ -1858,9 +2018,6 @@ class Receiver
 
 	/**
 	 * Extracts a potential alternate URL from a list of additional URL elements
-	 *
-	 * @param array $urls
-	 * @return string
 	 */
 	private static function extractAlternateUrl(array $urls, string $id): string
 	{
@@ -2125,11 +2282,30 @@ class Receiver
 			$object_data['published'] = $object_data['updated'];
 		}
 
-		$actor  = JsonLD::fetchElement($object, 'as:attributedTo', '@id');
-		$author = JsonLD::fetchElement($object, 'as:actor', '@id') ?? $actor;
+		$attributed_to = JsonLD::fetchElementArray($object, 'as:attributedTo', '@id') ?? [];
+		$author        = JsonLD::fetchElement($object, 'as:actor', '@id');
+
+		// A content object must not name people from other systems as its creator
+		$object_id = in_array($object_data['object_type'], self::CONTENT_TYPES) ? (string) $object_data['id'] : '';
+
+		if ($object_id !== '') {
+			if (!is_null($author) && !self::isHostedBySigner($object_id, [$author])) {
+				DI::logger()->notice('Ignoring an actor from a different system', ['id' => $object_id, 'actor' => $author]);
+				$author = null;
+			}
+
+			$foreign = array_filter($attributed_to, fn ($element): bool => !self::isHostedBySigner($object_id, [(string) $element]));
+			if (!empty($foreign)) {
+				DI::logger()->notice('Ignoring creators from a different system', ['id' => $object_id, 'attributedTo' => $foreign]);
+				$attributed_to = array_values(array_diff_key($attributed_to, $foreign));
+			}
+		}
+
+		$actor = $attributed_to[0] ?? null;
+		$author ??= $actor;
 
 		if (!empty($actor)) {
-			foreach (JsonLD::fetchElementArray($object, 'as:attributedTo', '@id') as $element) {
+			foreach ($attributed_to as $element) {
 				if ($element != $author) {
 					$actor = $element;
 					break;
@@ -2139,14 +2315,9 @@ class Receiver
 			$actor = $author;
 		}
 
-		$location = JsonLD::fetchElement($object, 'as:location', 'as:name', '@type', 'as:Place');
-		$location = JsonLD::fetchElement($location, 'location', '@value');
-		if ($location) {
-			// Some AP software allow formatted text in post location, so we run all the text converters we have to boil
-			// down to HTML and then finally format to plaintext.
-			$location = Markdown::convert($location);
-			$location = BBCode::toPlaintext($location);
-		}
+		$place = JsonLD::fetchElementArray($object, 'as:location', null, '@type', 'as:Place')[0] ?? null;
+
+		$location = self::fetchLocationName($place);
 
 		$object_data['sc:identifier']         = JsonLD::fetchElement($object, 'sc:identifier', '@value');
 		$object_data['diaspora:guid']         = JsonLD::fetchElement($object, 'diaspora:guid', '@value');
@@ -2167,10 +2338,8 @@ class Receiver
 		$object_data['start-time']            = JsonLD::fetchElement($object, 'as:startTime', '@value');
 		$object_data['end-time']              = JsonLD::fetchElement($object, 'as:endTime', '@value');
 		$object_data['location']              = $location;
-		$object_data['latitude']              = JsonLD::fetchElement($object, 'as:location', 'as:latitude', '@type', 'as:Place');
-		$object_data['latitude']              = JsonLD::fetchElement($object_data, 'latitude', '@value');
-		$object_data['longitude']             = JsonLD::fetchElement($object, 'as:location', 'as:longitude', '@type', 'as:Place');
-		$object_data['longitude']             = JsonLD::fetchElement($object_data, 'longitude', '@value');
+		$object_data['latitude']              = JsonLD::fetchElement($place, 'as:latitude', '@value');
+		$object_data['longitude']             = JsonLD::fetchElement($place, 'as:longitude', '@value');
 		$object_data['attachments']           = self::processAttachments(JsonLD::fetchElementArray($object, 'as:attachment') ?? []);
 		$object_data['tags']                  = self::processTags(JsonLD::fetchElementArray($object, 'as:tag') ?? []);
 		$object_data['emojis']                = self::processEmojis(JsonLD::fetchElementArray($object, 'as:tag', null, '@type', 'toot:Emoji') ?? []);
@@ -2190,10 +2359,6 @@ class Receiver
 			}
 		}
 
-		if (!empty($object_data['alternate-url']) && !Network::isValidHttpUrl($object_data['alternate-url'])) {
-			$object_data['alternate-url'] = null;
-		}
-
 		if (in_array($object_data['object_type'], ['as:Audio', 'as:Video'])) {
 			$object_data['alternate-url'] = self::extractAlternateUrl($object['as:url'] ?? [], $object_data['id']) ?: $object_data['alternate-url'];
 
@@ -2210,6 +2375,10 @@ class Receiver
 			}
 
 			$object_data['attachments'] = array_merge($object_data['attachments'], self::processAttachmentUrls($object['as:url'] ?? [], self::processIcon($object), $player, $embed));
+		}
+
+		if (!empty($object_data['alternate-url']) && !Network::isValidHttpUrl($object_data['alternate-url'])) {
+			$object_data['alternate-url'] = null;
 		}
 
 		// Support for quoted posts (Pleroma, Fedibird and Misskey)

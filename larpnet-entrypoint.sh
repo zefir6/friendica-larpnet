@@ -61,10 +61,7 @@ if [ -f /var/www/html/index.php ]; then
     src/Model/LarpnetPush.php \
     src/Model/Mail.php \
     src/Model/Subscription.php \
-    src/Module/FriendSuggest.php \
     src/Module/Api/Mastodon/Accounts/UpdateCredentials.php \
-    src/Module/Api/Mastodon/Conversations.php \
-    src/Module/Api/Mastodon/Conversations/Read.php \
     src/Factory/Api/Mastodon/Conversation.php \
     src/Factory/Api/Mastodon/Status.php \
     src/Module/Directory.php \
@@ -112,7 +109,6 @@ if [ -f /var/www/html/index.php ]; then
     src/Module/Admin/Site.php \
     view/templates/item/compose.tpl \
     view/templates/content/question.tpl \
-    view/templates/widget/filter.tpl \
     addon/blockbot/blockbot.php \
     src/Util/LarpnetSeo.php \
     src/Module/LarpnetSitemap.php \

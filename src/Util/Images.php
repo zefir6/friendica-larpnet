@@ -46,6 +46,25 @@ class Images
 	}
 
 	/**
+	 * Get the best available image type for generated images, in order of preference.
+	 * Falls back down to JPEG if AVIF, WebP and PNG aren't supported by the installed GD library.
+	 *
+	 * @return integer
+	 */
+	public static function getPreferredImageType(): int
+	{
+		if (function_exists('imageavif')) {
+			return IMAGETYPE_AVIF;
+		} elseif (function_exists('imagewebp')) {
+			return IMAGETYPE_WEBP;
+		} elseif (function_exists('imagepng')) {
+			return IMAGETYPE_PNG;
+		}
+
+		return IMAGETYPE_JPEG;
+	}
+
+	/**
 	 * Sanitize the provided mime type, replace invalid mime types with valid ones.
 	 *
 	 * @param string $mimetype
@@ -466,6 +485,28 @@ class Images
 		}
 
 		return ['width' => $dest_width, 'height' => $dest_height];
+	}
+
+	/**
+	 * Checks whether GD can decode and then process the image within the given memory budget.
+	 * Only the header is read: GD allocates 4 bytes per pixel for a truecolor bitmap,
+	 * so an image with huge declared dimensions is caught before it is decoded.
+	 * Rotating or scaling the decoded image allocates a second bitmap of up to the same size,
+	 * so the budget has to hold two of them.
+	 * Data without a readable header is left to the decoder.
+	 *
+	 * @param string $image_data      Image data
+	 * @param int    $available_bytes Free memory, i.e. the memory limit minus the current usage
+	 * @return bool
+	 */
+	public static function fitsIntoMemory(string $image_data, int $available_bytes): bool
+	{
+		$size = @getimagesizefromstring($image_data);
+		if (empty($size[0]) || empty($size[1])) {
+			return true;
+		}
+
+		return $size[0] * $size[1] * 4 * 2 <= $available_bytes;
 	}
 
 	/**

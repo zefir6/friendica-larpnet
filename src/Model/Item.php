@@ -392,7 +392,9 @@ class Item
 		}
 
 		// If item is a link to an event, delete the event.
+		// The posts are unlinked first, the foreign key would delete them before the Notifier can announce the deletion.
 		if (intval($item['event-id'])) {
+			Post::update(['event-id' => null], ['event-id' => $item['event-id']]);
 			Event::delete($item['event-id']);
 		}
 
@@ -404,6 +406,10 @@ class Item
 
 		if (!Post::exists(["`uri-id` = ? AND `uid` != 0 AND NOT `deleted`", $item['uri-id']])) {
 			self::markForDeletion(['uri-id' => $item['uri-id'], 'uid' => 0, 'deleted' => false], $priority);
+		}
+
+		if ($item['gravity'] == self::GRAVITY_PARENT && !Post::exists(["`uri-id` = ? AND NOT `deleted`", $item['uri-id']])) {
+			Post\Engagement::delete($item['uri-id']);
 		}
 
 		Post\DeliveryData::delete($item['uri-id']);
@@ -686,9 +692,7 @@ class Item
 			return 0;
 		}
 
-		if (!isset($item['post-type'])) {
-			$item['post-type'] = empty($item['title']) ? self::PT_NOTE : self::PT_ARTICLE;
-		}
+		$item['post-type'] ??= empty($item['title']) ? self::PT_NOTE : self::PT_ARTICLE;
 
 		$uid = intval($item['uid']);
 
@@ -731,6 +735,8 @@ class Item
 			$parent_id     = (int) $toplevel_parent['id'];
 			$item          = $itemHelper->handleToplevelParent($item, $toplevel_parent, $defined_permissions);
 			$parent_origin = $toplevel_parent['origin'];
+
+			Post\ThreadUser::ensure($toplevel_parent['uri-id'], $toplevel_parent['uid'], $parent_id);
 		} else {
 			$parent_id     = 0;
 			$parent_origin = $item['origin'];
@@ -755,6 +761,11 @@ class Item
 
 		$item['parent-uri-id'] = ItemURI::getIdByURI($item['parent-uri']);
 		$item['thr-parent-id'] = ItemURI::getIdByURI($item['thr-parent']);
+
+		// Local comments on a public post that is addressed to an audience (group) are unlisted
+		if (Tag::isUnlistedGroupReply($item)) {
+			$item['private'] = self::UNLISTED;
+		}
 
 		if (!empty($item['conversation']) && empty($item['conversation-id'])) {
 			$item['conversation-id'] = ItemURI::getIdByURI($item['conversation']);
@@ -786,9 +797,7 @@ class Item
 			$item['parent'] = $parent_id;
 
 			// Trigger automatic reactions for addons
-			if (!isset($item['api_source'])) {
-				$item['api_source'] = true;
-			}
+			$item['api_source'] ??= true;
 
 			// We have to tell the hooks who we are - this really should be improved
 			if (!DI::userSession()->getLocalUserId()) {
@@ -998,7 +1007,7 @@ class Item
 		if ($item['gravity'] == self::GRAVITY_PARENT) {
 			$item['post-user-id'] = $post_user_id;
 			if (!Post\ThreadUser::insert($item['uri-id'], $item['uid'], $item)) {
-				DI::logger()->error('Post-Thread-User entry was not inserted', ['uri-id' => $item['uri-id']]);
+				DI::logger()->error('Post-Thread-User entry was not inserted', ['uri-id' => $item['uri-id'], 'uid' => $item['uid'], 'network' => $item['network'], 'post-user-id' => $post_user_id, 'error' => DBA::errorNo() . ': ' . DBA::errorMessage()]);
 			}
 		}
 
@@ -2024,9 +2033,7 @@ class Item
 			// This sorting is important when there are hashtags that are part of other hashtags
 			// Otherwise there could be problems with hashtags like #test and #test2
 			// Because of this we are sorting from the longest to the shortest tag.
-			usort($tags, function ($a, $b) {
-				return strlen($b) <=> strlen($a);
-			});
+			usort($tags, fn ($a, $b): int => strlen($b) <=> strlen($a));
 
 			$URLSearchString = "^\[\]";
 
@@ -2042,25 +2049,19 @@ class Item
 			// mask hashtags inside of url, bookmarks and attachments to avoid urls in urls
 			$body = preg_replace_callback(
 				"/\[url\=([$URLSearchString]*)\](.*?)\[\/url\]/ism",
-				function ($match) {
-					return ("[url=" . str_replace("#", "&num;", $match[1]) . "]" . str_replace("#", "&num;", $match[2]) . "[/url]");
-				},
+				fn ($match): string => "[url=" . str_replace("#", "&num;", $match[1]) . "]" . str_replace("#", "&num;", $match[2]) . "[/url]",
 				(string) $body,
 			);
 
 			$body = preg_replace_callback(
 				"/\[bookmark\=([$URLSearchString]*)\](.*?)\[\/bookmark\]/ism",
-				function ($match) {
-					return ("[bookmark=" . str_replace("#", "&num;", $match[1]) . "]" . str_replace("#", "&num;", $match[2]) . "[/bookmark]");
-				},
+				fn ($match): string => "[bookmark=" . str_replace("#", "&num;", $match[1]) . "]" . str_replace("#", "&num;", $match[2]) . "[/bookmark]",
 				(string) $body,
 			);
 
 			$body = preg_replace_callback(
 				"/\[attachment (.*?)\](.*?)\[\/attachment\]/ism",
-				function ($match) {
-					return ("[attachment " . str_replace("#", "&num;", $match[1]) . "]" . $match[2] . "[/attachment]");
-				},
+				fn ($match): string => "[attachment " . str_replace("#", "&num;", $match[1]) . "]" . $match[2] . "[/attachment]",
 				(string) $body,
 			);
 
@@ -2882,6 +2883,35 @@ class Item
 	}
 
 	/**
+	 * Convert the given body to HTML and let addons modify the result
+	 *
+	 * @param array  $item          Item array
+	 * @param string $render_body   Body to be converted
+	 * @param string $original_body Original body used for the cache hash
+	 * @return array Item array with updated "rendered-html" and "rendered-hash"
+	 */
+	private static function renderBody(array $item, string $render_body, string $original_body): array
+	{
+		$item['rendered-html'] = BBCode::convertForUriId($item['uri-id'], $render_body);
+		$item['rendered-hash'] = hash('md5', BBCode::VERSION . '::' . $original_body);
+
+		$hook_data = [
+			'rendered-html' => $item['rendered-html'],
+			'rendered-hash' => $item['rendered-hash'],
+			'item'          => $item,
+		];
+
+		$hook_data = DI::eventDispatcher()->dispatch(
+			new ArrayFilterEvent(ArrayFilterEvent::CACHE_ITEM, $hook_data),
+		)->getArray();
+
+		$item['rendered-html'] = $hook_data['rendered-html'];
+		$item['rendered-hash'] = $hook_data['rendered-hash'];
+
+		return $item;
+	}
+
+	/**
 	 * Sets the "rendered-html" field of the provided item
 	 *
 	 * Body is preserved to avoid side-effects as we modify it just-in-time for spoilers and private image links
@@ -2905,24 +2935,7 @@ class Item
 			|| $rendered_hash != hash('md5', BBCode::VERSION . '::' . $body)
 			|| DI::config()->get('system', 'ignore_cache')
 		) {
-			$item['rendered-html'] = BBCode::convertForUriId($item['uri-id'], $item['body']);
-			$item['rendered-hash'] = hash('md5', BBCode::VERSION . '::' . $body);
-
-			$hook_data = [
-				'rendered-html' => $item['rendered-html'],
-				'rendered-hash' => $item['rendered-hash'],
-				'item'          => $item,
-			];
-
-			$eventDispatcher = DI::eventDispatcher();
-
-			$hook_data = $eventDispatcher->dispatch(
-				new ArrayFilterEvent(ArrayFilterEvent::CACHE_ITEM, $hook_data),
-			)->getArray();
-
-			$item['rendered-html'] = $hook_data['rendered-html'];
-			$item['rendered-hash'] = $hook_data['rendered-hash'];
-			unset($hook_data);
+			$item = self::renderBody($item, (string) $item['body'], (string) $body);
 
 			// Update if the generated values differ from the existing ones
 			if ((($rendered_hash != $item['rendered-hash']) || ($rendered_html != $item['rendered-html'])) && !empty($item['id'])) {
@@ -2967,18 +2980,28 @@ class Item
 
 		$item = $hook_data['item'] ?? $item;
 
+		$tags = Tag::populateFromItem($item);
+
+		$item['tags']              = $tags['tags'];
+		$item['hashtags']          = $tags['hashtags'];
+		$item['mentions']          = $tags['mentions'];
+		$item['implicit_mentions'] = $tags['implicit_mentions'];
+
 		// In order to provide theme developers more possibilities, event items
 		// are treated differently.
 		if ($item['object-type'] === Activity\ObjectType::EVENT && isset($item['event-id'])) {
 			$ev = Event::getItemHTML($item);
+
+			if ($attach) {
+				$splitAttachments = DI::postMediaRepository()->splitAttachments($item['uri-id'], [], $item['has-media'] ?? false, $uid != 0);
+
+				$ev = self::addVisualAttachments($splitAttachments['visual'], $item, $ev, false, $uid);
+				$ev = self::addNonVisualAttachments($splitAttachments['additional'], $item, $ev);
+				$ev = self::addHiddenAttachments($splitAttachments['hidden'], $item, $ev);
+			}
+
 			return $ev;
 		}
-
-		$tags = Tag::populateFromItem($item);
-
-		$item['tags']     = $tags['tags'];
-		$item['hashtags'] = $tags['hashtags'];
-		$item['mentions'] = $tags['mentions'];
 
 		if (!$is_preview) {
 			$item['body'] = preg_replace("#\s*\[attachment .*?].*?\[/attachment]\s*#ism", "\n", (string) $item['body']);
@@ -3058,7 +3081,17 @@ class Item
 		$itemSplitAttachments = DI::postMediaRepository()->splitAttachments($item['uri-id'], $shared_links, $item['has-media'] ?? false, $uid != 0);
 		$item['body']         = self::replaceVisualAttachments($itemSplitAttachments['visual'], $item['body'] ?? '');
 
-		self::putInCache($item);
+		// Images that are hidden from the visitor must not be rendered from the body.
+		// The result differs per viewer, so it must not be stored in the shared cache.
+		$hidden_urls  = self::getHiddenImageUrls($itemSplitAttachments['hidden']);
+		$hidden_urls  = array_merge($hidden_urls, self::getHiddenImageUrls($sharedSplitAttachments['hidden'] ?? new PostMedias()));
+		$visible_body = Post\Media::removeImagesByUrl($hidden_urls, $item['body']);
+
+		if (!$only_cache && ($visible_body !== $item['body'])) {
+			$item = self::renderBody($item, $visible_body, $body);
+		} else {
+			self::putInCache($item);
+		}
 		$item['body'] = $body;
 		$s            = $item["rendered-html"];
 
@@ -3235,15 +3268,17 @@ class Item
 			}
 
 			if ($PostMedia->hasDimensions()) {
-				$pattern = '#<a href="' . preg_quote($PostMedia->url) . '">(.*?)"></a>#';
+				$pattern = '#<a href="' . preg_quote($PostMedia->url) . '"[^>]*>(.*?)"></a>#';
 
-				$s = preg_replace_callback($pattern, function () use ($PostMedia) {
-					return Renderer::replaceMacros(Renderer::getMarkupTemplate('content/image/single_with_height_allocation.tpl'), [
+				$s = preg_replace_callback(
+					$pattern,
+					fn (): string => Renderer::replaceMacros(Renderer::getMarkupTemplate('content/image/single_with_height_allocation.tpl'), [
 						'$image'               => $PostMedia,
 						'$allocated_height'    => $PostMedia->getAllocatedHeight(),
 						'$allocated_max_width' => ($PostMedia->previewWidth ?? $PostMedia->width) . 'px',
-					]);
-				}, (string) $s);
+					]),
+					(string) $s,
+				);
 			} else {
 				$s = str_replace('<a href="' . $PostMedia->url . '"', '<a data-fancybox="uri-id-' . $PostMedia->uriId . '" href="' . $PostMedia->url . '"', $s);
 			}
@@ -3357,6 +3392,28 @@ class Item
 		}
 		DI::profiler()->stopRecording();
 		return $body;
+	}
+
+	/**
+	 * Get the URLs (including previews) of the hidden images
+	 *
+	 * @param PostMedias $PostMedias
+	 * @return string[]
+	 */
+	private static function getHiddenImageUrls(PostMedias $PostMedias): array
+	{
+		$urls = [];
+		/** @var PostMedia $PostMedia */
+		foreach ($PostMedias as $PostMedia) {
+			if ($PostMedia->type !== PostMedia::TYPE_IMAGE) {
+				continue;
+			}
+			$urls[] = (string) $PostMedia->url;
+			if ($PostMedia->preview) {
+				$urls[] = (string) $PostMedia->preview;
+			}
+		}
+		return $urls;
 	}
 
 	/**
@@ -3859,19 +3916,22 @@ class Item
 			return is_numeric($hook_data['item_id']) ? $hook_data['item_id'] : 0;
 		}
 
+		$head_not_found = false;
 		if (!$mimetype) {
 			try {
-				$curlResult = DI::httpClient()->head($uri, [HttpClientOptions::ACCEPT_CONTENT => HttpClientAccept::JSON_AS, HttpClientOptions::REQUEST => HttpClientRequest::ACTIVITYPUB]);
-				$mimetype   = $curlResult->getContentType();
+				$curlResult     = DI::httpClient()->head($uri, [HttpClientOptions::ACCEPT_CONTENT => HttpClientAccept::JSON_AS, HttpClientOptions::REQUEST => HttpClientRequest::ACTIVITYPUB]);
+				$mimetype       = $curlResult->getContentType();
+				$head_not_found = ($curlResult->getReturnCode() == 404);
 			} catch (\Throwable $th) {
 				DI::logger()->info('Error while fetching HTTP link via HEAD', ['uid' => $uid, 'uri' => $uri, 'code' => $th->getCode(), 'message' => $th->getMessage()]);
 				return 0;
 			}
 		}
 
-		if (!HTTPSignature::isValidContentType($mimetype, $uri) && (current(explode(';', $mimetype)) == 'application/json')) {
+		if (!HTTPSignature::isValidContentType($mimetype, $uri) && ($head_not_found || (current(explode(';', $mimetype)) == 'application/json'))) {
 			try {
 				// Issue 14126: Workaround for Mastodon servers that return "application/json" on a "head" request.
+				// Issue 14536: Lemmy answers a "head" request with an error (404), so we retry with a signed "get" request.
 				$curlResult = HTTPSignature::fetchRaw($uri, $uid);
 				$mimetype   = $curlResult->getContentType();
 			} catch (\Throwable $th) {

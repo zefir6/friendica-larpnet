@@ -47,6 +47,7 @@
 }
 
 body {
+	overflow-x: hidden;
 	padding-top: 110px;
 	background-color: $background_color;
 	background-image: url("$background_image");
@@ -238,6 +239,29 @@ ul#nav-user-menu {
 		display: none;
 	}
 
+/* Fix parts of the main nav starting to go off screen */
+@media screen and (max-width: 1150px) {
+	#topbar-first .topbar-nav .nav-segment > a {
+		padding-left: 5px;
+		padding-right: 5px;
+		min-width: 50px;
+	}
+}
+
+/* Fix header overflowing on narrow viewports */
+@media screen and (max-width: 400px) {
+	#topbar-first .nav > li > a,
+	#topbar-first .nav > li > button,
+	#topbar-first .navbar-toggle {
+		padding-left: 5px;
+		padding-right: 5px;
+	}
+	#topbar-first .topbar-nav .nav-segment > a,
+	button#main-menu {
+		min-width: 35px;
+	}
+}
+
 /**
  * mobile: Larger screens
  */
@@ -283,6 +307,7 @@ ul#nav-user-menu {
 		padding-left: 0;
 		padding-right: 0;
 	}
+
 	/* Narrower search field if navbar labels are show */
 	body.show-nav-labels #search-box #nav-search-input-field {
 		width: 150px;
@@ -474,7 +499,6 @@ ul#nav-user-menu {
 .btn-primary:active,
 .open > .dropdown-toggle.btn-primary {
 	background: $btn_primary_hover_color;
-	border-color: none;
 }
 
 .btn-link {
@@ -490,7 +514,7 @@ ul#nav-user-menu {
 	box-shadow: none;
 }
 .btn-eventnav,
-btn-eventnav:hover {
+.btn-eventnav:hover {
 	font-size: 16px;
 	background: none;
 	background-color: transparent;
@@ -683,7 +707,7 @@ header #banner #logo-img,
 
 .topbar ul.nav > li {
 	display: grid;
-	align-items: center;
+	place-items: center;
 }
 
 .topbar .dropdown-footer {
@@ -784,7 +808,9 @@ nav.navbar .nav > li > button {
 nav.navbar .nav > li > a:hover,
 nav.navbar .nav > li > a:focus,
 nav.navbar .nav > li > button:hover,
-nav.navbar .nav > li > button:focus {
+nav.navbar .nav > li > button:focus,
+#search-mobile-btn:hover,
+#search-mobile-btn:focus {
 	background-color: $nav_icon_hover_color;
 	border-radius: 10px;
 }
@@ -817,24 +843,29 @@ nav.navbar .nav > li > button:focus {
 }
 /* End workaround */
 #topbar-first .topbar-nav .nav-segment > a,
-#topbar-first .topbar-actions .nav-segment > a {
-	display: inline-block;
+#topbar-first .topbar-actions .nav-segment > a,
+#search-mobile-btn {
 	text-decoration: none;
 	text-align: center;
 	max-height: 50px;
+}
+#topbar-first .topbar-nav .nav-segment > a,
+#topbar-first .topbar-actions .nav-segment > a {
+	display: inline-block;
 }
 #topbar-first .topbar-nav .nav-segment > a {
   padding-left: 35px;
   padding-right: 35px;
 }
-#topbar-first .nav-segment .nav-notification {
-	position: absolute;
-	top: 2px;
-	right: -6px;
-	background-color: #ff3535;
+/* Notification badges */
+#topbar-first .nav-segment .icon-badge-container {
+	position: relative;
 }
-#topbar-first .topbar-nav .nav-segment .nav-notification {
-		right: 8px;
+#topbar-first .nav-segment .icon-badge-container .badge {
+	position: absolute;
+	top: -8px;
+	left: 23px;
+	background-color: #ff3535;
 }
 #topbar-first #intro-update {
 	cursor: pointer;
@@ -861,7 +892,6 @@ nav.navbar .nav > li > button:focus {
 	height: 0;
 	border-color: transparent;
 	border-style: solid;
-	z-index: 1001;
 	border-width: 11px;
 	left: 50%;
 	margin-left: -18px;
@@ -874,7 +904,6 @@ nav.navbar .nav > li > button:focus {
 	height: var(--topbar-first-size);
 }
 .topbar-nav, .topbar-actions, #topbar-first ul.nav {
-		align-items: center;
 		display: flex;
 		height: 100%;
 	}
@@ -942,7 +971,7 @@ nav.navbar .nav > li > button:focus {
 #topbar-first #nav-notifications-menu a {
 	color: $font_color_darker;
 	padding: 0;
-	word-break: break-word;
+	overflow-wrap: break-word;
 }
 #topbar-first #nav-notifications-menu li.notif-entry {
 	color: $font_color_darker;
@@ -1009,7 +1038,6 @@ nav.navbar .nav > li > button:focus {
 
 #offcanvasUsermenu ul,
 #offcanvasUsermenu ul li:first-child,
-#offcanvasUsermenu ul,
 #offcanvasUsermenu ul li:last-child {
 	border-radius: 0;
 }
@@ -1034,7 +1062,7 @@ nav.navbar .nav > li > button:focus {
 	padding-left: 20px;
 	padding-right: 20px;
 	font-weight: bold;
-	word-break: break-word;
+	overflow-wrap: break-word;
 }
 #topbar-first .dropdown.account li#nav-sitename:hover {
 	border: none;
@@ -1061,8 +1089,14 @@ nav.navbar .nav > li > button:focus {
 	border-radius: 0;
 }
 
+#search-mobile .navbar-form .form-group-search,
+#search-mobile .navbar-form .form-group-search #nav-search-input-field-mobile {
+	width: 100%;
+}
+
 #search-mobile .navbar-form {
 	margin: 0;
+	padding: 10px 15px;
 }
 
 #search-mobile .form-button-search {
@@ -1133,14 +1167,6 @@ body.show-nav-labels .nav-label {
 	flex-wrap: wrap;
 	justify-content: space-between;
 	align-items: center;
-}
-.intro-actions {
-	font-size: 2em;
-	padding: 0.5em;
-}
-.intro-wrapper button.intro-action-link {
-	padding-left: 10px;
-	padding-right: 10px;
 }
 ul li .intro-wrapper button.intro-action-link {
 	opacity: 0.7;
@@ -1252,9 +1278,7 @@ ul li .intro-wrapper button.intro-action-link {
 #fc-header .dropdown-menu li button:focus,
 .contact-photo-wrapper .dropdown-menu li.selected a,
 #offcanvasUsermenu a:hover,
-#offcanvasUsermenu a:focus,
-#search-mobile-btn:hover,
-#search-mobile-btn:focus {
+#offcanvasUsermenu a:focus {
 	color: #fff;
 	background: $nav_icon_hover_color;
 }
@@ -1362,7 +1386,6 @@ aside .widget li.selected a {
 	-webkit-filter: grayscale(100%);
 	filter: grayscale(100%);
 	opacity: 0.5;
-	filter: alpha(opacity=50); /* For IE8 and earlier */
 	-webkit-transition: all 0.2s ease-in-out;
 	-moz-transition: all 0.2s ease-in-out;
 	-o-transition: all 0.2s ease-in-out;
@@ -1454,14 +1477,11 @@ aside .vcard .fn {
 aside .vcard .p-addr {
 	font-style: italic;
 	padding-bottom: 7px;
-	word-wrap: break-word;
+	overflow-wrap: break-word;
 }
 aside .vcard .title {
 	margin-top: 10px;
 	text-align: left;
-}
-aside .xmpp, aside .matrix {
-	display: table;
 }
 aside .member-since {
 	padding-top: 5px;
@@ -1771,7 +1791,6 @@ textarea.comment-edit-text:focus + .comment-edit-form .preview {
 }
 .modal .wall-item-container.preview {
 	overflow-y: auto;
-	overflow-y: overlay;
 }
 #profile-jot-plugin-wrapper,
 .jotplugins {
@@ -1952,11 +1971,11 @@ textarea.comment-edit-text:focus + .comment-edit-form .preview {
 	padding: 15px;
 }
 .panel .panel-body {
-	word-wrap: break-word;
+	overflow-wrap: break-word;
 }
 .tread-wrapper .media {
 	overflow: visible;
-	word-wrap: break-word;
+	overflow-wrap: break-word;
 }
 aside .panel-body {
 	padding: 0px;
@@ -2011,7 +2030,7 @@ aside .panel-body {
 
 .wall-item-container .media {
 	margin-top: 0;
-	padding: 16px;
+	padding: 16px 16px 0 16px;
 	background-color: rgba(0, 0, 0, 0.03);
 }
 
@@ -2131,8 +2150,6 @@ blockquote.shared_content {
 }
 .media .contact-info-comment {
 	display: table-cell;
-}
-.media .contact-info-comment {
 	margin: 0 0 5px;
 }
 .media-heading {
@@ -2195,11 +2212,15 @@ blockquote.shared_content {
 
 /* wall items content */
 .wall-item-content {
-	word-break: break-word;
+	overflow-wrap: anywhere;
 }
 .wall-item-content img {
 	object-fit: contain;
 }
+.wall-item-body > :last-child {
+	margin-bottom: 0;
+}
+
 .wall-item-body > img,
 .wall-item-body > a > img {
 	border-radius: 3px;
@@ -2268,6 +2289,8 @@ code > .hl-main {
 	font-size: 12.5px;
 	font-weight: normal;
 	padding: 0; /* The padding should be on the link instead, so it's clickable */
+	filter: grayscale(0.2);
+	opacity: 0.8;
 }
 
 .hovercard .tag {
@@ -2315,10 +2338,6 @@ code > .hl-main {
 }
 
 /* Tags and mentions hover effect */
-.tag {
-    filter: grayscale(0.2);
-    opacity: 0.8;
-}
 .wall-item-container:hover .tag, .tags .tag {
     filter: grayscale(0);
     opacity: 1;
@@ -2370,10 +2389,10 @@ body.show-action-labels .action-label {
 .wall-item-actions-row {
 	display: grid;
 	grid-template-columns: 1fr 1fr 1fr 1fr 1fr min-content;	/* collapse column if checkbox is hidden */
-	grid-auto-rows: 1fr min-height;							/* collapse row if not an event */
 	 grid-template-areas:
 		"comments shares likes dislikes more delete"
-		"attend . decline . maybe .";
+		"attend . decline . maybe ."
+		"reactions reactions reactions reactions reactions .";
 	/* grid bug fix */
 	width: 100%;
 	min-width: 0;
@@ -2412,6 +2431,26 @@ body.show-action-labels .action-label {
 	.wall-item-actions-row .checkbox {
 		grid-area: delete;
 	}
+	.wall-item-actions-row .wall-item-reactions {
+		grid-area: reactions;
+		display: grid;
+		grid-template-columns: repeat(5, 1fr);	/* same width as the button columns above */
+	}
+.wall-item-reactions .wall-item-emoji {
+	display: flex;
+	margin-right: 0;
+	justify-content: center;
+	align-items: center;
+	min-width: 0;
+	padding: 5px;
+	color: $font_color_darker;
+}
+.wall-item-reactions .wall-item-emoji .total {
+	margin-left: 3px;
+}
+.wall-item-reactions .wall-item-emoji-more {
+	cursor: help;
+}
 .wall-item-actions .btn,
 .wall-item-actions a,
 .wall-item-actions button {
@@ -2423,6 +2462,11 @@ body.show-action-labels .action-label {
 .wall-item-actions button:disabled,
 button[disabled] {
   	color: $font_color_lighter;
+}
+.wall-item-actions button:disabled:hover {
+	color: $font_color_lighter;
+	font-weight: normal;
+	cursor: not-allowed;
 }
 .wall-item-actions .active,
 .wall-item-actions button:focus,
@@ -2472,12 +2516,9 @@ button[disabled] {
 .wall-item-actions .separator {
 	margin: 0 0.3em;
 }
-.wall-emoji-responses {
-	display: flex;
-	flex-basis: auto;
-}
 .wall-item-responses {
 	margin-top: .3em;
+	margin-bottom: .4em;
 }
 .wall-item-responses > div > p {
 	margin: 0;
@@ -2531,7 +2572,7 @@ button[disabled] {
 .hide-comments-outer {
 	display: block;
 	background-color: rgba(0, 0, 0, 0.03);
-	padding: 0.3em 10px;
+	padding: 0 10px 0.3em 10px;
 	width: 100%;
 	border: none;
 	text-align: left;
@@ -2649,7 +2690,7 @@ img.acpopup-img {
 	color: #444;
 	display: grid;
 	grid-template-columns: repeat(4, 1fr);
-	grid-gap: 10px;
+	gap: 10px;
 	margin-bottom: 15px;
 	padding: 10px;
 }
@@ -2753,11 +2794,6 @@ ul.dropdown-menu li:hover {
 	margin-top: 3px;
 }
 
-/* Notification badges */
-#mail-update-li.show {
-	display: inline-block !important;
-}
-
 /* Media Classes */
 p.wall-item-announce,
 .media .time,
@@ -2822,16 +2858,6 @@ input[type="range"].form-control {
 }
 
 /* Search form */
-#search-box {
-	padding-right: 0;
-
-	@media(width < 792px) {
-		& #nav-search-input-field {
-			width: 288px!important;
-		}
-		padding-left: 7px;
-	}
-}
 body.show-nav-labels #search-box {
 	padding-right: 0;
 
@@ -2958,10 +2984,6 @@ body.mod-login .navbar #nav-login {
 	display: none;
 }
 
-body.mod-home .navbar .navbar-toggle {
-	display: none!important;
-}
-
 .mod-lostpass #content {
 	margin-top: 0!important;
 	width: 650px;
@@ -2997,7 +3019,7 @@ ul.viewcontact_wrapper > li {
 }
 .contact-wrapper.media {
 	overflow: visible;
-	word-wrap: break-word;
+	overflow-wrap: break-word;
 	margin-top: 0;
 }
 /* bootstrap hack for .media */
@@ -3058,8 +3080,12 @@ ul.viewcontact_wrapper > li {
 }
 .contact-wrapper .contact-action-link {
 	background-color: transparent;
-	opacity: 0.3;
+	opacity: 0.6;
 	transition: all 0.25s ease-in-out;
+}
+.contact-wrapper .contact-action-link .ri {
+	font-size: 18px;
+	line-height: 1;
 }
 ul li:hover .contact-wrapper .contact-action-link:hover {
 	opacity: 1;
@@ -3188,7 +3214,6 @@ ul li:hover .contact-wrapper .contact-action-link:hover {
 #mail-conversation {
 	overflow-y: auto;
 	max-height: calc(100vh - 400px);
-	max-height: auto;
 	margin-bottom: 0px;
 	padding: 0 15px;
 }
@@ -3349,6 +3374,7 @@ ul li:hover .contact-wrapper .contact-action-link:hover {
 }
 .vevent .event-summary {
 	font-size: 16px;
+	display: none;
 }
 .vevent .event-description {
 	padding: 10px 0;
@@ -3356,9 +3382,6 @@ ul li:hover .contact-wrapper .contact-action-link:hover {
 .vevent .event-location .location {
 	font-size: inherit;
 	color: inherit;
-}
-.vevent .event-summary {
-	display: none;
 }
 #event-preview .vevent .event-summary {
 	display: block;
@@ -3587,14 +3610,14 @@ details[open].panel::details-content {
 details.profile-jot-net[open] summary::before,
 details[open].panel summary.accordion-toggle::before,
 .panel .section-subtitle-wrapper .accordion-toggle::before {
-	font-family: remixicon, sans-serif;
+	font-family: remixicon;
 	content: "\ea4e";
 	padding-right: 5px;
 }
 details.profile-jot-net summary::before,
 details.panel summary.accordion-toggle::before,
 .panel .section-subtitle-wrapper .accordion-toggle.collapsed::before {
-	font-family: remixicon, sans-serif;
+	font-family: remixicon;
 	content: "\ea6e";
 	padding-right: 5px;
 }
@@ -3731,7 +3754,7 @@ ul.notif-network-list > li {
 }
 .intro-wrapper.media {
 	overflow: visible;
-	word-wrap: break-word;
+	overflow-wrap: break-word;
 	margin-top: 0;
 }
 .intro-photo-wrapper img.intro-photo {
@@ -3740,6 +3763,8 @@ ul.notif-network-list > li {
 	border-radius: 4px;
 }
 .intro-actions {
+	font-size: 2em;
+	padding: 0.5em;
 	display: flex;
 }
 .intro-enty-name h4 {
@@ -3943,7 +3968,7 @@ li.addon {
 	align-items: center;
 }
 #adminpage .table-logs td {
-	word-break: break-word;
+	overflow-wrap: break-word;
 }
 #adminpage .table-logs th.log-message, #adminpage .table-logs td.log-message {
 	width: 40%;
@@ -3965,8 +3990,7 @@ li.addon {
 #adminpage .table td,
 .adminpage .table td,
 #adminpage.table > tbody > tr > td,
-.adminpage.table > tbody > tr > td,
-.table#adminpage > tbody > tr > td {
+.adminpage.table > tbody > tr > td {
 	word-break: break-all !important;
 	white-space: normal !important;
 	vertical-align: top !important;
@@ -4309,7 +4333,6 @@ div.login-form, .login-content-wrapper,
 	font-size: 14px;
 	font-weight: 600;
 	padding: 8px 16px;
-	color: inherit;
 	width: 100% !important;
 }
 
@@ -4322,7 +4345,6 @@ div.login-form, .login-content-wrapper,
 	background-image: none;
 	text-shadow: none;
 	border-radius: 3px;
-	margin-bottom: 0;
 	font-size: 14px;
 	font-weight: 600;
 	padding: 8px 16px;
@@ -4479,7 +4501,6 @@ div.login-form, .login-content-wrapper,
 	}
 	.mod-home.is-not-singleuser .login-form > #login-extra-links {
 		padding-bottom: 0;
-		padding-top: 1em 0;
 	}
 
 	.mod-home.is-not-singleuser .login-form > #login-form label,
@@ -4542,12 +4563,12 @@ div.login-form, .login-content-wrapper,
 		height: 0px;
 	}
 
-	.wall-item-actions {
-		margin-top: 10px;
-	}
-
 	.media {
 		margin-top: 0;
+	}
+
+	.wall-item-container .media {
+		padding: 10px 10px 0 10px;
 	}
 
 	.mod-home.is-not-singleuser,
@@ -4644,12 +4665,6 @@ div.login-form, .login-content-wrapper,
 		left: 24px;
 	}
 
-	#topbar-first .topbar-nav .nav-segment > a {
-		padding-left: 5px;
-		padding-right: 5px;
-		min-width: 50px;
-	}
-
 	/*
 		Prevent automatic zoom on input focus on iOS
 		see https://stackoverflow.com/a/16255670
@@ -4684,13 +4699,16 @@ div.login-form, .login-content-wrapper,
 		min-width: 80vw!important;
 		max-width: 95vw;
 	}
-  /* no room for one nav icon with labels shown */
-  body.show-nav-labels .navbar-left:has(a[href="community"]) #nav-calendar-link {
-  	display: none;
-  }
   body.show-nav-labels #topbar-first a.nav-menu,
   body.show-nav-labels #topbar-first button {
   	padding: 5px;
+  }
+}
+/* 576px matches Bootstrap's breakpoint between xs and sm */
+@media (width < 576px) {
+  /* no room for one nav icon with labels shown */
+  body.show-nav-labels .navbar-left:has(a[href="community"]) #nav-calendar-link {
+  	display: none;
   }
 }
 
@@ -4728,6 +4746,6 @@ div.login-form, .login-content-wrapper,
 	}
 	body.show-nav-labels .nav-label,
 	body.show-action-labels .action-label {
-	  	font-size: 8px; /* alternatively display:none; this is really small! */
+	  display: none;
 	}
 }

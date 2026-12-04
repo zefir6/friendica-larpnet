@@ -46,9 +46,9 @@ final class Cbor
 
 		if ($major === 7) {
 			return match ($info) {
-				20 => false,
-				21 => true,
-				22, 23 => null,
+				20      => false,
+				21      => true,
+				22, 23  => null,
 				default => throw new \UnexpectedValueException('CBOR: unsupported simple value ' . $info),
 			};
 		}

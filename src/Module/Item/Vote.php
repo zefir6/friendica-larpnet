@@ -44,11 +44,11 @@ class Vote extends BaseModule
 		$outcome = Question::vote($item['uri-id'], $uid, $options);
 
 		$errorMessage = match ($outcome) {
-			Question::VOTE_NOT_FOUND => $l10n->t('Poll not found.'),
-			Question::VOTE_ALREADY_VOTED => $l10n->t('You have already voted on this poll.'),
-			Question::VOTE_EXPIRED => $l10n->t('This poll has ended.'),
+			Question::VOTE_NOT_FOUND      => $l10n->t('Poll not found.'),
+			Question::VOTE_ALREADY_VOTED  => $l10n->t('You have already voted on this poll.'),
+			Question::VOTE_EXPIRED        => $l10n->t('This poll has ended.'),
 			Question::VOTE_INVALID_OPTION => $l10n->t('Invalid poll option.'),
-			default => null,
+			default                       => null,
 		};
 
 		if ($errorMessage !== null) {
@@ -68,7 +68,7 @@ class Vote extends BaseModule
 		if ($errorMessage !== null) {
 			$httpCode = match ($outcome) {
 				Question::VOTE_NOT_FOUND => 404,
-				default => 422,
+				default                  => 422,
 			};
 			$this->earlyJsonError($httpCode, ['status' => 'error', 'message' => $errorMessage]);
 		}

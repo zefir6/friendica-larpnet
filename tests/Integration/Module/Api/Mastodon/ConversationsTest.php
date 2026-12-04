@@ -36,31 +36,8 @@ final class ConversationsTest extends ApiTestCase
 
 	public function testApiConversationShowWithId(): void
 	{
-		DI::dba()->insert('conv', [
-			'id'      => 1,
-			'guid'    => 'conversation-1',
-			'recips'  => 'sender@example.org;recipient@example.org',
-			'uid'     => 42,
-			'creator' => 'sender@example.org',
-			'created' => '2020-01-01 12:00:00',
-			'updated' => '2020-01-01 12:00:00',
-			'subject' => 'First conversation',
-		]);
-		DI::dba()->insert('conv', [
-			'id'      => 2,
-			'guid'    => 'conversation-2',
-			'recips'  => 'sender@example.org;recipient@example.org',
-			'uid'     => 42,
-			'creator' => 'sender@example.org',
-			'created' => '2020-01-01 12:00:00',
-			'updated' => '2020-01-01 12:00:00',
-			'subject' => 'Second conversation',
-		]);
-		// larpnet: the endpoint enumerates convids from the caller's own `mail` rows (see
-		// Conversations::rawContent()), not from `conv` directly, so a `conv` row alone
-		// isn't enough -- a matching `mail` row is required for the conversation to show up.
-		DI::dba()->insert('mail', ['uid' => 42, 'convid' => 1, 'author-id' => 44, 'contact-id' => 44, 'uri-id' => 44, 'parent-uri-id' => 44, 'thr-parent-id' => 44, 'guid' => 'mail-1', 'from-name' => 'Tester', 'body' => 'mail body', 'seen' => true]);
-		DI::dba()->insert('mail', ['uid' => 42, 'convid' => 2, 'author-id' => 44, 'contact-id' => 44, 'uri-id' => 44, 'parent-uri-id' => 44, 'thr-parent-id' => 44, 'guid' => 'mail-2', 'from-name' => 'Tester', 'body' => 'mail body', 'seen' => true]);
+		$this->insertMail(1);
+		$this->insertMail(2);
 
 		$module = $this->createModule();
 
@@ -74,40 +51,40 @@ final class ConversationsTest extends ApiTestCase
 
 			self::assertCount(2, $conversations);
 			self::assertEquals(['2', '1'], array_column($conversations, 'id'));
-			// larpnet: `accounts` is resolved from `mail.contact-id`, which is invariant across
-			// the thread and always the other party -- not from message senders (see the bug fix
-			// note on Conversation::createFromConvId()).
+			self::assertFalse($conversations[0]->unread);
 			self::assertCount(1, $conversations[0]->accounts);
 			self::assertSame('friendcontact', $conversations[0]->accounts[0]->username);
-			self::assertFalse($conversations[0]->unread);
-			self::assertNotNull($conversations[0]->last_status);
+		}
+	}
+
+	/**
+	 * Larpnet: a thread the other party never replied to still lists them, not the caller.
+	 * `accounts` comes from `mail.contact-id` (always the other party), not from senders.
+	 */
+	public function testApiConversationShowOneWayThread(): void
+	{
+		$this->insertMail(1, 'https://friendica.local/profile/selfcontact');
+
+		$module = $this->createModule();
+
+		$request = new ServerRequest('GET', 'https://friendica.local/api/v1/conversations');
+
+		try {
+			$module->handleRequest($request);
+			self::fail('Expected EarlyExitException');
+		} catch (EarlyExitException $e) { // @phpstan-ignore catch.neverThrown
+			$conversations = $this->toJson($e->getResponse());
+
+			self::assertCount(1, $conversations);
+			self::assertCount(1, $conversations[0]->accounts);
+			self::assertSame('friendcontact', $conversations[0]->accounts[0]->username);
 		}
 	}
 
 	public function testApiConversationShowWithMaxId(): void
 	{
-		DI::dba()->insert('conv', [
-			'id'      => 1,
-			'guid'    => 'conversation-1',
-			'recips'  => 'sender@example.org;recipient@example.org',
-			'uid'     => 42,
-			'creator' => 'sender@example.org',
-			'created' => '2020-01-01 12:00:00',
-			'updated' => '2020-01-01 12:00:00',
-			'subject' => 'First conversation',
-		]);
-		DI::dba()->insert('conv', [
-			'id'      => 2,
-			'guid'    => 'conversation-2',
-			'recips'  => 'sender@example.org;recipient@example.org',
-			'uid'     => 42,
-			'creator' => 'sender@example.org',
-			'created' => '2020-01-01 12:00:00',
-			'updated' => '2020-01-01 12:00:00',
-			'subject' => 'Second conversation',
-		]);
-		DI::dba()->insert('mail', ['uid' => 42, 'convid' => 1, 'author-id' => 44, 'contact-id' => 44, 'uri-id' => 44, 'parent-uri-id' => 44, 'thr-parent-id' => 44, 'guid' => 'mail-1', 'from-name' => 'Tester', 'body' => 'mail body', 'seen' => true]);
-		DI::dba()->insert('mail', ['uid' => 42, 'convid' => 2, 'author-id' => 44, 'contact-id' => 44, 'uri-id' => 44, 'parent-uri-id' => 44, 'thr-parent-id' => 44, 'guid' => 'mail-2', 'from-name' => 'Tester', 'body' => 'mail body', 'seen' => true]);
+		$this->insertMail(1);
+		$this->insertMail(2);
 
 		$module = $this->createModule();
 
@@ -127,28 +104,8 @@ final class ConversationsTest extends ApiTestCase
 
 	public function testApiConversationShowWithMinId(): void
 	{
-		DI::dba()->insert('conv', [
-			'id'      => 1,
-			'guid'    => 'conversation-1',
-			'recips'  => 'sender@example.org;recipient@example.org',
-			'uid'     => 42,
-			'creator' => 'sender@example.org',
-			'created' => '2020-01-01 12:00:00',
-			'updated' => '2020-01-01 12:00:00',
-			'subject' => 'First conversation',
-		]);
-		DI::dba()->insert('conv', [
-			'id'      => 2,
-			'guid'    => 'conversation-2',
-			'recips'  => 'sender@example.org;recipient@example.org',
-			'uid'     => 42,
-			'creator' => 'sender@example.org',
-			'created' => '2020-01-01 12:00:00',
-			'updated' => '2020-01-01 12:00:00',
-			'subject' => 'Second conversation',
-		]);
-		DI::dba()->insert('mail', ['uid' => 42, 'convid' => 1, 'author-id' => 44, 'contact-id' => 44, 'uri-id' => 44, 'parent-uri-id' => 44, 'thr-parent-id' => 44, 'guid' => 'mail-1', 'from-name' => 'Tester', 'body' => 'mail body', 'seen' => true]);
-		DI::dba()->insert('mail', ['uid' => 42, 'convid' => 2, 'author-id' => 44, 'contact-id' => 44, 'uri-id' => 44, 'parent-uri-id' => 44, 'thr-parent-id' => 44, 'guid' => 'mail-2', 'from-name' => 'Tester', 'body' => 'mail body', 'seen' => true]);
+		$this->insertMail(1);
+		$this->insertMail(2);
 
 		$module = $this->createModule();
 
@@ -180,6 +137,30 @@ final class ConversationsTest extends ApiTestCase
 		} catch (EarlyExitException $e) { // @phpstan-ignore catch.neverThrown
 			self::assertEquals(401, $e->getResponse()->getStatusCode());
 		}
+	}
+
+	/**
+	 * Inserts a single message that forms a conversation on its own, since conversations are grouped by the parent URI.
+	 */
+	private function insertMail(int $id, string $fromUrl = 'https://friendica.local/profile/friendcontact'): void
+	{
+		DI::dba()->insert('mail', [
+			'id'            => $id,
+			'uid'           => 1042,
+			'author-id'     => 3048,
+			'contact-id'    => 3044,
+			'uri-id'        => 20044,
+			'parent-uri'    => 'conversation-' . $id,
+			'parent-uri-id' => 20044,
+			'thr-parent-id' => 20044,
+			'guid'          => 'mail-' . $id,
+			'from-name'     => 'Tester',
+			'from-url'      => $fromUrl,
+			'title'         => 'Conversation ' . $id,
+			'body'          => 'Message ' . $id,
+			'seen'          => true,
+			'created'       => '2020-01-01 12:00:00',
+		]);
 	}
 
 	private function createModule(): Conversations

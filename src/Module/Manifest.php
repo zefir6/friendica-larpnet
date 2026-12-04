@@ -33,7 +33,7 @@ class Manifest extends BaseModule
 			'related_applications' => [
 				['platform' => 'play', 'id' => 'pl.larpnet.android'],
 			],
-			'shortcuts'   => [
+			'shortcuts' => [
 				[
 					'name' => 'Latest posts',
 					'url'  => '/network',

@@ -77,8 +77,9 @@ class Nav
 
 		$nav_info = $this->getInfo();
 
+		// NOTE: Frio does not use this link.
 		if ($this->session->getLocalUserNickname()) {
-			$profile_link = 'profile/' . $this->session->getLocalUserNickname() . '/profile';
+			$profile_link = 'profile/' . $this->session->getLocalUserNickname() . '/conversations';
 		} else {
 			$profile_link = false;
 		}
@@ -118,9 +119,7 @@ class Nav
 	 */
 	public function getAppMenu(): array
 	{
-		if (is_null($this->appMenu)) {
-			$this->appMenu = $this->populateAppMenu();
-		}
+		$this->appMenu ??= $this->populateAppMenu();
 
 		return $this->appMenu;
 	}
@@ -205,6 +204,7 @@ class Nav
 		if ($this->session->isAuthenticated()) {
 			// user menu
 			$nav['usermenu'][] = ['profile/' . $this->session->getLocalUserNickname() . '/photos', $this->l10n->t('Photos'), '', $this->l10n->t('My photos'), 'ri-image-line'];
+			$nav['usermenu'][] = ['settings/attachments', $this->l10n->t('Files'), '', $this->l10n->t('My uploaded files'), 'ri-file-line'];
 			$nav['usermenu'][] = ['notes/', $this->l10n->t('Personal notes'), '', $this->l10n->t('Only you can see these'), 'ri-sticky-note-line'];
 
 			// user info
@@ -212,7 +212,7 @@ class Nav
 			$userinfo = [
 				'icon' => Contact::getMicro($contact),
 				'name' => $contact['name'],
-				'link' => ['profile/' . $this->session->getLocalUserNickname() . '/profile', $this->l10n->t('Profile'), '', $this->l10n->t('My profile')],
+				'link' => ['profile/' . $this->session->getLocalUserNickname() . '/conversations', $this->l10n->t('Profile'), '', $this->l10n->t('My profile')],
 			];
 		}
 
@@ -286,13 +286,15 @@ class Nav
 			$nav_accounts_description = $this->l10n->t('Manage other accounts, including groups and pages');
 			if (User::hasIdentities($this->session->getSubManagedUserId() ?: $this->session->getLocalUserId())) {
 				$nav_accounts_name = $this->l10n->t('Switch Accounts');
-				$nav['delegation'] = ['delegation', $nav_accounts_name, '', $nav_accounts_description];
+				$nav['delegation'] = ['delegation', $nav_accounts_name, '', $nav_accounts_description, 'switch'];
 			} else {
 				$nav_accounts_name = $this->l10n->t('Add Account');
-				$nav['delegation'] = ['settings/delegation', $nav_accounts_name, '', $nav_accounts_description];
+				$nav['delegation'] = ['settings/delegation', $nav_accounts_name, '', $nav_accounts_description, 'add'];
 			}
 
-			$nav['settings'] = ['settings', $this->l10n->t('Settings'), '', $this->l10n->t('Account settings')];
+			if (!$this->session->getSubManagedUserId()) {
+				$nav['settings'] = ['settings', $this->l10n->t('Settings'), '', $this->l10n->t('Account settings')];
+			}
 
 			$nav['contacts'] = ['contact', $this->l10n->t('Contacts'), '', $this->l10n->t('Manage/edit friends and contacts')];
 		}
@@ -311,9 +313,7 @@ class Nav
 		// Provide a banner/logo/whatever
 		// NOTE: Frio does not use this.
 		$banner = $this->config->get('system', 'banner');
-		if (is_null($banner)) {
-			$banner = '<a href="https://friendi.ca"><img id="logo-img" width="32" height="32" src="images/friendica.svg" alt="logo" /></a><span id="logo-text"><a href="https://friendi.ca">Friendica</a></span>';
-		}
+		$banner ??= '<a href="https://friendi.ca"><img id="logo-img" width="32" height="32" src="images/friendica.svg" alt="logo" /></a><span id="logo-text"><a href="https://friendi.ca">Friendica</a></span>';
 
 		$nav_info = [
 			'banner'       => $banner,

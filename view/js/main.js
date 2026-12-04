@@ -145,6 +145,36 @@ function openCloseWidget(name) {
 	}
 }
 
+/**
+ * Sends action links as POST request, a declined confirmation cancels them
+ */
+document.addEventListener("click", function (event) {
+	const action = event.target.closest("a.post-action");
+	if (!action || event.defaultPrevented) {
+		return;
+	}
+
+	event.preventDefault();
+
+	// Never send the token to another origin
+	if (action.origin !== window.location.origin) {
+		return;
+	}
+
+	const form = document.createElement("form");
+	form.method = "post";
+	form.action = action.href;
+
+	const token = document.createElement("input");
+	token.type = "hidden";
+	token.name = "form_security_token";
+	token.value = action.dataset.token || getActionToken();
+	form.appendChild(token);
+
+	document.body.appendChild(form);
+	form.submit();
+});
+
 function openClose(theID) {
 	var el = document.getElementById(theID);
 	if (el) {
@@ -363,6 +393,7 @@ window.onDocumentReady('body', function() {
 			updateCounter(type, number);
 		});
 
+		/* NOTE: frio does not have intro-update-li or mail-update-li */
 		var intro = data['intro'];
 		if (intro == 0) {
 			intro = ''; $('#intro-update-li').removeClass('show')
@@ -548,12 +579,12 @@ window.onDocumentReady('body', function() {
 
 // Function to initialize infinite scroll - can be called multiple times
 function initInfiniteScroll() {
-	
+
 	// Only initialize if infinite_scroll is defined
 	if (typeof infinite_scroll !== 'undefined') {
 		// Remove any existing scroll handler to prevent duplicates
 		$(window).off('scroll.infinite');
-		
+
 		$(window).on('scroll.infinite', function(e) {
 			if ($(document).height() != $(window).height()) {
 				// First method that is expected to work - but has problems with Chrome
@@ -637,7 +668,9 @@ function triggerLiveUpdates(force, guid) {
 	}
 	force_update = force;
 	['network', 'profile', 'channel', 'community', 'notes', 'display', 'contact'].forEach(function (src) {
-		if ($('#live-' + src).length && (force || (updateContent && src !== 'display'))) {
+		// updateContent: 0 = never, 1 = only at the top of the page, 2 = always. The display page is never updated automatically.
+		var autoUpdate = src !== 'display' && (updateContent === 2 || (updateContent === 1 && $(window).scrollTop() === 0));
+		if ($('#live-' + src).length && (force || autoUpdate)) {
 			liveUpdate(src, force, guid);
 		}
 	});
@@ -654,17 +687,25 @@ function triggerLiveUpdates(force, guid) {
  * @param {string} elementId The item element id
  * @returns {undefined}
  */
-function scrollToItem(elementId) {
+function scrollToItem(elementId, fallbackId) {
 	if (typeof elementId === "undefined") {
 		return false;
 	}
-	
+
 	// Prevent multiple calls for the same element
 	if (scrollToItemInProgress && lastScrollToItemId === elementId) {
 		return false;
 	}
-	
+
 	var $el = $("#" + elementId + " > .media");
+	// Themes without a .media wrapper (e.g. the base theme) still scroll to the item itself
+	if (!$el.length) {
+		$el = $("#" + elementId);
+	}
+	// Fall back to the nearest existing ancestor when the target is gone
+	if (!$el.length && fallbackId) {
+		return scrollToItem(fallbackId);
+	}
 	// Test if the Item exists
 	if (!$el.length) {
 		return false;
@@ -693,7 +734,7 @@ function scrollToItem(elementId) {
 		.done(function () {
 			// Highlight post/comment with ID  (GUID)
 			$el.animate(colWhite, 1000).animate(colShiny).animate({ backgroundColor: "transparent" }, 600);
-			
+
 			// Reset flags after animation completes
 			setTimeout(function() {
 				scrollToItemInProgress = false;
@@ -701,6 +742,13 @@ function scrollToItem(elementId) {
 			}, 2000); // Match animation duration (1000+600ms)
 			return true;
 		});
+}
+
+/**
+ * Returns the security token for action requests
+ */
+function getActionToken() {
+	return actionToken;
 }
 
 function NavUpdate() {
@@ -712,6 +760,10 @@ function NavUpdate() {
 		$.get(pingCmd)
 			.done(function(data) {
 				if (data.result) {
+					if (data.result.token) {
+						actionToken = data.result.token;
+					}
+
 					if (force_update) {
 						showProcessing();
 					}
@@ -760,6 +812,7 @@ function NavUpdate() {
 				}
 			});
 	}
+	clearTimeout(timer);
 	timer = setTimeout(NavUpdate, 30000);
 }
 
@@ -808,11 +861,9 @@ function updateConvItems(data, guid) {
 
 function getUpdateUrl(src)
 {
-	let force = force_update || $(document).scrollTop() === 0;
-
 	var udargs = ((netargs.length) ? '/' + netargs : '');
 
-	var update_url = src + udargs + '&p=' + profile_uid + '&force=' + (force ? 1 : 0) + '&item=' + update_item;
+	var update_url = src + udargs + '&p=' + profile_uid + '&force=1&item=' + update_item;
 
 	if (getUrlParameter('page')) {
 		update_url += '&page=' + getUrlParameter('page');
@@ -866,8 +917,6 @@ function liveUpdate(src, force, guid) {
 
 	in_progress = true;
 
-	var orgHeight = $("section").height();
-
 	var update_url = getUpdateUrl(src);
 
 	if (force_update) {
@@ -886,6 +935,22 @@ function liveUpdate(src, force, guid) {
 			}
 
 			$('.wall-item-body', data).imagesLoaded(function() {
+				var atTop = $(window).scrollTop() === 0;
+
+				// Remember the first visible thread, so it can be kept at the same screen position.
+				var anchorId = null;
+				var anchorTop = 0;
+				if (!guid && !force && !atTop) {
+					$('.toplevel_item').each(function() {
+						var rect = this.getBoundingClientRect();
+						if (rect.bottom > 0) {
+							anchorId = this.id;
+							anchorTop = rect.top;
+							return false;
+						}
+					});
+				}
+
 				updateConvItems(data, guid);
 
 				document.dispatchEvent(new Event('postprocess_liveupdate'));
@@ -893,6 +958,12 @@ function liveUpdate(src, force, guid) {
 				// Update the scroll position.
 				if (guid) {
 					scrollToItem("item-" + guid);
+				} else if (anchorId) {
+					// Keep the current reading position when new items are inserted above it.
+					var anchor = document.getElementById(anchorId);
+					if (anchor) {
+						window.scrollBy(0, anchor.getBoundingClientRect().top - anchorTop);
+					}
 				}
 			})
 		})
@@ -968,9 +1039,11 @@ function doActivityItem(ident, verb, un) {
 	showPosting();
 	verb = un ? 'un' + verb : verb;
 	$.post('item/' + ident.toString() + '/activity/' + verb)
-		.done(function() { 
+		.done(function(data) {
 			showProcessing();
-			updateItem(ident.toString()); 
+			if (!refreshItemActivity(ident, data)) {
+				updateItem(ident.toString());
+			}
 		})
 		.always(function() { hideLoading(); });
 	liking = 1;
@@ -981,9 +1054,9 @@ function doFollowThread(ident) {
 	$('#like-rotator-' + ident.toString()).show();
 	showPosting();
 	$.post('item/' + ident.toString() + '/follow')
-		.done(function() { 
+		.done(function() {
 			showProcessing();
-			updateItem(ident.toString()); 
+			updateItem(ident.toString());
 		})
 		.always(function() { hideLoading(); });
 	liking = 1;
@@ -994,9 +1067,9 @@ function doCompleteThread(ident) {
 	$('#like-rotator-' + ident.toString()).show();
 	showPosting();
 	$.post('item/' + ident.toString() + '/complete')
-		.done(function() { 
+		.done(function() {
 			showProcessing();
-			updateItem(ident.toString()); 
+			updateItem(ident.toString());
 		})
 		.always(function() { hideLoading(); });
 	liking = 1;
@@ -1149,11 +1222,11 @@ function lockview(event, type, id) {
 }
 
 function post_comment(id) {
-	
+
 	if (commentBusy) {
 		return false;
 	}
-	
+
 	unpause();
 	commentBusy = true;
 	showPosting();
@@ -1174,7 +1247,9 @@ function post_comment(id) {
 				if (timer) {
 					clearTimeout(timer);
 				}
-				updateItem(id, data.guid ?? null);
+				if (!insertPostedComment(id, data)) {
+					updateItem(id, data.guid ?? null);
+				}
 			}
 			if (data.reload) {
 				window.location.href=data.reload;
@@ -1225,20 +1300,20 @@ function showHideComments(id) {
 function loadMoreComments(uriId, itemId, existing) {
 	var button = $('#load-more-comments-' + itemId);
 	var loadingText = $('#load-more-loading-' + itemId);
-	
+
 	if (button.hasClass('loading') || commentBusy) {
 		return;
 	}
-	
+
 	// Hide button, show loading text (which contains the rotator)
 	button.addClass('loading').prop('disabled', true).hide();
 	loadingText.show();
 	commentBusy = true;
 	showFetching();
-	
+
 	// Parse existing JSON string if it's a string, or use as-is if already an array
 	var existingArray = typeof existing === 'string' ? JSON.parse(existing) : existing;
-	
+
 	$.get({
 		url: 'item/' + uriId + '/comments',
 		data: {
@@ -1253,16 +1328,30 @@ function loadMoreComments(uriId, itemId, existing) {
 			var $data = $(data);
 			// Find all elements with id starting with "item-comments-" or "item-"
 			var allItems = $data.find('[id^="item-comments-"], [id^="item-"]').addBack('[id^="item-comments-"], [id^="item-"]');
-			
+
 			// Filter to only keep items that don't already exist on the page
 			var newItems = allItems.filter(function() {
 				var id = $(this).attr('id');
 				return id && $('#' + id).length === 0;
 			});
-			
+
 			if (newItems.length > 0) {
-				// Replace the button with the new comments
-				button.replaceWith(newItems);
+				// Under a thread starter the comments go into a comment container, as a full
+				// render has it, so later replies to the thread starter find it
+				var $bottom = button.closest('.wall-item-bottom');
+				var $root   = $bottom.parent('.wall-item-container.thread_level_1');
+				if ($root.length && $root.children('.wall-item-comment-wrapper').length) {
+					var $container = $root.children('.comment-container').last();
+					if ($container.length) {
+						$container.prepend(newItems);
+						$bottom.remove();
+					} else {
+						$bottom.replaceWith($('<div class="comment-container">').append(newItems));
+					}
+				} else {
+					// Replace the button with the new comments
+					button.replaceWith(newItems);
+				}
 			} else {
 				// No new comments to add
 				button.hide();
@@ -1282,6 +1371,172 @@ function loadMoreComments(uriId, itemId, existing) {
 	.always(function() {
 		commentBusy = false;
 	});
+}
+
+// Splice a freshly posted reply into an already loaded thread instead of
+// rebuilding it. Rebuilding drops loaded and among-strangers comments in the
+// compact conversation view, so scrollToItem would land nowhere. Returns false
+// when this can't be handled here and the caller should fall back.
+function insertPostedComment(parentItemId, data) {
+	if (!data || !data.guid || !data['comment-uri-id'] || !data['parent-uri-id']) {
+		return false;
+	}
+
+	// data-uri-id avoids escaping guids that aren't valid selectors
+	var parent = '[data-uri-id="' + data['parent-uri-id'] + '"]';
+	if (!$(parent).length) {
+		return false;
+	}
+
+	$.get('item/' + data['comment-uri-id'] + '/comment')
+		.done(function(html) {
+			// keepScripts: the comment form carries an inline <script> that wires up its dropzone
+			var $new = $('<div>').append($.parseHTML(html, document, true)).find(parent).first();
+			if (!$new.length || !$new.find('[data-uri-id="' + data['comment-uri-id'] + '"]').length) {
+				updateItem(parentItemId, data.guid);
+				return;
+			}
+
+			var $old = $(parent);
+
+			if ($new.hasClass('thread_level_1')) {
+				// A reply to the thread starter: there is no subtree to swap, the reply is appended
+				if (!insertRootComment($old, $new, data['comment-uri-id'])) {
+					updateItem(parentItemId, data.guid);
+					return;
+				}
+			} else {
+				// The base theme wraps a comment and its children in a .children div
+				var $oldWrap = $old.closest('.children');
+				var $newWrap = $new.closest('.children');
+
+				if ($oldWrap.length && $newWrap.length) {
+					$oldWrap.replaceWith($newWrap);
+				} else {
+					$old.replaceWith($new);
+				}
+			}
+
+			document.dispatchEvent(new Event('postprocess_liveupdate'));
+			scrollToItem('item-' + data.guid);
+
+			// Keep the notification poll going without forcing a thread rebuild now
+			clearTimeout(timer);
+			timer = setTimeout(NavUpdate, 30000);
+		})
+		.fail(function() {
+			updateItem(parentItemId, data.guid);
+		});
+
+	return true;
+}
+
+// Append a freshly posted reply to the thread starter. $newRoot is the thread
+// starter as rendered by the server with the new reply as its only comment.
+// Returns false when the live markup doesn't have the expected structure
+// (e.g. the vier theme, which has no comment container), so the caller can
+// fall back to updating the thread.
+function insertRootComment($oldRoot, $newRoot, commentUriId) {
+	var $comment = $newRoot.find('[data-uri-id="' + commentUriId + '"]').first();
+	var $box     = $oldRoot.children('.wall-item-comment-wrapper').last();
+	if (!$comment.length || !$box.length) {
+		return false;
+	}
+
+	// Don't add a reply twice, e.g. when it has been loaded in the meantime
+	if ($oldRoot.find('[data-uri-id="' + commentUriId + '"]').length) {
+		return true;
+	}
+
+	var $container = $oldRoot.children('.comment-container').last();
+	if ($container.length) {
+		$container.append($comment);
+
+		// The thread starter has no fake comment form until it is rendered with comments
+		var $newFakeForm = $newRoot.children('.comment-fake-form').first();
+		if ($newFakeForm.length && !$oldRoot.children('.comment-fake-form').length) {
+			$box.before($newFakeForm);
+		}
+
+		return true;
+	}
+
+	// First comment: the thread starter has neither the comment container nor the fake comment form yet
+	var $newContainer = $comment.parent('.comment-container');
+	if (!$newContainer.length) {
+		return false;
+	}
+
+	var $fakeForm = $newRoot.children('.comment-fake-form').first();
+	if ($fakeForm.length && !$oldRoot.children('.comment-fake-form').length) {
+		$box.before($fakeForm);
+	} else {
+		$fakeForm = $oldRoot.children('.comment-fake-form').first();
+	}
+
+	($fakeForm.length ? $fakeForm : $box).before($newContainer);
+	return true;
+}
+
+// Refresh the reaction/response counters of a single item after an activity
+// (like, dislike, announce, attendance) so the thread isn't rebuilt - and, in
+// the compact conversation view, collapsed - just to bump a number. Only the
+// counter blocks are swapped; the action buttons are already updated by the
+// caller, but not the counters on them. The post body and comment box are left
+// alone. Returns false when the caller should fall back to updateItem() (e.g.
+// the base theme, which has no <article> wrapper).
+function refreshItemActivity(itemId, data) {
+	if (!data || data.status !== 'ok' || !data['uri-id']) {
+		return false;
+	}
+
+	// data-uri-id avoids escaping guids that aren't valid selectors
+	var item = '[data-uri-id="' + data['uri-id'] + '"]';
+	var $liveArticle = $(item + ' > article.media');
+	if (!$liveArticle.length) {
+		return false;
+	}
+
+	$.get('item/' + data['uri-id'] + '/node')
+		.done(function(html) {
+			var $newArticle = $('<div>').append($.parseHTML(html)).find(item + ' > article.media').first();
+			if (!$newArticle.length) {
+				updateItem(itemId.toString());
+				return;
+			}
+
+			// Swap the per-button counters (the caller only toggled the pressed
+			// state) plus the two response blocks - but not the buttons, body or
+			// comment box, which carry state and init the fresh markup would lose.
+			// A like can promote the viewer's own copy of a public post, changing
+			// its item id, so match the buttons by their stable verb prefix.
+			$newArticle.find('.wall-item-actions [id] > span.total').each(function() {
+				var $fresh = $(this);
+				var prefix = $fresh.parent().attr('id').replace(/\d+$/, '');
+				var $shown = $liveArticle.find('.wall-item-actions [id^="' + prefix + '"] > span.total').first();
+				$shown.replaceWith($fresh);
+			});
+
+			var $shownEmoji = $liveArticle.find('.wall-item-reactions').first();
+			var $freshEmoji = $newArticle.find('.wall-item-reactions').first();
+			if ($shownEmoji.length && $freshEmoji.length) {
+				$shownEmoji.replaceWith($freshEmoji);
+			}
+
+			var $shownResponses = $liveArticle.find('div.wall-item-responses').first();
+			var $freshResponses = $newArticle.find('div.wall-item-responses').first();
+			if ($shownResponses.length && $freshResponses.length) {
+				$shownResponses.replaceWith($freshResponses);
+			}
+
+			clearTimeout(timer);
+			timer = setTimeout(NavUpdate, 30000);
+		})
+		.fail(function(xhr) {
+			updateItem(itemId.toString());
+		});
+
+	return true;
 }
 
 function preview_post() {
@@ -1308,11 +1563,11 @@ function preview_post() {
 function fix_preview_img_wrap(index){
 	/* We don't know how long it will take the server to do the ajax request
 	   so we need to monitor the preview pane for a DOM mutation.
-	   
+
 	   We also do not want to attach the mutation observer unless previewing
 	   and we do not need this on pages without the jot composer. This might
-	   be in feed, in modal, or on a separate page so check for parent obj.	   
-	   
+	   be in feed, in modal, or on a separate page so check for parent obj.
+
 	   We only want ot use a Mutation Observer if the browser supports it
 	   (and most do) but just in case there is a fallback to a timeOut method.
 	*/
@@ -1320,7 +1575,7 @@ function fix_preview_img_wrap(index){
 	if ("MutationObserver" in window){
 		const targetElement = (!index && $('#jot-preview-content .tread-wrapper')) ? $('#jot-preview-content .tread-wrapper') : $('#comment-edit-preview-'+index+' .tread-wrapper');
 		const parentToWatch = (!index && document.getElementById('jot-preview-content')) ? document.getElementById('jot-preview-content') : document.getElementById('comment-edit-preview-'+index);	/* jQuery obj will not work! */
-		
+
 		const observer = new MutationObserver((mutationList, observer) => {
 			for (const mutation of mutationList) {
 				if (mutation.type === "childList") {
@@ -1348,14 +1603,14 @@ function masonry_or_not(parentElement){
 	/* This convoluted function grabs the preview contents as rendered by Friendica
 	   and then tries to determine if it is one of the scenarios in which masonry
 	   layout will not be shown and returns boolean true|false to the caller.
-	   
+
 	   Normally the masonry layout is only shown if:
 	   * There are multiple images in the post
 	   * The images are consecutive
 	   * There are no other elements in between them.
 	   * There are no raw text nodes immediately before or after any of them.
 	   * There is no paragraph after the last one (a DIV is okay though)
-	   
+
 	   This function assumes a masonry layout could be shown, unless it should find
 	   one of the above conditions is not met.
 	*/
@@ -1388,7 +1643,7 @@ function masonry_or_not(parentElement){
 				} else {
 					// there is no next sibling
 				}
-					
+
 			} else if( $(element).parent('p').length > 0 ){
 				// check if img has other stuff in with it
 				$(element).parent().contents().filter(function(){
@@ -1397,7 +1652,7 @@ function masonry_or_not(parentElement){
 						gallery = false;
 						return;
 					}
-				});	
+				});
 				// if this element has a next sibling and it has an image in it
 				if ( $(element).parent().next().length > 0 ){
 					// there IS a next sibling
@@ -1414,7 +1669,7 @@ function masonry_or_not(parentElement){
 					}
 				} else {
 					// there is no next sibling
-				}			
+				}
 			} else {
 				// no clue what element this is inside of so NOT a gallery
 				gallery = false;
@@ -1466,8 +1721,8 @@ function preview_post_img(index){
 			   jQuery promise().done() or count tracking or MutationObserver
 			   all cause infinite loops. The ONLY way to know if the above is
 			   done manipulating the DOM is to compare the number of FIGURE
-			   tags to the original IMAGE count. If they match, it's done.			
-			*/ 
+			   tags to the original IMAGE count. If they match, it's done.
+			*/
 			var condition = setInterval(function(){
 				if( $(parentElement+" figure").length === $images.length ){
 					clearInterval(condition);
@@ -1497,7 +1752,7 @@ function preview_masonry_rows(index) {
 		$(parentElement+" .wall-item-body").css({visibility: 'visible'});
 		return;
 	}
-	else if ($images.length === 1){ 
+	else if ($images.length === 1){
 		$images.parent().wrap('<div class="body-attach"></div>');
 		$(parentElement+" .wall-item-decor img").hide();
 		$(parentElement+" .wall-item-body").removeClass('img-processing');
@@ -1553,9 +1808,9 @@ function preview_masonry_rows(index) {
 			// This magic value will stay constant for each image of any given row and is ultimately
 			// used to determine the height of the row container relative to the available width
 			var commonHeightRatio = (100 * correctedWidths[0] / totalWidth / (widths[0] / heights[0]));
-			
+
 			var first_image = [couples[c][0], (100 * correctedWidths[0]/totalWidth), (100 * maxHeight/correctedWidths[0])];
-			
+
 			var second_image;
 			if (couples[c].length === 1){ // single image
 				second_image = [];
@@ -1583,7 +1838,7 @@ function preview_masonry_rows(index) {
 			$attachbox.append($newRow);
 		}
 		$(parentElement+" .wall-item-body div:empty").remove();				// clean up now empty divs that used to wrap images
-		$(parentElement+" .wall-item-body").append($attachbox);				
+		$(parentElement+" .wall-item-body").append($attachbox);
 		$(parentElement+" .wall-item-decor img").hide();						// hide spinner
 		$(parentElement+" .wall-item-body").removeClass('img-processing');
 		$(parentElement+" .wall-item-body").css({visibility: 'visible'});	// make container visible
@@ -1601,13 +1856,13 @@ function loadScrollContent() {
 	if (lockLoadContent) {
 		return;
 	}
-	
+
 	// Guard: Check if scroll-loader element and infinite_scroll are available
 	if ($('#scroll-loader').length === 0 || typeof infinite_scroll === 'undefined' || typeof infinite_scroll.reload_uri === 'undefined') {
 		lockLoadContent = false;
 		return;
 	}
-	
+
 	lockLoadContent = true;
 
 	$("#scroll-loader").fadeIn('normal');
@@ -1744,7 +1999,7 @@ function checkboxhighlight(box) {
 
 function notificationMarkAll() {
 	showFetching();
-	$.get('notification/mark/all')
+	$.post('notification/mark/all', {form_security_token: getActionToken()})
 		.done(function(data) {
 			showProcessing();
 			if (timer) {

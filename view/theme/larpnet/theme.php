@@ -120,7 +120,7 @@ function larpnet_nav_labels(array &$nav_info): void
 		// global one gets its own top-bar entry -- only where the page allows it.
 		$style = (int) DI::config()->get('system', 'community_page_style');
 		if (DI::userSession()->isAuthenticated() || in_array($style, [\Friendica\Module\Conversation\Community::LOCAL_AND_GLOBAL, \Friendica\Module\Conversation\Community::GLOBAL], true)) {
-			$label = DI::l10n()->t('Global Community');
+			$label                               = DI::l10n()->t('Global Community');
 			$nav_info['nav']['global_community'] = ['community/global', $label, '', DI::l10n()->t('Posts from users of the whole federated network'), $label];
 		}
 	}
@@ -223,7 +223,7 @@ if (!defined('LARPNET_BUILD')) {
 	$larpnetBuild = @file_get_contents(dirname(__DIR__, 3) . '/build-version.txt');
 	define(
 		'LARPNET_BUILD',
-		$larpnetBuild !== false && preg_match('/^git_sha=([0-9a-f]+)$/m', $larpnetBuild, $m) ? $m[1] : 'dev'
+		$larpnetBuild !== false && preg_match('/^git_sha=([0-9a-f]+)$/m', $larpnetBuild, $m) ? $m[1] : 'dev',
 	);
 	unset($larpnetBuild, $m);
 }
@@ -441,16 +441,16 @@ function larpnet_app_banner_head(string &$b): void
 
 	$l10n = DI::l10n();
 	$b .= "<script>window.LarpnetAppBanner = " . json_encode([
-		'title'   => $l10n->t('Larpnet app'),
-		'close'   => $l10n->t('Close'),
-		'icon'    => 'view/theme/larpnet/img/larpnet-192.png',
+		'title' => $l10n->t('Larpnet app'),
+		'close' => $l10n->t('Close'),
+		'icon'  => 'view/theme/larpnet/img/larpnet-192.png',
 		// Both apps open larpnet://open?url=<page>, so the banner can offer
 		// "Open" (falls back to the store when the app isn't there).
-		'scheme'  => 'larpnet',
-		'ios'     => [
-			'url'        => LARPNET_APP_STORE_URL,
-			'text'       => $l10n->t('Open this page in the app, or get it from the App Store'),
-			'button'     => $l10n->t('Open app'),
+		'scheme' => 'larpnet',
+		'ios'    => [
+			'url'    => LARPNET_APP_STORE_URL,
+			'text'   => $l10n->t('Open this page in the app, or get it from the App Store'),
+			'button' => $l10n->t('Open app'),
 		],
 		'android' => [
 			'url'        => LARPNET_ANDROID_APP_URL,
