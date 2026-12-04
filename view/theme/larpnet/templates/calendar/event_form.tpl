@@ -46,6 +46,27 @@
 			{{* The event title *}}
 			{{include file="field_input.tpl" field=$summary}}
 
+			{{* larpnet: event picture. Uploaded like a post photo and kept as the
+				first [url][img] of the description, so it shows on the event post,
+				federates, and the calendar uses it as the cover (mod_events.js). *}}
+			<div class="form-group larpnet-event-image" id="larpnet-event-image">
+				<label>Zdjęcie</label>
+				<div class="larpnet-event-image-preview" id="larpnet-event-image-preview" hidden>
+					<img alt="" id="larpnet-event-image-img" />
+					<button type="button" class="btn btn-default btn-sm larpnet-event-image-remove" id="larpnet-event-image-remove" title="Usuń zdjęcie">
+						<i class="ri ri-delete-bin-line" aria-hidden="true"></i> Usuń
+					</button>
+				</div>
+				<div>
+					<input type="file" id="larpnet-event-image-file" accept="image/*" hidden />
+					<button type="button" class="btn btn-default" id="larpnet-event-image-add">
+						<i class="ri ri-image-add-line" aria-hidden="true"></i>
+						<span id="larpnet-event-image-add-label">Dodaj zdjęcie</span>
+					</button>
+					<span class="text-muted larpnet-event-image-status" id="larpnet-event-image-status" aria-live="polite"></span>
+				</div>
+			</div>
+
 			<div id="event-edit-time">
 				{{* The field for event starting time *}}
 				{{$s_dsel nofilter}}
@@ -146,5 +167,9 @@
 		enableDisableFinishDate();
 		// load bbcode autocomplete for the description textarea
 		$('#comment-edit-text-desc').bbco_autocomplete('bbcode');
+		// larpnet: event picture (mod_events.js)
+		if (typeof larpnetEventImageInit === 'function') {
+			larpnetEventImageInit();
+		}
 	});
 </script>

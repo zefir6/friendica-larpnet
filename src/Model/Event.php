@@ -287,7 +287,7 @@ class Event
 
 			DBA::update('event', $updated_fields, ['id' => $event['id'], 'uid' => $event['uid']]);
 
-			$item = Post::selectFirst(['id', 'uri-id'], ['event-id' => $event['id'], 'uid' => $event['uid']]);
+			$item = Post::selectFirst(['id', 'uri-id', 'origin', 'contact-id', 'allow_cid', 'allow_gid', 'deny_cid', 'deny_gid'], ['event-id' => $event['id'], 'uid' => $event['uid']]);
 			if (DBA::isResult($item)) {
 				$object = '<object><type>' . XML::escape(Activity\ObjectType::EVENT) . '</type><title></title><id>' . XML::escape($event['uri']) . '</id>';
 				$object .= '<content>' . XML::escape(self::getBBCode($event)) . '</content>';
@@ -295,6 +295,13 @@ class Event
 
 				$fields = ['body' => self::getBBCode($event), 'object' => $object, 'edited' => $event['edited']];
 				Item::update($fields, ['id' => $item['id']]);
+
+				// larpnet: a picture added while editing (event form's "Add picture",
+				// uploaded private to the author) gets the event's audience, as
+				// Item::insert() already does for a new event. Item::update() doesn't.
+				if ($item['origin']) {
+					Photo::setPermissionFromBody($fields['body'], $event['uid'], (int) $item['contact-id'], $item['allow_cid'], $item['allow_gid'], $item['deny_cid'], $item['deny_gid']);
+				}
 			}
 
 			$eventDispatcher->dispatch(
