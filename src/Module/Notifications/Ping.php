@@ -173,9 +173,11 @@ class Ping extends BaseModule
 			}, $notifications->getArrayCopy());
 			$navNotifications = array_filter($navNotifications);
 
-			$sysnotify_count = array_reduce($navNotifications, function (int $carry, ValueObject\FormattedNavNotification $navNotification) {
-				return $carry + ($navNotification->seen ? 0 : 1);
-			}, 0);
+			$sysnotify_count = array_reduce(
+				$navNotifications,
+				fn (int $carry, ValueObject\FormattedNavNotification $navNotification): int => $carry + ($navNotification->seen ? 0 : 1),
+				0,
+			);
 
 			// merge all notification types in one array
 			foreach ($intros as $intro) {
@@ -238,6 +240,9 @@ class Ping extends BaseModule
 		$data['notification']    = ($notification_count < 50) ? $notification_count : '49+';
 
 		$data['notifications'] = $navNotifications;
+
+		// The token expires, so pages that stay open are provided with a fresh one
+		$data['token'] = self::getFormSecurityToken('action');
 
 		$data['sysmsgs'] = [
 			'notice' => array_map(Strings::escapeHtml(...), $this->systemMessages->flushNotices()),

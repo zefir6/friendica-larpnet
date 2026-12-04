@@ -28,7 +28,7 @@
 					</div>
 					{{* The search box *}}
 					{{if $nav.search}}
-						<form id="search-box" class="navbar-form hidden-xs form-group form-group-search" role="search" method="get" action="{{$nav.search.0}}">
+						<form id="search-box" class="navbar-form hidden-sm hidden-xs form-group form-group-search" role="search" method="get" action="{{$nav.search.0}}">
 							<div class="form-group form-group-search">
 								<input accesskey="s" id="nav-search-input-field" class="form-control form-search"
 									type="search" name="q" placeholder="{{$search_placeholder}}">
@@ -39,7 +39,7 @@
 							</div>
 						</form>
 					{{/if}}
-					<button type="button" id="search-mobile-btn" class="navbar-toggle collapsed" data-toggle="collapse"
+					<button type="button" id="search-mobile-btn" class="navbar-toggle collapsed visible-sm visible-xs" data-toggle="collapse"
 						data-target="#search-mobile" aria-expanded="false" aria-controls="search-mobile">
 						<span class="sr-only">Toggle Search</span>
 						<i class="ri ri-search-line ri-fw ri-lg" aria-hidden="true"></i>
@@ -71,14 +71,18 @@
 						{{if $nav.network}}
 							<li class="nav-segment">
 								<a accesskey="n" class="nav-menu {{$sel.network}}" href="{{$nav.network.0}}"
-									data-toggle="tooltip" data-viewport="#topbar-first" aria-label="{{$nav.network.3}}" title="{{$nav.network.3}}"><i
-									 class="ri ri-xl ri-home-5-{{if $sel.network}}fill{{else}}line{{/if}} ri-fw" aria-hidden="true"></i> <span class="nav-label">{{$nav.network.1}}</span><span id="net-update"
-										class="nav-network-badge badge nav-notification"></span></a>
+									data-toggle="tooltip" data-viewport="#topbar-first" aria-label="{{$nav.network.3}}" title="{{$nav.network.3}}">
+									<span class="icon-badge-container">
+										<i class="ri ri-xl ri-home-5-{{if $sel.network}}fill{{else}}line{{/if}} ri-fw" aria-hidden="true"></i>
+										<span id="net-update" class="badge nav-notification"></span>
+									</span>
+									<span class="nav-label">{{$nav.network.1}}</span>
+								</a>
 							</li>
 						{{/if}}
 
 						{{if $nav.community}}
-							<li class="nav-segment">
+							<li class="nav-segment hidden-xs">
 								<a accesskey="c" class="nav-menu {{$sel.community}}" href="{{$nav.community.0}}"
 									data-toggle="tooltip" data-viewport="#topbar-first" aria-label="{{$nav.community.3}}" title="{{$nav.community.3}}"><i
 									  class="ri ri-xl ri-earth-{{if $sel.community}}fill{{else}}line{{/if}} ri-fw" aria-hidden="true"></i> <span class="nav-label">{{$nav.community.1}}</span></a>
@@ -122,9 +126,13 @@
 							<li class="nav-segment">
 								<a accesskey="m" id="nav-messages-link" href="{{$nav.messages.0}}" data-toggle="tooltip" data-viewport="#topbar-first"
 									aria-label="{{$nav.messages.1}}" title="{{$nav.messages.1}}"
-									class="nav-menu {{$sel.messages}}"><i class="ri ri-mail-{{if $sel.messages}}fill{{else}}line{{/if}} ri-lg ri-fw"
-										aria-hidden="true"></i> <span class="nav-label">{{$nav.messages.1}}</span><span id="mail-update"
-										class="nav-mail-badge badge nav-notification"></span></a>
+									class="nav-menu {{$sel.messages}}">
+									<span class="icon-badge-container">
+										<i class="ri ri-mail-{{if $sel.messages}}fill{{else}}line{{/if}} ri-lg ri-fw" aria-hidden="true"></i>
+										<span id="mail-update" class="badge nav-notification"></span>
+									</span>
+									<span class="nav-label">{{$nav.messages.1}}</span>
+								</a>
 							</li>
 						{{/if}}
 
@@ -134,8 +142,11 @@
 								<button id="nav-notifications-menu-btn" class="btn-link dropdown-toggle" data-toggle="dropdown"
 									type="button" aria-haspopup="true" aria-expanded="false"
 									aria-controls="nav-notifications-menu">
-									<span id="notification-update" class="nav-notification-badge badge nav-notification"></span>
-									<i class="ri ri-notification-line ri-lg" aria-label="{{$nav.notifications.1}}"></i>  <span class="nav-label">{{$nav.notifications.1}}</span>
+									<span class="icon-badge-container">
+										<i class="ri ri-notification-line ri-lg" aria-label="{{$nav.notifications.1}}"></i>
+										<span id="notification-update" class="badge nav-notification"></span>
+									</span>
+									<span class="nav-label">{{$nav.notifications.1}}</span>
 								</button>
 								{{* The notifications dropdown menu. There are two parts of menu. The second is at the bottom of this file. It is loaded via js. Look at nav-notifications-template *}}
 								<ul id="nav-notifications-menu" class="dropdown-menu menu-popup" role="menu"
@@ -204,7 +215,7 @@
 											<a role="menuitem" id="nav-delegation-link" up-follow="false"
 												class="nav-commlink {{$nav.delegation.2}} {{$sel.delegation}}"
 												href="{{$nav.delegation.0}}" title="{{$nav.delegation.3}}">
-												{{if $nav.delegation.2}}
+												{{if $nav.delegation.4 == "add" }}
 												<i class="ri ri-user-add-line ri-fw" aria-hidden="true"></i>
 												{{else}}
 												<i class="ri ri-arrow-left-right-line ri-fw" aria-hidden="true"></i>{{/if}} {{$nav.delegation.1}}
@@ -221,14 +232,14 @@
 										</li>
 									{{/foreach}}
 									<li class="divider visible-xs"><hr></li>
-									{{if $nav.messages}}
+									{{if $nav.calendar}}
+									  {{* This is because the calendar will be hidden from the main menu if nav labels are enabled *}}
 										<li class="visible-xs">
-											<a role="menuitem"
-												class="nav-commlink {{$nav.messages.2}} {{$sel.messages}}"
-												href="{{$nav.messages.0}}" title="{{$nav.messages.3}}">
-												<i class="ri ri-mail-line ri-fw" aria-hidden="true"></i>
-												{{$nav.messages.1}} <span id="mail-update-li"
-													class="nav-mail-badge badge nav-notification"></span>
+											<a role="menuitem" id="nav-menu-calendar-link"
+												class="nav-link {{$nav.calendar.2}}" href="{{$nav.calendar.0}}"
+												title="{{$nav.calendar.3}}">
+												<i class="ri ri-calendar-line ri-fw" aria-hidden="true"></i>
+												{{$nav.calendar.1}}
 											</a>
 										</li>
 									{{/if}}
@@ -239,6 +250,16 @@
 												title="{{$nav.contacts.3}}">
 												<i class="ri ri-contacts-line ri-fw" aria-hidden="true"></i>
 												{{$nav.contacts.1}}
+											</a>
+										</li>
+									{{/if}}
+									{{if $nav.community}}
+										<li class="visible-xs">
+											<a role="menuitem" id="nav-menu-community-link"
+												class="nav-link {{$nav.community.2}}" href="{{$nav.community.0}}"
+												title="{{$nav.community.3}}">
+												<i class="ri ri-earth-line ri-fw" aria-hidden="true"></i>
+												{{$nav.community.1}}
 											</a>
 										</li>
 									{{/if}}
@@ -311,7 +332,7 @@
 									<li class="divider"><hr></li>
 									{{if $nav.logout}}
 										<li>
-											<a role="menuitem" id="nav-logout-link"
+											<a role="menuitem" id="nav-logout-link" up-follow="false"
 												class="nav-link {{$nav.logout.2}}" href="{{$nav.logout.0}}"
 												title="{{$nav.logout.3}}"><i class="ri ri-logout-box-line ri-fw" aria-hidden="true"></i>
 												{{$nav.logout.1}}
@@ -363,7 +384,7 @@
 					<li>
 						<a href="{{$nav.about.0}}" id="nav-about" data-toggle="tooltip" aria-label="{{$nav.about.3}}" class="btn btn-primary"
 							title="{{$nav.about.3}}">
-							<i class="ri ri-information-line ri-fw" aria-hidden="true"></i> {{$nav.about.1}}
+							<i class="ri ri-information-line ri-2x" aria-hidden="true"></i>
 						</a>
 					</li>
 				</ul>
@@ -373,7 +394,7 @@
 {{/if}}
 
 {{* provide a a search input for mobile view, which expands by pressing the search icon *}}
-<div id="search-mobile" class="hidden-lg hidden-md hidden-sm collapse row well">
+<div id="search-mobile" class="hidden-lg hidden-md collapse row well">
 	<div class="col-xs-12">
 		<form class="navbar-form" role="search" method="get" action="{{$nav.search.0}}">
 			<div class="form-group form-group-search">

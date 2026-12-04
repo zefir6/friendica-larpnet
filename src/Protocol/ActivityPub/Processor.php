@@ -49,6 +49,11 @@ class Processor
 {
 	public const CACHEKEY_FETCH_ACTIVITY = 'processor:fetchMissingActivity:';
 	public const CACHEKEY_JUST_FETCHED   = 'processor:isJustFetched:';
+	public const CACHEKEY_HOST_FAILURES  = 'processor:hostFailures:';
+	public const CACHEKEY_HOST_SUSPENDED = 'processor:hostSuspended:';
+
+	// Consecutive server errors of a host after which fetching from this host is suspended
+	public const HOST_FAILURE_LIMIT = 10;
 
 	public const FETCH_REPLIES_ALL         = 0;
 	public const FETCH_REPLIES_NONE        = 1;
@@ -128,9 +133,7 @@ class Processor
 			$body,
 			array_combine(
 				array_column($emojis, 'name'),
-				array_map(function ($emoji) {
-					return '[emoji=' . $emoji['href'] . ']' . $emoji['name'] . '[/emoji]';
-				}, $emojis),
+				array_map(fn ($emoji): string => '[emoji=' . $emoji['href'] . ']' . $emoji['name'] . '[/emoji]', $emojis),
 			),
 		);
 
@@ -242,6 +245,20 @@ class Processor
 			}
 
 			self::postItem($activity, $item);
+			return;
+		}
+
+		// Local posts are only changed locally
+		if (DI::baseUrl()->isLocalUrl($item['uri'])) {
+			DI::logger()->notice('Update of a local post, skipping update', ['uri' => $activity['id'], 'actor' => $activity['actor'] ?? '']);
+			Queue::remove($activity);
+			return;
+		}
+
+		$author_id = Contact::getIdForURL($activity['author'] ?? '');
+		if (empty($author_id) || ($author_id !== (int) $item['author-id'])) {
+			DI::logger()->notice('Update is not from the author of the post, skipping update', ['uri' => $activity['id'], 'author-id' => $item['author-id'], 'author-link' => $item['author-link'], 'update-author' => $activity['author'] ?? '', 'update-author-id' => $author_id]);
+			Queue::remove($activity);
 			return;
 		}
 
@@ -465,7 +482,7 @@ class Processor
 			$item['direction'] = Conversation::RELAY;
 		}
 
-		if ($activity['object_type'] == 'as:Article') {
+		if (in_array($activity['object_type'], ['as:Article', '_:Review'])) {
 			$item['post-type'] = Item::PT_ARTICLE;
 		} elseif ($activity['object_type'] == 'as:Audio') {
 			$item['post-type'] = Item::PT_AUDIO;
@@ -774,8 +791,10 @@ class Processor
 				continue;
 			}
 
-			if (($item['author-link'] != $activity['actor']) && !$item['origin']) {
-				DI::logger()->info('Not origin, not from the author, skipping update', ['id' => $item['id'], 'author' => $item['author-link'], 'actor' => $activity['actor']]);
+			// Local posts can also be tagged by contacts of the user
+			$tagger_is_contact = $item['origin'] && (Contact::isFollowerByURL($activity['actor'], $receiver, true) || Contact::isSharingByURL($activity['actor'], $receiver, true));
+			if (($item['author-link'] != $activity['actor']) && !$tagger_is_contact) {
+				DI::logger()->info('Not from the author or a contact, skipping update', ['id' => $item['id'], 'author' => $item['author-link'], 'actor' => $activity['actor']]);
 				continue;
 			}
 
@@ -840,10 +859,11 @@ class Processor
 			}
 		}
 
-		$parent = Post::selectFirst(['uri-id', 'author-id'], ['uri' => $activity['object_id']]);
+		$fields = ['uri-id', 'author-id', 'owner-id', 'owner-link', 'owner-contact-type'];
+		$parent = Post::selectFirst($fields, ['uri' => $activity['object_id']]);
 		if (empty($parent['uri-id'])) {
 			if (self::fetchMissingActivity($activity['object_id'], $activity, '', Receiver::COMPLETION_AUTO)) {
-				$parent = Post::selectFirst(['uri-id'], ['uri' => $activity['object_id']]);
+				$parent = Post::selectFirst($fields, ['uri' => $activity['object_id']]);
 			}
 		}
 
@@ -855,6 +875,29 @@ class Processor
 	}
 
 	/**
+	 * Checks if the actor may add or remove the post from a "featured" collection
+	 *
+	 * This is allowed for the author, the owner and - for groups - people on the system of the owner (group moderators).
+	 *
+	 * @param string $actor
+	 * @param array  $post
+	 */
+	private static function mayFeaturePost(string $actor, array $post): bool
+	{
+		if (in_array(Contact::getIdForURL($actor), [(int) $post['author-id'], (int) $post['owner-id']], true)) {
+			return true;
+		}
+
+		$actor_host = strtolower((string) parse_url($actor, PHP_URL_HOST));
+		if (((int) $post['owner-contact-type'] === Contact::TYPE_COMMUNITY) && ($actor_host !== '') && ($actor_host === strtolower((string) parse_url((string) $post['owner-link'], PHP_URL_HOST)))) {
+			return true;
+		}
+
+		DI::logger()->notice('Actor may not change the featured state of this post', ['actor' => $actor, 'uri-id' => $post['uri-id']]);
+		return false;
+	}
+
+	/**
 	 * Add a post to the "Featured" collection
 	 *
 	 * @param array $activity
@@ -862,7 +905,7 @@ class Processor
 	public static function addToFeaturedCollection(array $activity)
 	{
 		$post = self::getUriIdForFeaturedCollection($activity);
-		if (empty($post) || empty($post['author-id'])) {
+		if (empty($post) || empty($post['author-id']) || !self::mayFeaturePost($activity['actor'], $post)) {
 			Queue::remove($activity);
 			return;
 		}
@@ -881,7 +924,7 @@ class Processor
 	public static function removeFromFeaturedCollection(array $activity)
 	{
 		$post = self::getUriIdForFeaturedCollection($activity);
-		if (empty($post)) {
+		if (empty($post) || !self::mayFeaturePost($activity['actor'], $post)) {
 			Queue::remove($activity);
 			return;
 		}
@@ -960,7 +1003,7 @@ class Processor
 		}
 
 		$item['title']           = trim(BBCode::toPlaintext($item['title']));
-		$item['content-warning'] = HTML::toBBCode($activity['summary'] ?? '');
+		$item['content-warning'] = trim(BBCode::toPlaintext(HTML::toBBCode($activity['summary'] ?? '')));
 
 		if (!empty($activity['languages'])) {
 			$item['language'] = self::processLanguages($activity['languages']);
@@ -1162,7 +1205,8 @@ class Processor
 		ksort($activity['receiver']);
 
 		if (!self::isSolicitedMessage($activity, $item)) {
-			DBA::delete('item-uri', ['id' => $item['uri-id']]);
+			// The item-uri can be in use by a parallel insert, ExpirePosts removes it once it is unused.
+			DI::logger()->notice('Unsolicited message dropped', ['uri-id' => $item['uri-id'], 'uri' => $item['uri']]);
 			if (!empty($activity['entry-id'])) {
 				Queue::deleteById($activity['entry-id']);
 			}
@@ -1773,6 +1817,12 @@ class Processor
 			return null;
 		}
 
+		$host = (string) parse_url($url, PHP_URL_HOST);
+		if (DI::distributedCache()->get(self::CACHEKEY_HOST_SUSPENDED . $host)) {
+			DI::logger()->info('Fetching from host is suspended after repeated server errors', ['url' => $url]);
+			return '';
+		}
+
 		try {
 			$curlResult = HTTPSignature::fetchRaw($url, $uid);
 		} catch (\Exception $exception) {
@@ -1780,9 +1830,12 @@ class Processor
 			return '';
 		}
 
+		self::trackHostFailures($host, (int) $curlResult->getReturnCode());
+
 		$body = $curlResult->getBodyString();
 		if (!$curlResult->isSuccess() || empty($body)) {
-			if (in_array($curlResult->getReturnCode(), [403, 404, 406, 410])) {
+			// A 401 is returned after the request had been signed in every supported variant
+			if (in_array($curlResult->getReturnCode(), [401, 403, 404, 406, 410])) {
 				return null;
 			}
 			return '';
@@ -1808,6 +1861,32 @@ class Processor
 		}
 
 		return self::processActivity($object, $url, $child, $relay_actor, $completion, $uid);
+	}
+
+	/**
+	 * Count consecutive server errors of a host and suspend fetching from it for an hour when the limit is reached
+	 * A return code of 0 counts as well, the host couldn't be reached at all (e.g. it doesn't resolve).
+	 *
+	 * @param string $host        Host of the fetched URL
+	 * @param int    $return_code HTTP return code of the fetch
+	 * @return void
+	 */
+	private static function trackHostFailures(string $host, int $return_code)
+	{
+		if ($return_code !== 0 && $return_code < 500) {
+			if ($return_code >= 200 && $return_code < 300) {
+				DI::distributedCache()->delete(self::CACHEKEY_HOST_FAILURES . $host);
+			}
+			return;
+		}
+
+		$failures = (int) DI::distributedCache()->get(self::CACHEKEY_HOST_FAILURES . $host) + 1;
+		DI::distributedCache()->set(self::CACHEKEY_HOST_FAILURES . $host, $failures, Duration::DAY);
+
+		if ($failures >= self::HOST_FAILURE_LIMIT) {
+			DI::logger()->notice('Suspend fetching from host after repeated server errors', ['host' => $host, 'failures' => $failures]);
+			DI::distributedCache()->set(self::CACHEKEY_HOST_SUSPENDED . $host, true, Duration::HOUR);
+		}
 	}
 
 	private static function processActivity(array $object, string $url, array $child, string $relay_actor, int $completion, int $uid = 0): ?string
@@ -2030,7 +2109,16 @@ class Processor
 		}
 
 		DI::logger()->notice('Refetch activity because of a host mismatch between requested and received id', ['url-host' => $url_host, 'id-host' => $id_host, 'url' => $url, 'id' => $id]);
-		return HTTPSignature::fetch($id);
+		$refetched = HTTPSignature::fetch($id);
+
+		// The refetched document has to belong to the system that delivered it
+		$refetched_id = (string) JsonLD::fetchElement(JsonLD::compact($refetched), '@id');
+		if (parse_url($refetched_id, PHP_URL_HOST) != $id_host) {
+			DI::logger()->notice('Refetched document belongs to a different host', ['url' => $url, 'id' => $id, 'refetched-id' => $refetched_id]);
+			return [];
+		}
+
+		return $refetched;
 	}
 
 	private static function isValidObject(array $object): bool
@@ -2272,7 +2360,7 @@ class Processor
 	 */
 	public static function processQuoteRequest(array $activity)
 	{
-		if (!($post = Post::selectFirst(['author-link', 'uid'], ['uri' => $activity['object_id'], 'origin' => true, 'private' => [Item::PUBLIC, Item::UNLISTED]]))) {
+		if (!($post = Post::selectFirst(['uri-id', 'author-link', 'uid'], ['uri' => $activity['object_id'], 'origin' => true, 'private' => [Item::PUBLIC, Item::UNLISTED]]))) {
 			DI::logger()->info('Quoted post not found locally or it is not public', ['uri' => $activity['object_id']]);
 			Queue::remove($activity);
 			return;
@@ -2287,14 +2375,32 @@ class Processor
 			return;
 		}
 
-		$quote = Post::selectFirst(['guid'], ['uri' => $activity['target_id']]);
+		if (empty($activity['target_id'])) {
+			DI::logger()->info('Quote request without quoting post', ['id' => $activity['id']]);
+			Queue::remove($activity);
+			return;
+		}
+
+		$quote = Post::selectFirst(['uri-id', 'guid', 'author-link'], ['uri' => $activity['target_id']]);
 		if (!isset($quote['guid'])) {
 			if (Processor::fetchMissingActivity($activity['target_id'], $activity, '', Receiver::COMPLETION_ANNOUNCE)) {
-				$quote = Post::selectFirst(['guid'], ['uri' => $activity['target_id']]);
+				$quote = Post::selectFirst(['uri-id', 'guid', 'author-link'], ['uri' => $activity['target_id']]);
 			}
 		}
 		if (!isset($quote['guid'])) {
 			DI::logger()->debug('Remote quote was not found', ['uri' => $activity['target_id']]);
+			return;
+		}
+
+		if ($quote['author-link'] !== $contact['url']) {
+			DI::logger()->info('Quote request actor is not the author of the quoting post', ['actor' => $contact['url'], 'author' => $quote['author-link'], 'uri' => $activity['target_id']]);
+			Queue::remove($activity);
+			return;
+		}
+
+		if (!Post\Quote::isQuoting($quote['uri-id'], $post['uri-id'])) {
+			DI::logger()->info('Remote post does not quote the requested post', ['uri' => $activity['target_id'], 'quote-id' => $activity['object_id']]);
+			Queue::remove($activity);
 			return;
 		}
 
@@ -2611,6 +2717,12 @@ class Processor
 
 		$author_id = Contact::getIdForURL($activity['object_actor']);
 		if (empty($author_id)) {
+			return;
+		}
+
+		if (Contact::getIdForURL($activity['actor']) !== $author_id) {
+			DI::logger()->notice('Undo is not from the actor of the activity, skipping', ['uri' => $activity['object_id'], 'actor' => $activity['actor'], 'object-actor' => $activity['object_actor']]);
+			Queue::remove($activity);
 			return;
 		}
 

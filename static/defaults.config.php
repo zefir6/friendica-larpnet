@@ -91,10 +91,10 @@ return [
 		// Days of inactivity after which an admin is considered inactive. "0" means that there will be no check for inactivity.
 		'admin_inactivity_limit' => 30,
 
-		// allowed_internal_hosts (Array)
-		// Internal hosts that server-side requests may reach. Wildcards are allowed.
+		// allowed_internal_hosts (String)
+		// Comma-separated list of internal hosts that server-side requests may reach. Wildcards are allowed.
 		// See block_private_addresses.
-		'allowed_internal_hosts' => [],
+		'allowed_internal_hosts' => '',
 
 		// allowed_link_protocols (Array)
 		// Allowed protocols in links URLs, add at your own risk. http(s) is always allowed.
@@ -171,10 +171,12 @@ return [
 
 		// cache_driver (database|memcache|memcached|redis|apcu)
 		// Whether to use Memcache, Memcached, Redis or APCu to store temporary cache.
+		// Falls back to the database if the driver isn't available, e.g. because of a missing PHP extension.
 		'cache_driver' => 'database',
 
 		// distributed_cache_driver (database|memcache|memcached|redis)
 		// Whether to use database, Memcache, Memcached or Redis as a distributed cache.
+		// Falls back to the database if the driver isn't available, e.g. because of a missing PHP extension.
 		'distributed_cache_driver' => 'database',
 
 		// fetch_parents (Boolean)
@@ -313,6 +315,11 @@ return [
 		// Number of contacts at which the circle editor should switch from display the profile pictures of the contacts to only display the names.
 		// This can alternatively be set on a per-account basis in the pconfig table.
 		'circle_edit_image_limit' => 400,
+
+		// gserver_abandoned_days (Integer)
+		// Servers that failed and haven't answered for this many days are no longer polled by the cron, unless they have contacts with local data.
+		// They are still checked when they are referenced again. 0 disables this.
+		'gserver_abandoned_days' => 365,
 
 		// gserver_update_limit (Integer)
 		// How many servers should be checked at a time?
@@ -707,9 +714,20 @@ return [
 	],
 	'performance' => [
 		// max_response_data_size (Integer)
-		// Maximum allowed outgoing HTTP request response data size in Bytes. Does not affect incoming requests to this node.
+		// Maximum size in bytes of a response that is buffered in memory while resolving URLs. Does not affect incoming requests to this node.
 		// Warning: Lowering this value can help with some PHP memory exhaustion issues, but can also partially break some federation features e.g. large posts may not be fetched or received from remote servers.
 		'max_response_data_size' => 1000000,
+
+		// max_download_size (Integer)
+		// Maximum size in bytes of a response body that is received for an outgoing HTTP request without own limit. 0 disables the limit.
+		// The body is counted while it is received, larger transfers are aborted. Requests with an own limit (e.g. server probing) keep it.
+		'max_download_size' => 100000000,
+	],
+	'channel' => [
+		// max_search_length (Integer)
+		// Maximum length in bytes of the combined full-text search query used for matching user-defined channels.
+		// Once the search terms of all channels exceed this length, the query gets split into several smaller ones.
+		'max_search_length' => 1000,
 	],
 	'proxy' => [
 		// forwarded_for_headers (String)

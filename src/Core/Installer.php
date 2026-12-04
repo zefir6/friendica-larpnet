@@ -9,6 +9,7 @@ namespace Friendica\Core;
 
 use DOMDocument;
 use Exception;
+use Friendica\Core\Cache\Type\APCuCache;
 use Friendica\Core\Config\ValueObject\Cache;
 use Friendica\Database\Database;
 use Friendica\Database\DBStructure;
@@ -96,6 +97,8 @@ class Installer
 		if (!$this->checkImagick()) {
 			$returnVal = false;
 		}
+
+		$this->checkAPCu();
 
 		if (!$this->checkLocalIni()) {
 			$returnVal = false;
@@ -244,9 +247,7 @@ class Installer
 	{
 		$passed3 = false;
 
-		if (!isset($phppath)) {
-			$phppath = 'php';
-		}
+		$phppath ??= 'php';
 
 		$phppath = $this->sanitizePHPPath($phppath);
 
@@ -371,6 +372,7 @@ class Installer
 	 * - libCurl
 	 * - GD Graphics
 	 * - OpenSSL
+	 * - Sodium
 	 * - PDO or MySQLi
 	 * - mb_string
 	 * - XML
@@ -447,6 +449,14 @@ class Installer
 			'openssl_public_encrypt',
 			DI::l10n()->t('OpenSSL PHP module'),
 			DI::l10n()->t('Error: openssl PHP module required but not installed.'),
+			true,
+		);
+		$returnVal = $returnVal ? $status : false;
+
+		$status = $this->checkFunction(
+			'sodium_crypto_sign_verify_detached',
+			DI::l10n()->t('Sodium PHP module'),
+			DI::l10n()->t('Error: Sodium PHP module required but not installed.'),
 			true,
 		);
 		$returnVal = $returnVal ? $status : false;
@@ -660,6 +670,18 @@ class Installer
 
 		// Imagick is not required
 		return true;
+	}
+
+	/**
+	 * Checks, if the optional APCu module is available
+	 */
+	public function checkAPCu(): void
+	{
+		if (!APCuCache::isAvailable()) {
+			$this->addCheck(DI::l10n()->t('APCu PHP extension is not available (optional, only needed for the "apcu" cache driver)'), false, false, '');
+		} else {
+			$this->addCheck(DI::l10n()->t('APCu PHP extension is available'), true, false, '');
+		}
 	}
 
 	/**

@@ -627,14 +627,14 @@ class Contact extends BaseModule
 		}
 
 		return [
-			'id'                => $contact['id'],
-			'is_admin'          => $administrator,
-			'admin_title'       => DI::l10n()->t('Administrator'),
-			'is_mod'            => $moderator,
-			'moderator_title'   => DI::l10n()->t('Moderator'),
-			'url'               => $url,
-			'img_hover'         => DI::l10n()->t('Visit %s\'s profile [%s]', $contact['name'], $contact['url']),
-			'photo_menu'        => $photoMenu,
+			'id'              => $contact['id'],
+			'is_admin'        => $administrator,
+			'admin_title'     => DI::l10n()->t('Administrator'),
+			'is_mod'          => $moderator,
+			'moderator_title' => DI::l10n()->t('Moderator'),
+			'url'             => $url,
+			'img_hover'       => DI::l10n()->t('Visit %s\'s profile [%s]', $contact['name'], $contact['url']),
+			'photo_menu'      => $photoMenu,
 			// getPhoto() (SIZE_SMALL, 320px) rather than getThumb() (SIZE_THUMB,
 			// 80px) -- contact/entry.tpl renders this at a larger on-screen size
 			// than it used to, and upscaling an 80px source there looked soft.

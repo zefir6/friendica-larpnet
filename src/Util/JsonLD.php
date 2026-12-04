@@ -60,6 +60,9 @@ class JsonLD
 			case 'https://purl.archive.org/socialweb/webfinger':
 				$url = DI::basePath() . '/static/socialweb-webfinger.jsonld';
 				break;
+			case 'https://purl.archive.org/socialweb/mls':
+				$url = DI::basePath() . '/static/socialweb-mls.jsonld';
+				break;
 			case 'https://www.w3.org/ns/cid/v1':
 				$url = DI::basePath() . '/static/cid-v1.jsonld';
 				break;
@@ -117,17 +120,42 @@ class JsonLD
 	 */
 	private static function isValidObject(array $data): bool
 	{
-		$valid = true;
+		$command = self::getSuspiciousCommand($data);
+		if ($command !== '') {
+			DI::logger()->warning('Document with suspicious commands.', ['command' => $command, 'document' => $data]);
+			return false;
+		}
 
-		array_walk_recursive($data, function (&$value, $key) use ($data, &$valid): void {
-			$suspicious = ['@graph', '@included', '@reverse'];
-			if (in_array((string) $key, $suspicious) || in_array((string) $value, $suspicious)) {
-				DI::logger()->warning('Document with suspicious commands.', ['key' => $key, 'value' => $value, 'document' => $data]);
-				$valid = false;
+		return true;
+	}
+
+	/**
+	 * Searches the keys and values of the given data for suspicious commands.
+	 * The keys have to be checked on every level, since array_walk_recursive only reports keys with scalar values.
+	 *
+	 * @param array $data
+	 * @return string The first suspicious command that had been found, empty if there is none
+	 */
+	private static function getSuspiciousCommand(array $data): string
+	{
+		$suspicious = ['@graph', '@included', '@reverse'];
+
+		foreach ($data as $key => $value) {
+			if (in_array((string) $key, $suspicious, true)) {
+				return (string) $key;
 			}
-		});
 
-		return $valid;
+			if (is_array($value)) {
+				$command = self::getSuspiciousCommand($value);
+				if ($command !== '') {
+					return $command;
+				}
+			} elseif (is_string($value) && in_array($value, $suspicious, true)) {
+				return $value;
+			}
+		}
+
+		return '';
 	}
 
 	/**
@@ -177,28 +205,32 @@ class JsonLD
 	 */
 	public static function compact($json, bool $logfailed = true): array
 	{
+		if (!is_array($json) || !self::isValidObject($json)) {
+			return [];
+		}
+
 		jsonld_set_document_loader('Friendica\Util\JsonLD::documentLoader');
 
 		$context = (object) [
 			'as'        => 'https://www.w3.org/ns/activitystreams#',
 			'w3id'      => 'https://w3id.org/security#',
-			'ldp'       => (object) ['@id' => 'http://www.w3.org/ns/ldp#', '@type' => '@id'],
-			'vcard'     => (object) ['@id' => 'http://www.w3.org/2006/vcard/ns#', '@type' => '@id'],
-			'dfrn'      => (object) ['@id' => 'http://purl.org/macgirvin/dfrn/1.0/', '@type' => '@id'],
-			'diaspora'  => (object) ['@id' => 'https://diasporafoundation.org/ns/', '@type' => '@id'],
-			'ostatus'   => (object) ['@id' => 'http://ostatus.org#', '@type' => '@id'],
-			'dc'        => (object) ['@id' => 'http://purl.org/dc/terms/', '@type' => '@id'],
-			'toot'      => (object) ['@id' => 'http://joinmastodon.org/ns#', '@type' => '@id'],
-			'litepub'   => (object) ['@id' => 'http://litepub.social/ns#', '@type' => '@id'],
-			'sc'        => (object) ['@id' => 'http://schema.org#', '@type' => '@id'],
-			'pt'        => (object) ['@id' => 'https://joinpeertube.org/ns#', '@type' => '@id'],
-			'mobilizon' => (object) ['@id' => 'https://joinmobilizon.org/ns#', '@type' => '@id'],
-			'fedibird'  => (object) ['@id' => 'http://fedibird.com/ns#', '@type' => '@id'],
-			'misskey'   => (object) ['@id' => 'https://misskey-hub.net/ns#', '@type' => '@id'],
-			'pixelfed'  => (object) ['@id' => 'http://pixelfed.org/ns#', '@type' => '@id'],
-			'lemmy'     => (object) ['@id' => 'https://join-lemmy.org/ns#', '@type' => '@id'],
-			'quote'     => (object) ['@id' => 'https://w3id.org/fep/044f#', '@type' => '@id'],
-			'gts'       => (object) ['@id' => 'https://gotosocial.org/ns#', '@type' => '@id'],
+			'ldp'       => 'http://www.w3.org/ns/ldp#',
+			'vcard'     => 'http://www.w3.org/2006/vcard/ns#',
+			'dfrn'      => 'http://purl.org/macgirvin/dfrn/1.0/',
+			'diaspora'  => 'https://diasporafoundation.org/ns/',
+			'ostatus'   => 'http://ostatus.org#',
+			'dc'        => 'http://purl.org/dc/terms/',
+			'toot'      => 'http://joinmastodon.org/ns#',
+			'litepub'   => 'http://litepub.social/ns#',
+			'sc'        => 'http://schema.org#',
+			'pt'        => 'https://joinpeertube.org/ns#',
+			'mobilizon' => 'https://joinmobilizon.org/ns#',
+			'fedibird'  => 'http://fedibird.com/ns#',
+			'misskey'   => 'https://misskey-hub.net/ns#',
+			'pixelfed'  => 'http://pixelfed.org/ns#',
+			'lemmy'     => 'https://join-lemmy.org/ns#',
+			'quote'     => 'https://w3id.org/fep/044f#',
+			'gts'       => 'https://gotosocial.org/ns#',
 		];
 
 		$orig_json = $json;
@@ -225,6 +257,145 @@ class JsonLD
 		return $json;
 	}
 
+	/**
+	 * Checks if the given JSON array can be covered completely by a JSON-LD signature.
+	 *
+	 * The signature is calculated on the RDF representation. Statements with relative IRIs, blank node predicates
+	 * and other invalid data are silently skipped there, so the signature wouldn't cover them while they would
+	 * still be processed after compaction. The same applies to data that is changed by fixInvalidJsonLD and
+	 * to nodes that are described differently at several places in the document.
+	 *
+	 * @param array $json
+	 * @return boolean
+	 */
+	public static function isSignable(array $json): bool
+	{
+		if (!self::isValidObject($json)) {
+			return false;
+		}
+
+		jsonld_set_document_loader('Friendica\Util\JsonLD::documentLoader');
+
+		try {
+			$expanded = jsonld_expand(json_decode(json_encode($json, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)));
+			$fixed    = jsonld_expand(self::fixInvalidJsonLD($json));
+		} catch (Exception $e) {
+			DI::logger()->notice('JsonLD expand error', ['msg' => $e->getMessage()]);
+			return false;
+		}
+
+		$expanded = json_decode(json_encode($expanded, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), true);
+		$fixed    = json_decode(json_encode($fixed, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), true);
+
+		if ($expanded !== $fixed) {
+			DI::logger()->info('The document is changed by the JSON-LD fixes');
+			return false;
+		}
+
+		if (!is_array($expanded) || count($expanded) !== 1) {
+			DI::logger()->info('The document does not consist of a single node');
+			return false;
+		}
+
+		$described = [];
+		$problem   = self::getUnsignableData($expanded, $described);
+		if ($problem !== '') {
+			DI::logger()->info('The document contains data that is not covered by the signature', ['problem' => $problem]);
+			return false;
+		}
+
+		return true;
+	}
+
+	/**
+	 * Searches an element of an expanded JSON-LD document for data that would be skipped in the RDF representation
+	 *
+	 * @param mixed $element
+	 * @param array $described Descriptions of the nodes that had been found so far, indexed by their IRI
+	 * @return string Description of the first problem that had been found, empty if there is none
+	 */
+	private static function getUnsignableData($element, array &$described): string
+	{
+		if (!is_array($element)) {
+			return '';
+		}
+
+		if (array_is_list($element)) {
+			foreach ($element as $entry) {
+				$problem = self::getUnsignableData($entry, $described);
+				if ($problem !== '') {
+					return $problem;
+				}
+			}
+			return '';
+		}
+
+		if (array_key_exists('@value', $element)) {
+			if (isset($element['@type']) && !self::isAbsoluteIri($element['@type'])) {
+				return 'Invalid value type ' . $element['@type'];
+			}
+			if (isset($element['@language']) && !preg_match('/^[a-zA-Z]{1,8}(-[a-zA-Z0-9]{1,8})*$/', (string) $element['@language'])) {
+				return 'Invalid language ' . $element['@language'];
+			}
+			if (isset($element['@direction']) || isset($element['@index'])) {
+				return 'Unsupported @direction or @index';
+			}
+			return '';
+		}
+
+		if (array_key_exists('@list', $element)) {
+			if (isset($element['@index'])) {
+				return 'Unsupported @index';
+			}
+			return self::getUnsignableData($element['@list'], $described);
+		}
+
+		if (isset($element['@id'])) {
+			if (!self::isAbsoluteIri($element['@id'])) {
+				return 'Invalid id ' . $element['@id'];
+			}
+			if (count($element) > 1) {
+				$description = json_encode($element);
+				if (isset($described[$element['@id']]) && ($described[$element['@id']] !== $description)) {
+					return 'Node is described differently at several places ' . $element['@id'];
+				}
+				$described[$element['@id']] = $description;
+			}
+		}
+
+		foreach ($element['@type'] ?? [] as $type) {
+			if (!self::isAbsoluteIri($type)) {
+				return 'Invalid type ' . $type;
+			}
+		}
+
+		foreach ($element as $property => $value) {
+			if (in_array($property, ['@id', '@type'], true)) {
+				continue;
+			}
+			if (!self::isAbsoluteIri($property)) {
+				return 'Invalid property ' . $property;
+			}
+			$problem = self::getUnsignableData($value, $described);
+			if ($problem !== '') {
+				return $problem;
+			}
+		}
+
+		return '';
+	}
+
+	/**
+	 * Checks if the value is a well-formed absolute IRI. Blank node identifiers aren't accepted.
+	 *
+	 * @param mixed $value
+	 * @return boolean
+	 */
+	private static function isAbsoluteIri($value): bool
+	{
+		return is_string($value) && preg_match('~^[A-Za-z][A-Za-z0-9+.\-]*:[^\x00-\x20<>"{}|\\\\^`#]*(#[^\x00-\x20<>"{}|\\\\^`#]*)?$~', $value) === 1;
+	}
+
 	private static function fixInvalidJsonLD(array $json): stdClass
 	{
 		if (empty($json['@context'])) {
@@ -238,7 +409,7 @@ class JsonLD
 
 		if (is_array($json['@context'])) {
 			// Remove empty entries from the context (a problem with WriteFreely)
-			$json['@context'] = array_filter($json['@context']);
+			$json['@context'] = array_values(array_filter($json['@context']));
 
 			// Workaround for servers with missing context
 			// See issue https://github.com/nextcloud/social/issues/330
@@ -249,7 +420,11 @@ class JsonLD
 		}
 
 		// Issue 14448: Peertube transmits an unexpected type and schema URL.
-		array_walk_recursive($json['@context'], function (&$value, $key): void {
+		$pixelfed = false;
+		array_walk_recursive($json['@context'], function (&$value, $key) use (&$pixelfed): void {
+			if (is_string($value) && str_contains($value, 'pixelfed.org/ns')) {
+				$pixelfed = true;
+			}
 			if ($key == '@type' && $value == '@json') {
 				DI::logger()->debug('"@json" converted to "@id"');
 				$value = '@id';
@@ -264,6 +439,11 @@ class JsonLD
 				$value = 'https://schema.org/docs/jsonldcontext.json#';
 			}
 		});
+
+		// Pixelfed transmits the country of a place without defining the term
+		if ($pixelfed && is_array($json['@context'])) {
+			$json['@context'][] = ['country' => 'http://schema.org#addressCountry'];
+		}
 
 		// Bookwyrm transmits "id" fields with "null", which isn't allowed.
 		array_walk_recursive($json, function (&$value, $key): void {

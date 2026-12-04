@@ -67,6 +67,13 @@ function configureUnpoly() {
   // so leaving this on would stack a second bar on SPA navigations.
   up.network.config.progressBar = false;
 
+  // Scripts inside the swapped fragments would run as soon as they are
+  // inserted, before the page-specific scripts they depend on are loaded by
+  // syncOutOfBandScripts() (e.g. the tagsinput plugin for the message
+  // recipient). Unpoly only marks them as blocked here, they are run by
+  // runBlockedFragmentScripts() once the out-of-band scripts are ready.
+  up.script.config.scriptElementPolicy = 'block';
+
   // Download links (CSV/JSON exports etc.) return a non-HTML content type.
   // Checking event.response.isHTML() in an up:fragment:loaded listener and
   // calling event.skip() is not enough to stop Unpoly's default
@@ -91,13 +98,14 @@ function configureUnpoly() {
   up.link.config.followSelectors.push('a[href]');
   up.form.config.submitSelectors.push('form[method="get" i]');
 
-  // Links Unpoly must not intercept. Fancybox and onclick links carry their
+  // Links Unpoly must not intercept. Fancybox, onclick and POST links carry their
   // own behavior; anything else needing an exception uses up-follow="false"
   // on the link itself (e.g. the delegation links in Nav.php's templates).
   up.link.config.noFollowSelectors.push(
     '.modal-open',
     '[data-fancybox]',
-    '[onclick]'
+    '[onclick]',
+    '.post-action'
   );
 }
 
@@ -136,6 +144,7 @@ function bindResponseHooks() {
 
     syncHeadState(newDoc);
     syncStylesheets(newDoc);
+    syncBodyClasses(newDoc);
 
     // Superseded navigations never get consumed in bindNavigationCompleted(),
     // so drop stale entries before they accumulate.
@@ -244,7 +253,8 @@ function syncStylesheets(newDoc) {
  * session. Load any external <script src> found outside the swapped
  * containers that isn't already present, then re-run inline scripts;
  * scripts no longer needed by the new page are removed. Scripts inside the
- * swapped containers are left alone - Unpoly already reruns those itself.
+ * swapped containers are left alone - runBlockedFragmentScripts() runs
+ * those afterwards.
  */
 function syncOutOfBandScripts(newDoc) {
   if (!newDoc.head && !newDoc.body) {
@@ -336,6 +346,39 @@ function syncHeadState(newDoc) {
   }
 }
 
+/**
+ * <body class="mod-{module} ..."> is set per request by the theme's page
+ * template (frio's php/default.php, the core theme's php/default.php) and
+ * carries layout-relevant state such as which module is active. Unpoly only
+ * swaps fragments inside <body> and never touches <body> itself, so this
+ * class list goes stale after a SPA navigation - CSS rules keyed off it
+ * (e.g. the Advanced Composer's wide layout, keyed off .mod-compose) keep
+ * matching whatever module was active before the navigation.
+ */
+function syncBodyClasses(newDoc) {
+  if (!newDoc.body) {
+    return;
+  }
+
+  document.body.className = newDoc.body.className;
+}
+
+/**
+ * Runs the fragment scripts that Unpoly blocked on insertion (see the
+ * scriptElementPolicy setting in configureUnpoly()), in document order, same
+ * as a full page load would after the scripts in <head>.
+ */
+function runBlockedFragmentScripts() {
+  document.querySelectorAll('script[type="up-blocked-script"]').forEach((script) => {
+    const clone = document.createElement('script');
+    Array.from(script.attributes).forEach((attr) => clone.setAttribute(attr.name, attr.value));
+    clone.removeAttribute('type');
+    clone.async = false;
+    clone.textContent = script.textContent;
+    script.replaceWith(clone);
+  });
+}
+
 function focusContentAfterNavigation() {
   const contentElement = document.getElementById('content') || document.getElementById('content-section');
 
@@ -360,6 +403,8 @@ function bindNavigationCompleted() {
 
   function runCompletion(path, scriptSyncPromise) {
     Promise.resolve(scriptSyncPromise).then(() => {
+      runBlockedFragmentScripts();
+
       cleanupTooltips();
 
       focusContentAfterNavigation();
@@ -401,6 +446,64 @@ function bindNavigationCompleted() {
       runCompletion(path, scriptSyncPromise);
     });
   });
+}
+
+/**
+ * Bootstrap modals (#modal, used e.g. for calendar events and contacts, and
+ * #jot-modal for composing) live outside the containers Unpoly swaps. A
+ * plain link inside one of them - "View related post" on a calendar event,
+ * for instance - still gets followed via SPA navigation, which updates the
+ * main content but never fires the modal's hidden.bs.modal cleanup, so it
+ * stays open over the new page. Close it first, same as a full page load
+ * would.
+ */
+function bindModalCleanup() {
+  up.on('up:link:follow', function (event) {
+    const modal = event.target.closest('.modal');
+    if (modal && typeof jQuery === 'function') {
+      jQuery(modal).modal('hide');
+    }
+  });
+}
+
+/**
+ * Elements with [data-spa-back] go back in the browser history when the
+ * previous entry belongs to this SPA session, links fall back to their href
+ * otherwise. With data-spa-back="hide" the element is only shown when there
+ * is a way back. The depth is kept in history.state, so it survives reloads
+ * and back/forward navigation.
+ */
+function bindBackButton() {
+  let depth = history.state?.friendicaDepth || 0;
+
+  const updateVisibility = (element) => {
+    element.hidden = depth === 0;
+  };
+
+  up.on('up:location:changed', function (event) {
+    if (event.reason === 'push') {
+      depth++;
+    } else if (event.reason === 'pop') {
+      depth = history.state?.friendicaDepth || 0;
+    }
+    if (event.reason === 'push' || event.reason === 'replace') {
+      history.replaceState({ ...history.state, friendicaDepth: depth }, '');
+    }
+    document.querySelectorAll('[data-spa-back="hide"]').forEach(updateVisibility);
+  });
+
+  up.compiler('[data-spa-back="hide"]', updateVisibility);
+
+  const goBack = function (event) {
+    if (depth > 0) {
+      event.preventDefault();
+      history.back();
+    }
+  };
+
+  // Links are followed by Unpoly before a click listener would run
+  up.on('up:link:follow', 'a[data-spa-back]', goBack);
+  up.on('click', 'button[data-spa-back]', goBack);
 }
 
 function bindLoadingIndicatorHooks() {
@@ -460,6 +563,8 @@ function initSPANavigation() {
   configureUnpoly();
   bindResponseHooks();
   bindNavigationCompleted();
+  bindModalCleanup();
+  bindBackButton();
   bindLoadingIndicatorHooks();
   bindInitialLifecycleEvents();
 }

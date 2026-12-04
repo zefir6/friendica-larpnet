@@ -38,11 +38,11 @@ as the value of $top_child_total (this is done at the end of this file)
 		<button type="button" class="hide-comments-outer fakelink" onclick="showHideComments({{$item.id}});">
 			<span id="hide-comments-total-{{$item.id}}" class="hide-comments-total">
 					<i class="ri ri-arrow-right-s-line" aria-hidden="true"></i>
-					{{$item.num_comments}} - {{$item.show_text}}
+					{{$item.show_text}}
 				</span>
 				<span id="hide-comments-{{$item.id}}" class="hide-comments" style="display: none">
 					<i class="ri ri-arrow-down-s-line" aria-hidden="true"></i>
-				{{$item.num_comments}} - {{$item.hide_text}}
+					{{$item.hide_text}}
 			</span>
 		</button>
 		<div id="collapsed-comments-{{$item.id}}" class="collapsed-comments" style="display: none;">
@@ -52,7 +52,7 @@ as the value of $top_child_total (this is done at the end of this file)
 {{/if}}
 {{/if}}
 
-<div class="item-{{$item.id}} wall-item-container {{$item.indent}} {{$item.network}} thread_level_{{$item.thread_level}} {{if $item.thread_level==1}}panel-body h-entry{{else}}u-comment h-cite{{/if}}" id="item-{{$item.guid}}"><!-- wall-item-container -->
+<div class="item-{{$item.id}} wall-item-container {{$item.indent}} {{$item.network}} thread_level_{{$item.thread_level}} {{if $item.thread_level==1}}panel-body h-entry{{else}}u-comment h-cite{{/if}}" id="item-{{$item.guid}}" data-uri-id="{{$item.uriid}}"><!-- wall-item-container -->
 {{if $item.thread_level==1}}
 <span class="commented" style="display: none;">{{$item.commented}}</span>
 <span class="received" style="display: none;">{{$item.received}}</span>
@@ -62,7 +62,7 @@ as the value of $top_child_total (this is done at the end of this file)
 	<article class="media {{$item.shiny}}" aria-posinset="{{$item.id}}" aria-setsize="-1">
 	{{if $item.parentguid}}
 		<span class="visible-sm-inline visible-xs wall-item-responses time">
-			<i class="ri ri-reply-line" aria-hidden="true"></i> <a id="btn-{{$item.id}}" class="" href="javascript:;" onclick="scrollToItem('item-' + '{{$item.parentguid}}');">{{$item.inreplyto}}</a>
+			<i class="ri ri-reply-line" aria-hidden="true"></i> <a id="btn-{{$item.id}}" class="" {{if $item.inreplyto_url}}href="{{$item.inreplyto_url}}"{{else}}href="javascript:;" onclick="scrollToItem('item-' + '{{$item.parentguid}}');"{{/if}}>{{$item.inreplyto}}</a>
 			{{if $item.reshared}}<i class="hidden-xs "aria-hidden="true">&#x2022;</i>{{/if}}
 		</span>
 	{{else}}
@@ -151,6 +151,10 @@ as the value of $top_child_total (this is done at the end of this file)
 
 				<div class="additional-info text-muted">
 					<div id="wall-item-ago-{{$item.id}}" class="wall-item-ago">
+						{{if $item.inreplyto_url}}
+							<a class="time" href="{{$item.inreplyto_url}}"><i class="ri ri-reply-line" aria-hidden="true"></i> {{$item.inreplyto}}</a>
+							<span aria-hidden="true">&bull;</span>
+						{{/if}}
 						<a href="{{$item.plink.orig}}">
 							<time class="time dt-published" title="{{$item.localtime}}" data-toggle="tooltip" datetime="{{$item.utc}}">{{$item.ago}}</time>
 						</a>
@@ -282,6 +286,7 @@ as the value of $top_child_total (this is done at the end of this file)
 		<!-- TODO -->
 		<div class="wall-item-bottom">
 			<div class="wall-item-links"></div>
+		{{if (!$item.suppress_tags && ($item.hashtags || $item.mentions)) || $item.folders || $item.categories}}
 			<div class="tags wall-item-tags" lang="{{$item.lang}}">
 			{{if !$item.suppress_tags}}
 				{{foreach $item.hashtags as $tag}}
@@ -308,6 +313,7 @@ as the value of $top_child_total (this is done at the end of this file)
 				</span>
 			{{/foreach}}
 			</div>
+		{{/if}}
 			{{if $item.edited}}<div class="itemedited text-muted">{{$item.edited['label']}} (<span title="{{$item.edited['date']}}">{{$item.edited['relative']}}</span>)</div>{{/if}}
 		</div>
 		<!-- ./TODO -->
@@ -328,6 +334,12 @@ as the value of $top_child_total (this is done at the end of this file)
 						<i class="ri ri-chat-3-line" aria-hidden="true"></i>
 						<span class="action-label">{{$item.switchcomment}}</span>
 					</a>
+				{{elseif $item.flat && !$item.previewing}}
+					<a href="{{$item.plink.orig}}" class="btn button-comments" id="comment-{{$item.id}}" title="{{$item.switchcomment}}">
+						<i class="ri ri-chat-3-line" aria-hidden="true"></i>
+						<span class="total" title="{{$item.responses.comment.title}}">{{$item.responses.comment.total}}</span>
+						<span class="action-label">{{$item.switchcomment}}</span>
+					</a>
 				{{else}}
 					<button type="button" class="btn button-comments" id="comment-{{$item.id}}" title="{{$item.switchcomment}}" disabled>
 						<i class="ri ri-chat-3-line" aria-hidden="true"></i>
@@ -335,7 +347,7 @@ as the value of $top_child_total (this is done at the end of this file)
 					</button>
 				{{/if}}
 
-				{{if $item.vote.announce OR $item.vote.share}}
+				{{if $item.vote.announce OR $item.vote.share OR $item.browsershare}}
 					<div class="share-links btn-group{{if $item.thread_level > 1}} dropup{{/if}}" role="group">
 						<button type="button" class="btn dropdown-toggle{{if $item.responses.announce.self}} active{{/if}}" data-toggle="dropdown" id="shareMenuOptions-{{$item.id}}" aria-haspopup="true" aria-expanded="false" title="{{$item.menu}}">
 							<i class="ri ri-share-forward-line" aria-hidden="true"></i>
@@ -350,7 +362,7 @@ as the value of $top_child_total (this is done at the end of this file)
 							{{assign var=quotes value=0}}
 							{{/if}}
 							<span class="total" title="{{$item.responses.announce.title}} {{$item.responses.quoteshares.title}}">{{if $quotes+$shares > 0}}{{$quotes+$shares}}{{/if}}</span>
-							<span class="action-label">{{$item.vote.announce.1}}</span>
+							<span class="action-label">{{$item.announce_label}}</span>
 						</button>
 						<ul class="dropdown-menu dropdown-menu-left" role="menu" aria-labelledby="shareMenuOptions-{{$item.id}}">
 							{{if $item.vote.announce}} {{* edit the posting *}}
@@ -382,6 +394,13 @@ as the value of $top_child_total (this is done at the end of this file)
 							{{/if}}
 						</ul>
 					</div>
+				{{else}}
+					<div class="share-links btn-group" role="group">
+						<button type="button" class="btn" id="shareMenuOptions-{{$item.id}}" title="{{$item.announce_label}}" disabled>
+							<i class="ri ri-share-forward-line" aria-hidden="true"></i>
+							<span class="action-label">{{$item.announce_label}}</span>
+						</button>
+					</div>
 				{{/if}}
 
 				{{* Buttons for like and dislike *}}
@@ -392,12 +411,22 @@ as the value of $top_child_total (this is done at the end of this file)
 						<span class="total" title="{{$item.responses.like.title}}">{{$item.responses.like.total}}</span>
 						<span class="action-label">{{$item.vote.like.1}}</span>
 					</button>
+					{{else}}
+					<button type="button" class="btn button-likes" id="like-{{$item.id}}" title="{{$item.like_label}}" disabled>
+						<i class="ri ri-thumb-up-line" aria-hidden="true"></i>
+						<span class="action-label">{{$item.like_label}}</span>
+					</button>
 					{{/if}}
 					{{if $item.vote.dislike}}
 					<button type="button" class="btn button-likes{{if $item.responses.dislike.self}} active" aria-pressed="true{{/if}}" id="dislike-{{$item.id}}" title="{{$item.vote.dislike.0}}" onclick="doActivityItemAction({{$item.id}}, 'dislike'{{if $item.responses.dislike.self}}, true{{/if}});" >
 						<i class="ri ri-thumb-down-line" aria-hidden="true"></i>
 						<span class="total" title="{{$item.responses.dislike.title}}">{{$item.responses.dislike.total}}</span>
 						<span class="action-label">{{$item.vote.dislike.1}}</span>
+					</button>
+					{{elseif !$item.hide_dislike}}
+					<button type="button" class="btn button-likes" id="dislike-{{$item.id}}" title="{{$item.dislike_label}}" disabled>
+						<i class="ri ri-thumb-down-line" aria-hidden="true"></i>
+						<span class="action-label">{{$item.dislike_label}}</span>
 					</button>
 					{{/if}}
 				{{/if}}
@@ -421,6 +450,19 @@ as the value of $top_child_total (this is done at the end of this file)
 				</button>
 				{{/if}}
 
+				{{* Emoji reactions, displayed in the same grid below the buttons *}}
+				<div class="wall-item-reactions">
+					{{foreach $item.reactions as $emoji}}
+						<span class="wall-item-emoji" title="{{$emoji.title}}">
+							{{if $emoji.icon.fa}}<i class="ri {{$emoji.icon.fa}}" aria-hidden="true"></i>{{else}}<span class="emoji" aria-hidden="true">{{$emoji.emoji}}</span>{{/if}}
+							<span class="total">{{$emoji.total}}</span>
+						</span>
+					{{/foreach}}
+					{{if $item.reactions_more}}
+						<span class="wall-item-emoji wall-item-emoji-more" title="{{$item.reactions_more.title}}">+{{$item.reactions_more.total}}</span>
+					{{/if}}
+				</div>
+
 				{{* Put additional actions in a dropdown menu *}}
 				{{if $item.edpost || $item.tagger || $item.filer || $item.pin || $item.star || $item.follow_thread || $item.ignore || ($item.drop && $item.drop.dropping)}}
 					<div class="more-links btn-group{{if $item.thread_level > 1}} dropup{{/if}}">
@@ -434,7 +476,7 @@ as the value of $top_child_total (this is done at the end of this file)
 								<a href="javascript:editpost('{{$item.edpost.0}}?mode=none');" title="{{$item.edpost.1}}" class="btn-link navicon pencil"><i class="ri ri-pencil-line" aria-hidden="true"></i>&ensp;{{$item.edpost.1}}</a>
 							</li>
 							{{/if}}
-							
+
 							{{* Available: On your own posts *}}
 							{{if $item.pin}}
 								<li role="menuitem">
@@ -475,7 +517,6 @@ as the value of $top_child_total (this is done at the end of this file)
 									<a id="browser-share-{{$item.id}}" href="javascript:navigator.share({url: '{{$item.plink.orig}}'})" class="btn-link button-browser-share" title="{{$item.browsershare.1}}"><i class="ri ri-share-line" aria-hidden="true"></i>&ensp;{{$item.browsershare.0}}</a>
 							</li>
 							{{/if}}
-
 
 							{{* Available: On posts made by others *}}
 							{{* Identical to unignore in functionality but only seen on posts you haven't liked/commented on - could they be merged? *}}
@@ -577,15 +618,6 @@ as the value of $top_child_total (this is done at the end of this file)
 		</div><!--./wall-item-actions-->
 
 		<div class="wall-item-links"></div>
-		<div class="wall-emoji-responses">
-				{{foreach $item.reactions as $emoji}}
-					{{if $emoji.icon.fa}}
-						<span class="wall-item-emoji" title="{{$emoji.title}}"><i class="ri {{$emoji.icon.fa}}" aria-hidden="true"></i> {{$emoji.total}}</span>
-					{{else}}
-						<span class="wall-item-emoji" title="{{$emoji.title}}">{{$emoji.emoji}} {{$emoji.total}}</span>
-					{{/if}}
-				{{/foreach}}		
-		</div>
 		{{* Display likes, dislike and attendance stats *}}
 		{{if $item.legacy_activities}}
 			<div class="wall-item-responses">
@@ -610,7 +642,12 @@ as the value of $top_child_total (this is done at the end of this file)
 	{{if $item.missing > 0}}
 	<div class="wall-item-bottom">
 		<div class="wall-item-links"></div>
-		<button type="button" id="load-more-comments-{{$item.id}}" class="btn-link fakelink load-more-comments" onclick="loadMoreComments('{{$item.uriid}}', {{$item.id}}, {{$item.existing_json}}); return false;">{{$item.load_more_comments}}</button>
+		<button type="button" id="load-more-comments-{{$item.id}}" class="btn-link fakelink load-more-comments hide-comments-outer" onclick="loadMoreComments('{{$item.uriid}}', {{$item.id}}, {{$item.existing_json}}); return false;">
+			<span>
+				<i class="ri ri-arrow-right-s-line" aria-hidden="true"></i>
+				{{$item.load_more_comments}}
+			</span>
+		</button>
 		<span id="load-more-loading-{{$item.id}}" class="loading-text" style="display: none;">{{$item.loading}} <img class="like-rotator" src="images/rotator.gif" alt="{{$item.loading}}" /></span>
 	</div>
 	{{/if}}

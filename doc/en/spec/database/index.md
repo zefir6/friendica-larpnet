@@ -42,6 +42,9 @@
 | [intro](help/spec/database/db-intro) |  |
 | [item-uri](help/spec/database/db-item-uri) | URI and GUID for items |
 | [key-value](help/spec/database/db-key-value) | A key value storage |
+| [larpnet-matrix-escrow](help/spec/database/db-larpnet-matrix-escrow) | larpnet: per-user chat (Matrix) encryption mode, plus the server-held recovery passphrase in Standard mode -- see addon/larpnet_matrix/CLAUDE.md 'Encryption modes' |
+| [larpnet-registration](help/spec/database/db-larpnet-registration) | larpnet: a registration waiting for its email address to be confirmed -- see src/Model/LarpnetRegistration.php. The user row exists (verified=0, blocked=1) until confirmation or expiry |
+| [larpnet-registration-ip](help/spec/database/db-larpnet-registration-ip) | larpnet: recent registration attempts per IP (HMAC, never the raw address), for rate limits and the risk score; rows older than a week are purged |
 | [locks](help/spec/database/db-locks) |  |
 | [mail](help/spec/database/db-mail) | private messages |
 | [mailacct](help/spec/database/db-mailacct) | Mail account data for fetching mails |
@@ -70,6 +73,7 @@
 | [post-origin](help/spec/database/db-post-origin) | Posts from local users |
 | [post-question](help/spec/database/db-post-question) | Question |
 | [post-question-option](help/spec/database/db-post-question-option) | Question option |
+| [post-question-option-vote](help/spec/database/db-post-question-option-vote) | larpnet: local per-user record of a cast poll vote. Local votes only -- remote-origin poll tallies are still mirrored into post-question-option.replies via the existing ActivityPub inbound path, which does not use this table |
 | [post-quote](help/spec/database/db-post-quote) | Quotes |
 | [post-searchindex](help/spec/database/db-post-searchindex) | Content for all posts |
 | [post-tag](help/spec/database/db-post-tag) | post relation to tags |

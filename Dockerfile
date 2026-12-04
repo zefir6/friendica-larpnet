@@ -312,10 +312,7 @@ COPY src/Module/Post/Share.php                    /usr/src/friendica/src/Module/
 COPY src/Module/Privacy/PermissionTooltip.php     /usr/src/friendica/src/Module/Privacy/PermissionTooltip.php
 COPY src/Module/Manifest.php                      /usr/src/friendica/src/Module/Manifest.php
 COPY src/App/Page.php                             /usr/src/friendica/src/App/Page.php
-COPY src/Module/FriendSuggest.php                 /usr/src/friendica/src/Module/FriendSuggest.php
 COPY src/Module/Api/Mastodon/Accounts/UpdateCredentials.php /usr/src/friendica/src/Module/Api/Mastodon/Accounts/UpdateCredentials.php
-COPY src/Module/Api/Mastodon/Conversations.php               /usr/src/friendica/src/Module/Api/Mastodon/Conversations.php
-COPY src/Module/Api/Mastodon/Conversations/Read.php          /usr/src/friendica/src/Module/Api/Mastodon/Conversations/Read.php
 COPY src/Factory/Api/Mastodon/Conversation.php               /usr/src/friendica/src/Factory/Api/Mastodon/Conversation.php
 COPY src/Factory/Api/Mastodon/Status.php                     /usr/src/friendica/src/Factory/Api/Mastodon/Status.php
 COPY src/Module/Directory.php                                /usr/src/friendica/src/Module/Directory.php
@@ -374,4 +371,3 @@ COPY view/templates/larpnet_register_verify.tpl             /usr/src/friendica/v
 COPY src/Module/Admin/Site.php                               /usr/src/friendica/src/Module/Admin/Site.php
 COPY view/templates/item/compose.tpl                         /usr/src/friendica/view/templates/item/compose.tpl
 COPY view/templates/content/question.tpl                     /usr/src/friendica/view/templates/content/question.tpl
-COPY view/templates/widget/filter.tpl                        /usr/src/friendica/view/templates/widget/filter.tpl

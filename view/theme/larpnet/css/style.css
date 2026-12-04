@@ -320,7 +320,6 @@ details summary {
 .btn-primary:active,
 .open > .dropdown-toggle.btn-primary {
 	background: $btn_primary_hover_color;
-	border-color: none;
 }
 
 .btn-link {
@@ -436,7 +435,7 @@ header #banner {
 	text-align: center;
 	text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.5);
 	font-size: 14px;
-	font-family: tahoma, "Lucida Sans", sans;
+	font-family: tahoma, "Lucida Sans", sans-serif;
 	color: #fff;
 	font-weight: bold;
 	white-space: nowrap;
@@ -819,7 +818,6 @@ nav.navbar .nav > li > button:focus {
 	height: 0;
 	border-color: transparent;
 	border-style: solid;
-	z-index: 1001;
 	border-width: 11px;
 	left: 50%;
 	margin-left: -18px;
@@ -892,7 +890,7 @@ nav.navbar .nav > li > button:focus {
 #topbar-first #nav-notifications-menu a {
 	color: $font_color_darker;
 	padding: 0;
-	word-break: break-word;
+	overflow-wrap: anywhere;
 }
 #topbar-first #nav-notifications-menu li.notif-entry {
 	color: $font_color_darker;
@@ -983,7 +981,7 @@ nav.navbar .nav > li > button:focus {
 	padding-left: 20px;
 	padding-right: 20px;
 	font-weight: bold;
-	word-break: break-word;
+	overflow-wrap: anywhere;
 }
 #topbar-first .dropdown.account li#nav-sitename:hover {
 	border: none;
@@ -1304,7 +1302,6 @@ aside > #datebrowse-sidebar .posted-date-selector-months > ul > li:hover {
 	-webkit-filter: grayscale(100%);
 	filter: grayscale(100%);
 	opacity: 0.5;
-	filter: alpha(opacity=50); /* For IE8 and earlier */
 	-webkit-transition: all 0.2s ease-in-out;
 	-moz-transition: all 0.2s ease-in-out;
 	-o-transition: all 0.2s ease-in-out;
@@ -1438,7 +1435,7 @@ aside .vcard .p-addr {
 	opacity: 0.7;
 	padding-bottom: 2px;
 	text-align: center;
-	word-wrap: break-word;
+	overflow-wrap: break-word;
 }
 aside .vcard .title {
 	margin-top: 10px;
@@ -1795,7 +1792,6 @@ textarea.comment-edit-text:focus + .comment-edit-form .preview {
 }
 .modal .wall-item-container.preview {
 	overflow-y: auto;
-	overflow-y: overlay;
 }
 /* ACL */
 .ri.lock:before {
@@ -1972,11 +1968,11 @@ textarea.comment-edit-text:focus + .comment-edit-form .preview {
 	padding: 15px;
 }
 .panel .panel-body {
-	word-wrap: break-word;
+	overflow-wrap: break-word;
 }
 .tread-wrapper .media {
 	overflow: visible;
-	word-wrap: break-word;
+	overflow-wrap: break-word;
 }
 aside .panel-body {
 	padding: 0px;
@@ -2215,7 +2211,7 @@ blockquote.shared_content {
 
 /* wall items content */
 .wall-item-content {
-	word-break: break-word;
+	overflow-wrap: anywhere;
 }
 .wall-item-content img {
 	object-fit: contain;
@@ -2429,7 +2425,6 @@ button[disabled] {
 wall-item-comment-wrapper.well {
 	border: none;
 	box-shadow: none;
-	background-color: rgba(237, 237, 237, $contentbg_transp);
 	background-image: none;
 	margin-bottom: 1px;
 	background-color: red;
@@ -2572,7 +2567,7 @@ img.acpopup-img {
 	color: #444;
 	display: grid;
 	grid-template-columns: repeat(4, 1fr);
-	grid-gap: 10px;
+	gap: 10px;
 	margin-bottom: 15px;
 	padding: 10px;
 }
@@ -2900,7 +2895,7 @@ ul.viewcontact_wrapper > li {
 }
 .contact-wrapper.media {
 	overflow: visible;
-	word-wrap: break-word;
+	overflow-wrap: break-word;
 	margin-top: 0;
 }
 /* bootstrap hack for .media */
@@ -3104,7 +3099,6 @@ ul li:hover .contact-wrapper .contact-action-link:hover {
 #mail-conversation {
 	overflow-y: auto;
 	max-height: calc(100vh - 400px);
-	max-height: auto;
 	margin-bottom: 0px;
 	padding: 0 15px;
 }
@@ -3610,7 +3604,7 @@ ul.notif-network-list > li {
 }
 .intro-wrapper.media {
 	overflow: visible;
-	word-wrap: break-word;
+	overflow-wrap: break-word;
 	margin-top: 0;
 }
 .intro-photo-wrapper img.intro-photo {
@@ -3819,7 +3813,7 @@ li.addon {
 	table-layout: fixed;
 }
 #adminpage .table-logs td {
-	word-break: break-word;
+	overflow-wrap: anywhere;
 }
 #adminpage .table-logs td.log-message {
 	width: 40%;
@@ -4174,7 +4168,6 @@ div.login-form, .login-content-wrapper,
 	font-size: 14px;
 	font-weight: 600;
 	padding: 8px 16px;
-	color: inherit;
 	width: 100% !important;
 }
 
@@ -4187,7 +4180,6 @@ div.login-form, .login-content-wrapper,
 	background-image: none;
 	text-shadow: none;
 	border-radius: 3px;
-	margin-bottom: 0;
 	font-size: 14px;
 	font-weight: 600;
 	padding: 8px 16px;
@@ -4632,7 +4624,6 @@ div.login-form, .login-content-wrapper,
 	}
 	.mod-home.is-not-singleuser .login-form > #login-extra-links {
 		padding-bottom: 0;
-		padding-top: 1em 0;
 	}
 
 	.mod-home.is-not-singleuser .login-form > #login-form label,

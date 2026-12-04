@@ -20,6 +20,17 @@ use Psr\Http\Message\UriInterface;
 
 class Network
 {
+	// Query parameters added by tracking and analytics platforms, removed from URLs before they are stored or fetched
+	public const TRACKING_QUERY_PARAMS = [
+		'utm_source', 'utm_medium', 'utm_term', 'utm_content', 'utm_campaign',
+		// As seen from Purism
+		'mtm_source', 'mtm_medium', 'mtm_term', 'mtm_content', 'mtm_campaign',
+		'wt_mc', 'pk_campaign', 'pk_kwd', 'mc_cid', 'mc_eid',
+		'fb_action_ids', 'fb_action_types', 'fb_ref',
+		'awesm', 'wtrid',
+		'woo_campaign', 'woo_source', 'woo_medium', 'woo_content', 'woo_term',
+	];
+
 	/**
 	 * Return raw post data from a post request
 	 *
@@ -244,11 +255,65 @@ class Network
 	/** Checks whether an outbound request targets a non-public address. */
 	public static function isPrivateTarget(UriInterface $uri): bool
 	{
-		if (!DI::config()->get('system', 'block_private_addresses', true)) {
+		$host = $uri->getHost();
+		if (!self::isRestrictedHost($host)) {
 			return false;
 		}
 
+		return self::findNonPublicAddress($host, self::resolveHost($host)) !== null;
+	}
+
+	/**
+	 * Resolves the host of an outbound request, so the connection can be pinned to the checked addresses.
+	 *
+	 * Without pinning, curl resolves the host a second time and DNS can point it elsewhere in between.
+	 *
+	 * @return string[]|null Addresses to connect to, empty when the target is not allowed, null when the host is not restricted
+	 */
+	public static function getPinnedAddresses(UriInterface $uri): ?array
+	{
 		$host = $uri->getHost();
+		if (!self::isRestrictedHost($host)) {
+			return null;
+		}
+
+		$addresses = self::resolveHost($host);
+		if (self::findNonPublicAddress($host, $addresses) !== null) {
+			return [];
+		}
+
+		// curl doesn't resolve an IP literal, there is nothing to pin
+		if (filter_var(trim($host, '[]'), FILTER_VALIDATE_IP)) {
+			return null;
+		}
+
+		// An empty list means the host couldn't be resolved, curl must not try it on its own
+		return $addresses;
+	}
+
+	/**
+	 * Builds a CURLOPT_RESOLVE entry that makes curl connect to the given addresses.
+	 *
+	 * @param string[] $addresses
+	 */
+	public static function getCurlResolveEntry(UriInterface $uri, array $addresses): string
+	{
+		$port = $uri->getPort() ?? (strtolower($uri->getScheme()) === 'https' ? 443 : 80);
+
+		$addresses = array_map(fn (string $address): string => str_contains($address, ':') ? '[' . $address . ']' : $address, $addresses);
+
+		return $uri->getHost() . ':' . $port . ':' . implode(',', $addresses);
+	}
+
+	/** Checks whether outbound requests to the host are limited to public addresses. */
+	private static function isRestrictedHost(string $host): bool
+	{
+		// Coerce here because environment variables always arrive as strings ("false" would otherwise be truthy)
+		// @todo Replace this check with a proper sanitation functionality (must work for env variables, config-files and database entries)
+		if (!filter_var(DI::config()->get('system', 'block_private_addresses', true), FILTER_VALIDATE_BOOLEAN)) {
+			return false;
+		}
+
 		if ($host === '') {
 			return false;
 		}
@@ -257,15 +322,32 @@ class Network
 			return false;
 		}
 
-		foreach (DI::config()->get('system', 'allowed_internal_hosts', []) as $allowed) {
-			if (!empty($allowed) && fnmatch(strtolower((string) $allowed), strtolower($host))) {
-				return false;
+		return !self::isAllowedInternalHost($host, (string) DI::config()->get('system', 'allowed_internal_hosts', ''));
+	}
+
+	/** @param string[] $addresses */
+	private static function findNonPublicAddress(string $host, array $addresses): ?string
+	{
+		foreach ($addresses as $address) {
+			if (IpAddress::isNonPublic($address)) {
+				DI::logger()->info('Target is not on the public internet.', ['host' => $host, 'address' => $address]);
+				return $address;
 			}
 		}
 
-		foreach (self::resolveHost($host) as $address) {
-			if (IpAddress::isNonPublic($address)) {
-				DI::logger()->info('Target is not on the public internet.', ['host' => $host, 'address' => $address]);
+		return null;
+	}
+
+	/**
+	 * Checks whether $host matches an entry of the comma-separated $allowedList.
+	 *
+	 * Entries may use fnmatch() wildcards. Matching is case-insensitive.
+	 */
+	public static function isAllowedInternalHost(string $host, string $allowedList): bool
+	{
+		foreach (explode(',', $allowedList) as $allowed) {
+			$allowed = trim($allowed);
+			if ($allowed !== '' && fnmatch(strtolower($allowed), strtolower($host))) {
 				return true;
 			}
 		}
@@ -475,44 +557,22 @@ class Network
 	{
 		$urldata = parse_url($url);
 
-		if (!empty($urldata['query'])) {
-			$query = $urldata['query'];
-			parse_str($query, $querydata);
-
-			foreach ($querydata as $param => $value) {
-				if (in_array(
-					$param,
-					[
-						'utm_source', 'utm_medium', 'utm_term', 'utm_content', 'utm_campaign',
-						// As seen from Purism
-						'mtm_source', 'mtm_medium', 'mtm_term', 'mtm_content', 'mtm_campaign',
-						'wt_mc', 'pk_campaign', 'pk_kwd', 'mc_cid', 'mc_eid',
-						'fb_action_ids', 'fb_action_types', 'fb_ref',
-						'awesm', 'wtrid',
-						'woo_campaign', 'woo_source', 'woo_medium', 'woo_content', 'woo_term'],
-				)
-				) {
-					$pair = $param . '=' . urlencode($value);
-					$url  = str_replace($pair, '', $url);
-
-					// Second try: if the url isn't encoded completely
-					$pair = $param . '=' . str_replace(' ', '+', $value);
-					$url  = str_replace($pair, '', $url);
-
-					// Third try: Maybe the url isn't encoded at all
-					$pair = $param . '=' . $value;
-					$url  = str_replace($pair, '', $url);
-
-					$url = str_replace(['?&', '&&'], ['?', ''], $url);
-				}
-			}
-
-			if (str_ends_with($url, '?')) {
-				$url = substr($url, 0, -1);
-			}
+		if (empty($urldata['query']) || !filter_var($url, FILTER_VALIDATE_URL)) {
+			return $url;
 		}
 
-		return $url;
+		parse_str($urldata['query'], $querydata);
+
+		$querydata = array_diff_key($querydata, array_flip(self::TRACKING_QUERY_PARAMS));
+
+		$urldata['query'] = http_build_query($querydata);
+
+		try {
+			return (string) Uri::fromParts($urldata);
+		} catch (\Throwable) {
+			DI::logger()->warning('Invalid URL', ['url' => $url]);
+			return $url;
+		}
 	}
 
 	/**

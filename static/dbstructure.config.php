@@ -44,7 +44,7 @@ use Friendica\Database\DBA;
 
 // This file is required several times during the test in DbaDefinition which justifies this condition
 if (!defined('DB_UPDATE_VERSION')) {
-	define('DB_UPDATE_VERSION', 1598);
+	define('DB_UPDATE_VERSION', 1609);
 }
 
 return [
@@ -197,7 +197,7 @@ return [
 			"uri-id"           => ["type" => "int unsigned", "foreign" => ["item-uri" => "id"], "comment" => "Id of the item-uri table entry that contains the contact url"],
 			"addr"             => ["type" => "varchar(255)", "not null" => "1", "default" => "", "comment" => ""],
 			"alias"            => ["type" => "varbinary(383)", "not null" => "1", "default" => "", "comment" => ""],
-			"pubkey"           => ["type" => "text", "comment" => "RSA public key 4096 bit"],
+			"pubkey"           => ["type" => "text", "comment" => "RSA public key 4096 bit, or, for Ed25519 only ActivityPub actors, the Multikey in multibase form"],
 			"prvkey"           => ["type" => "text", "comment" => "RSA private key 4096 bit"],
 			"batch"            => ["type" => "varbinary(383)", "not null" => "1", "default" => "", "comment" => ""],
 			"notify"           => ["type" => "varbinary(383)", "comment" => ""],
@@ -450,7 +450,7 @@ return [
 			"header"             => ["type" => "varbinary(383)", "comment" => "Header picture"],
 			"addr"               => ["type" => "varchar(255)", "comment" => ""],
 			"alias"              => ["type" => "varbinary(383)", "comment" => ""],
-			"pubkey"             => ["type" => "text", "comment" => ""],
+			"pubkey"             => ["type" => "text", "comment" => "RSA public key in PEM format or, for Ed25519 only actors, the Multikey in multibase form"],
 			"subscribe"          => ["type" => "varbinary(383)", "comment" => ""],
 			"baseurl"            => ["type" => "varbinary(383)", "comment" => "baseurl of the ap contact"],
 			"gsid"               => ["type" => "int unsigned", "foreign" => ["gserver" => "id", "on delete" => "restrict"], "comment" => "Global Server ID"],
@@ -1021,19 +1021,20 @@ return [
 	"mailacct" => [
 		"comment" => "Mail account data for fetching mails",
 		"fields"  => [
-			"id"           => ["type" => "int unsigned", "not null" => "1", "extra" => "auto_increment", "primary" => "1", "comment" => "sequential ID"],
-			"uid"          => ["type" => "mediumint unsigned", "not null" => "1", "default" => "0", "foreign" => ["user" => "uid"], "comment" => "User id"],
-			"server"       => ["type" => "varchar(255)", "not null" => "1", "default" => "", "comment" => ""],
-			"port"         => ["type" => "smallint unsigned", "not null" => "1", "default" => "0", "comment" => ""],
-			"ssltype"      => ["type" => "varchar(16)", "not null" => "1", "default" => "", "comment" => ""],
-			"mailbox"      => ["type" => "varchar(255)", "not null" => "1", "default" => "", "comment" => ""],
-			"user"         => ["type" => "varchar(255)", "not null" => "1", "default" => "", "comment" => ""],
-			"pass"         => ["type" => "text", "comment" => ""],
-			"reply_to"     => ["type" => "varchar(255)", "not null" => "1", "default" => "", "comment" => ""],
-			"action"       => ["type" => "tinyint unsigned", "not null" => "1", "default" => "0", "comment" => ""],
-			"movetofolder" => ["type" => "varchar(255)", "not null" => "1", "default" => "", "comment" => ""],
-			"pubmail"      => ["type" => "boolean", "not null" => "1", "default" => "0", "comment" => ""],
-			"last_check"   => ["type" => "datetime", "not null" => "1", "default" => DBA::NULL_DATETIME, "comment" => ""],
+			"id"              => ["type" => "int unsigned", "not null" => "1", "extra" => "auto_increment", "primary" => "1", "comment" => "sequential ID"],
+			"uid"             => ["type" => "mediumint unsigned", "not null" => "1", "default" => "0", "foreign" => ["user" => "uid"], "comment" => "User id"],
+			"server"          => ["type" => "varchar(255)", "not null" => "1", "default" => "", "comment" => ""],
+			"port"            => ["type" => "smallint unsigned", "not null" => "1", "default" => "0", "comment" => ""],
+			"ssltype"         => ["type" => "varchar(16)", "not null" => "1", "default" => "", "comment" => ""],
+			"novalidate_cert" => ["type" => "boolean", "not null" => "1", "default" => "0", "comment" => "Don't verify the server certificate"],
+			"mailbox"         => ["type" => "varchar(255)", "not null" => "1", "default" => "", "comment" => ""],
+			"user"            => ["type" => "varchar(255)", "not null" => "1", "default" => "", "comment" => ""],
+			"pass"            => ["type" => "text", "comment" => ""],
+			"reply_to"        => ["type" => "varchar(255)", "not null" => "1", "default" => "", "comment" => ""],
+			"action"          => ["type" => "tinyint unsigned", "not null" => "1", "default" => "0", "comment" => ""],
+			"movetofolder"    => ["type" => "varchar(255)", "not null" => "1", "default" => "", "comment" => ""],
+			"pubmail"         => ["type" => "boolean", "not null" => "1", "default" => "0", "comment" => ""],
+			"last_check"      => ["type" => "datetime", "not null" => "1", "default" => DBA::NULL_DATETIME, "comment" => ""],
 		],
 		"indexes" => [
 			"PRIMARY" => ["id"],
@@ -1646,7 +1647,7 @@ return [
 			// every container start, since bin/dbstructure-auto-update.sh runs this
 			// unconditionally) while the FK constraint keeps blocking that very
 			// statement, same class of issue as addon/larpnet_fcm's fcm-token.
-			"uid"     => ["uid"],
+			"uid" => ["uid"],
 		],
 	],
 	"larpnet-matrix-escrow" => [
@@ -1680,10 +1681,10 @@ return [
 			"application-id" => ["type" => "int unsigned", "comment" => "App that registered (native apps), to hand it a token on confirmation"],
 		],
 		"indexes" => [
-			"PRIMARY"   => ["uid"],
-			"public-id" => ["UNIQUE", "public-id"],
+			"PRIMARY"    => ["uid"],
+			"public-id"  => ["UNIQUE", "public-id"],
 			"token-hash" => ["token-hash"],
-			"expires"   => ["expires"],
+			"expires"    => ["expires"],
 		],
 	],
 	"larpnet-registration-ip" => [

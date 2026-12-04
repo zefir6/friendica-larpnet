@@ -12,6 +12,7 @@ use DOMDocument;
 use DOMXPath;
 use Friendica\App;
 use Friendica\AppHelper;
+use Friendica\BaseModule;
 use Friendica\Content\Nav;
 use Friendica\Content\Text\HTML;
 use Friendica\Core\Config\Capability\IManageConfigValues;
@@ -273,6 +274,7 @@ class Page implements ArrayAccess
 			],
 
 			'$local_user'     => $localUID,
+			'$action_token'   => BaseModule::getFormSecurityToken('action'),
 			'$generator'      => 'Friendica' . ' ' . App::VERSION,
 			'$update_content' => (int) $pConfig->get($localUID, 'system', 'update_content'),
 			'$spa_mode'       => (int) $pConfig->get($localUID, 'system', 'enable_spa'),
@@ -531,8 +533,10 @@ class Page implements ArrayAccess
 
 			$content = HTML::toNumericEntities($this->page["content"]);
 
-			/// @TODO one day, kill those error-suppressing @ stuff, or PHP should ban it
-			@$doc->loadHTML($content);
+			if ($content !== '') {
+				/// @TODO one day, kill those error-suppressing @ stuff, or PHP should ban it
+				@$doc->loadHTML($content);
+			}
 
 			$xpath = new DOMXPath($doc);
 

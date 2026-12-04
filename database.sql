@@ -1,6 +1,6 @@
 -- ------------------------------------------
 -- Friendica 2026.08-rc (Blutwurz)
--- DB_UPDATE_VERSION 1598
+-- DB_UPDATE_VERSION 1609
 -- ------------------------------------------
 
 
@@ -153,7 +153,7 @@ CREATE TABLE IF NOT EXISTS `contact` (
 	`uri-id` int unsigned COMMENT 'Id of the item-uri table entry that contains the contact url',
 	`addr` varchar(255) NOT NULL DEFAULT '' COMMENT '',
 	`alias` varbinary(383) NOT NULL DEFAULT '' COMMENT '',
-	`pubkey` text COMMENT 'RSA public key 4096 bit',
+	`pubkey` text COMMENT 'RSA public key 4096 bit, or, for Ed25519 only ActivityPub actors, the Multikey in multibase form',
 	`prvkey` text COMMENT 'RSA private key 4096 bit',
 	`batch` varbinary(383) NOT NULL DEFAULT '' COMMENT '',
 	`notify` varbinary(383) COMMENT '',
@@ -405,7 +405,7 @@ CREATE TABLE IF NOT EXISTS `apcontact` (
 	`header` varbinary(383) COMMENT 'Header picture',
 	`addr` varchar(255) COMMENT '',
 	`alias` varbinary(383) COMMENT '',
-	`pubkey` text COMMENT '',
+	`pubkey` text COMMENT 'RSA public key in PEM format or, for Ed25519 only actors, the Multikey in multibase form',
 	`subscribe` varbinary(383) COMMENT '',
 	`baseurl` varbinary(383) COMMENT 'baseurl of the ap contact',
 	`gsid` int unsigned COMMENT 'Global Server ID',
@@ -996,6 +996,7 @@ CREATE TABLE IF NOT EXISTS `mailacct` (
 	`server` varchar(255) NOT NULL DEFAULT '' COMMENT '',
 	`port` smallint unsigned NOT NULL DEFAULT 0 COMMENT '',
 	`ssltype` varchar(16) NOT NULL DEFAULT '' COMMENT '',
+	`novalidate_cert` boolean NOT NULL DEFAULT '0' COMMENT 'Don\'t verify the server certificate',
 	`mailbox` varchar(255) NOT NULL DEFAULT '' COMMENT '',
 	`user` varchar(255) NOT NULL DEFAULT '' COMMENT '',
 	`pass` text COMMENT '',
@@ -1633,6 +1634,69 @@ CREATE TABLE IF NOT EXISTS `post-question-option` (
 	 PRIMARY KEY(`uri-id`,`id`),
 	FOREIGN KEY (`uri-id`) REFERENCES `item-uri` (`id`) ON UPDATE RESTRICT ON DELETE CASCADE
 ) DEFAULT COLLATE utf8mb4_general_ci COMMENT='Question option';
+
+--
+-- TABLE post-question-option-vote
+--
+CREATE TABLE IF NOT EXISTS `post-question-option-vote` (
+	`uri-id` int unsigned NOT NULL COMMENT 'Id of the item-uri table entry for the poll\'s root post',
+	`uid` mediumint unsigned NOT NULL COMMENT 'The voting local user',
+	`option` int unsigned NOT NULL COMMENT 'post-question-option.id chosen',
+	`created` datetime NOT NULL DEFAULT '0001-01-01 00:00:00' COMMENT 'When the vote was cast',
+	 PRIMARY KEY(`uri-id`,`uid`,`option`),
+	 INDEX `uid` (`uid`),
+	FOREIGN KEY (`uri-id`) REFERENCES `item-uri` (`id`) ON UPDATE RESTRICT ON DELETE CASCADE,
+	FOREIGN KEY (`uid`) REFERENCES `user` (`uid`) ON UPDATE RESTRICT ON DELETE CASCADE
+) DEFAULT COLLATE utf8mb4_general_ci COMMENT='larpnet: local per-user record of a cast poll vote. Local votes only -- remote-origin poll tallies are still mirrored into post-question-option.replies via the existing ActivityPub inbound path, which does not use this table';
+
+--
+-- TABLE larpnet-matrix-escrow
+--
+CREATE TABLE IF NOT EXISTS `larpnet-matrix-escrow` (
+	`uid` mediumint unsigned NOT NULL COMMENT 'Owner User id',
+	`mode` varchar(16) NOT NULL DEFAULT 'standard' COMMENT 'standard (server holds the recovery passphrase) or private (only the user does)',
+	`state` varchar(16) NOT NULL DEFAULT 'pending' COMMENT 'pending (passphrase issued, no client has applied it to the account yet) or active',
+	`passphrase-enc` text COMMENT 'Recovery passphrase, secretbox-encrypted with LARPNET_MATRIX_ESCROW_KEY; NULL in private mode',
+	`updated` datetime NOT NULL DEFAULT '0001-01-01 00:00:00' COMMENT 'Last change',
+	 PRIMARY KEY(`uid`),
+	FOREIGN KEY (`uid`) REFERENCES `user` (`uid`) ON UPDATE RESTRICT ON DELETE CASCADE
+) DEFAULT COLLATE utf8mb4_general_ci COMMENT='larpnet: per-user chat (Matrix) encryption mode, plus the server-held recovery passphrase in Standard mode -- see addon/larpnet_matrix/CLAUDE.md \'Encryption modes\'';
+
+--
+-- TABLE larpnet-registration
+--
+CREATE TABLE IF NOT EXISTS `larpnet-registration` (
+	`uid` mediumint unsigned NOT NULL COMMENT 'The pending user',
+	`public-id` varchar(64) NOT NULL DEFAULT '' COMMENT 'Opaque id the client confirms the code against',
+	`token-hash` varchar(64) NOT NULL DEFAULT '' COMMENT 'sha256 of the emailed link token',
+	`code-hash` varchar(64) NOT NULL DEFAULT '' COMMENT 'HMAC of the emailed 6-digit code',
+	`attempts` tinyint unsigned NOT NULL DEFAULT 0 COMMENT 'Wrong code entries so far',
+	`sends` tinyint unsigned NOT NULL DEFAULT 1 COMMENT 'Emails sent so far',
+	`last-sent` datetime NOT NULL DEFAULT '0001-01-01 00:00:00' COMMENT 'When the last email went out',
+	`created` datetime NOT NULL DEFAULT '0001-01-01 00:00:00' COMMENT '',
+	`expires` datetime NOT NULL DEFAULT '0001-01-01 00:00:00' COMMENT 'Unconfirmed accounts are deleted after this',
+	`needs-approval` boolean NOT NULL DEFAULT '0' COMMENT 'Goes to the admin approval queue once confirmed',
+	`note` text COMMENT 'Note to the admin, with the automatic check\'s findings',
+	`language` varchar(32) NOT NULL DEFAULT '' COMMENT '',
+	`application-id` int unsigned COMMENT 'App that registered (native apps), to hand it a token on confirmation',
+	 PRIMARY KEY(`uid`),
+	 UNIQUE INDEX `public-id` (`public-id`),
+	 INDEX `token-hash` (`token-hash`),
+	 INDEX `expires` (`expires`),
+	FOREIGN KEY (`uid`) REFERENCES `user` (`uid`) ON UPDATE RESTRICT ON DELETE CASCADE
+) DEFAULT COLLATE utf8mb4_general_ci COMMENT='larpnet: a registration waiting for its email address to be confirmed -- see src/Model/LarpnetRegistration.php. The user row exists (verified=0, blocked=1) until confirmation or expiry';
+
+--
+-- TABLE larpnet-registration-ip
+--
+CREATE TABLE IF NOT EXISTS `larpnet-registration-ip` (
+	`id` int unsigned NOT NULL auto_increment COMMENT '',
+	`ip-hash` varchar(64) NOT NULL DEFAULT '' COMMENT 'HMAC of the client IP',
+	`created` datetime NOT NULL DEFAULT '0001-01-01 00:00:00' COMMENT '',
+	 PRIMARY KEY(`id`),
+	 INDEX `ip-hash` (`ip-hash`,`created`),
+	 INDEX `created` (`created`)
+) DEFAULT COLLATE utf8mb4_general_ci COMMENT='larpnet: recent registration attempts per IP (HMAC, never the raw address), for rate limits and the risk score; rows older than a week are purged';
 
 --
 -- TABLE post-searchindex
@@ -2890,7 +2954,8 @@ CREATE VIEW `post-thread-origin-view` AS SELECT
 			LEFT JOIN `item-uri` AS `quote-item-uri` ON `quote-item-uri`.`id` = `post-quote`.`quote-uri-id`
 			LEFT JOIN `post-delivery-data` ON `post-delivery-data`.`uri-id` = `post-origin`.`uri-id`
 			LEFT JOIN `post-question` ON `post-question`.`uri-id` = `post-origin`.`uri-id`
-			LEFT JOIN `permissionset` ON `permissionset`.`id` = `post-thread-user`.`psid`;
+			LEFT JOIN `permissionset` ON `permissionset`.`id` = `post-thread-user`.`psid`
+			WHERE `post-user`.`visible` AND NOT `post-user`.`deleted`;
 
 --
 -- VIEW post-user-view

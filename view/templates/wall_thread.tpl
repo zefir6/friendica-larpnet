@@ -20,10 +20,10 @@
 {{if $item.thread_level<3}}
 <button type="button" class="hide-comments-outer fakelink" onclick="showHideComments({{$item.id}});">
 			<span id="hide-comments-total-{{$item.id}}" class="hide-comments-total">
-				{{$item.num_comments}} - {{$item.show_text}}
+				{{$item.show_text}}
 			</span>
 	<span id="hide-comments-{{$item.id}}" class="hide-comments" style="display: none">
-				{{$item.num_comments}} - {{$item.hide_text}}
+				{{$item.hide_text}}
 			</span>
 </button>
 <div id="collapsed-comments-{{$item.id}}" class="collapsed-comments" style="display: none;">
@@ -40,9 +40,9 @@
 			</div>
 
             {{if $item.thread_level<7}}
-			<div class="wall-item-container {{$item.indent}} {{$item.shiny}} {{$item.network}} thread_level_{{$item.thread_level}}" id="item-{{$item.guid}}">
+			<div class="wall-item-container {{$item.indent}} {{$item.shiny}} {{$item.network}} thread_level_{{$item.thread_level}}" id="item-{{$item.guid}}" data-uri-id="{{$item.uriid}}">
                 {{else}}
-				<div class="wall-item-container {{$item.indent}} {{$item.shiny}} {{$item.network}} thread_level_7" id="item-{{$item.guid}}">
+				<div class="wall-item-container {{$item.indent}} {{$item.shiny}} {{$item.network}} thread_level_7" id="item-{{$item.guid}}" data-uri-id="{{$item.uriid}}">
                     {{/if}}
                     {{if $item.thread_level==1}}
 						<span class="commented" style="display: none;">{{$item.commented}}</span>
@@ -101,22 +101,24 @@
 					<div class="wall-item-bottom">
 						<div class="wall-item-links">
 						</div>
+					{{if (!$item.suppress_tags && ($item.hashtags || $item.mentions)) || $item.folders || $item.categories}}
 						<div class="tags wall-item-tags">
-							{{if !$item.suppress_tags}}
-								{{foreach $item.hashtags as $tag}}
-									<span class="tag">{{$tag nofilter}}</span>
-								{{/foreach}}
-								{{foreach $item.mentions as $tag}}
-									<span class="mention">{{$tag nofilter}}</span>
-								{{/foreach}}
-							{{/if}}
-							{{foreach $item.folders as $cat}}
-								<span class="folder"><a href="{{$cat.url}}">{{$cat.name}}</a>{{if $cat.removeurl}} (<a href="{{$cat.removeurl}}" title="{{$remove}}">x</a>) {{/if}} </span>
+						{{if !$item.suppress_tags}}
+							{{foreach $item.hashtags as $tag}}
+								<span class="tag">{{$tag nofilter}}</span>
 							{{/foreach}}
-							{{foreach $item.categories as $cat}}
-								<span class="category"><a href="{{$cat.url}}">{{$cat.name}}</a>{{if $cat.removeurl}} (<a href="{{$cat.removeurl}}" title="{{$remove}}">x</a>) {{/if}} </span>
+							{{foreach $item.mentions as $tag}}
+								<span class="mention">{{$tag nofilter}}</span>
 							{{/foreach}}
+						{{/if}}
+						{{foreach $item.folders as $cat}}
+							<span class="folder"><a href="{{$cat.url}}">{{$cat.name}}</a>{{if $cat.removeurl}} (<a href="{{$cat.removeurl}}" class="post-action" title="{{$remove}}">x</a>) {{/if}} </span>
+						{{/foreach}}
+						{{foreach $item.categories as $cat}}
+							<span class="category"><a href="{{$cat.url}}">{{$cat.name}}</a>{{if $cat.removeurl}} (<a href="{{$cat.removeurl}}" class="post-action" title="{{$remove}}">x</a>) {{/if}} </span>
+						{{/foreach}}
 						</div>
+					{{/if}}
                         {{if $item.edited}}
 							<div class="itemedited text-muted">{{$item.edited['label']}} (<span title="{{$item.edited['date']}}">{{$item.edited['relative']}}</span>)</div>
                         {{/if}}
@@ -135,6 +137,8 @@
 
                                 {{if $item.comment_html}}
 									<a role="button" id="comment-{{$item.id}}" class="fakelink togglecomment" onclick="openClose('item-comments-{{$item.id}}'); commentExpand({{$item.id}});" title="{{$item.switchcomment}}"><i class="icon-commenting"><span class="sr-only">{{$item.switchcomment}}</span></i></a>
+                                {{elseif $item.flat && !$item.previewing}}
+									<a role="button" id="comment-{{$item.id}}" href="{{$item.plink.orig}}" title="{{$item.switchcomment}}"><i class="icon-commenting"><span class="sr-only">{{$item.switchcomment}}</span></i></a>
                                 {{/if}}
 
                                 {{if $item.isevent}}
@@ -188,7 +192,7 @@
 									<input type="checkbox" title="{{$item.drop.select}}" name="itemselected[]" class="item-select" value="{{$item.id}}" />
                                 {{/if}}
                                 {{if $item.drop && $item.drop.dropping}}
-									<a role="button" href="item/drop/{{$item.id}}/{{$item.return}}" onclick="return confirmDelete();" title="{{$item.drop.label}}"><i class="icon-trash icon-large"><span class="sr-only">{{$item.drop.label}}</span></i></a>
+									<a role="button" class="post-action" href="item/drop/{{$item.id}}/{{$item.return}}" onclick="return confirmDelete();" title="{{$item.drop.label}}"><i class="icon-trash icon-large"><span class="sr-only">{{$item.drop.label}}</span></i></a>
                                 {{/if}}
                                 {{if $item.report}}
 									<a href="{{$item.report.href}}" title="{{$item.report.label}}"><i class="icon-flag icon-large"><span class="sr-only">{{$item.report.label}}</span></i></a>
