@@ -189,9 +189,9 @@ $(document).ready(function () {
 // so it needs no schema change, shows on the event post and federates.
 
 // The leading picture BBCode of a description, or null.
-var LARPNET_EVENT_IMAGE_RE = /^\s*(\[url=[^\]]*\]\s*)?\[img(?:=([^\]]+))?\]([^\[]*)\[\/img\](\s*\[\/url\])?\s*/i;
+var LARPNET_EVENT_IMAGE_RE = /^\s*(\[url=[^\]]*\]\s*)?\[img(?:=([^\]]+))?\]([^[]*)\[\/img\](\s*\[\/url\])?\s*/i;
 // Any picture anywhere in it (the calendar cover also uses older events' inline images).
-var LARPNET_ANY_IMAGE_RE = /\[img(?:=([^\]]+))?\]([^\[]*)\[\/img\]/i;
+var LARPNET_ANY_IMAGE_RE = /\[img(?:=([^\]]+))?\]([^[]*)\[\/img\]/i;
 
 // The cover image URL of a calendar event (its desc is HTML-escaped BBCode), or ''.
 function larpnetEventImageUrl(desc) {
