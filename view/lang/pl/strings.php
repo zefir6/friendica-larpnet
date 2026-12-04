@@ -2894,6 +2894,7 @@ $a->strings['Done. Your browser may ask you to confirm.'] = 'Gotowe. Przeglądar
 $a->strings['This browser does not support it.'] = 'Ta przeglądarka tego nie obsługuje.';
 $a->strings['Larpnet on your phone'] = 'Larpnet na telefonie';
 $a->strings['Apps for iPhone and Android, and how to add Larpnet to your home screen:'] = 'Aplikacje na iPhone\'a i Androida oraz jak dodać Larpnet do ekranu głównego:';
+$a->strings['How to add Larpnet to your home screen'] = 'Jak dodać Larpnet do ekranu głównego';
 // larpnet: registration anti-spam and email confirmation (Model\LarpnetRegistration, Module\LarpnetRegisterVerify, Module\Api\Mastodon\LarpnetRegistration)
 $a->strings['Hello %s, please confirm your email address to finish creating your account at %s.'] = 'Cześć %s, potwierdź swój adres e-mail, aby dokończyć zakładanie konta w serwisie %s.';
 $a->strings['Open this link to confirm:'] = 'Otwórz ten link, aby potwierdzić:';
