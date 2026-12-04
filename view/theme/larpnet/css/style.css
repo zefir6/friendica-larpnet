@@ -4322,6 +4322,297 @@ div.login-form, .login-content-wrapper,
 	font-size: 13px;
 }
 
+/**
+ * larpnet: calendar look. A soft grid card, weekday caps, today as a filled
+ * brand circle, events as brand-coloured pills (with the event picture as a
+ * thumbnail), covers in the hover card and list view. Colours come from the
+ * scheme variables or neutral translucent greys, so light and dark both work.
+ */
+#fc-header {
+	align-items: center;
+	gap: 12px;
+	margin-top: 16px;
+}
+#fc-fc-header-left.btn-group {
+	display: flex;
+	gap: 6px;
+}
+#fc-fc-header-left .btn-eventnav {
+	border-radius: 999px !important;
+	border: 1px solid rgba(127, 127, 127, .25);
+	background: transparent;
+	color: inherit;
+	min-width: 36px;
+	height: 36px;
+	padding: 0 12px;
+	font-weight: 600;
+	margin: 0;
+}
+#fc-fc-header-left .btn-eventnav:hover,
+#fc-fc-header-left .btn-eventnav:focus {
+	background: color-mix(in srgb, $link_color 12%, transparent);
+	border-color: $link_color;
+	color: $link_color;
+}
+#fc-fc-header-left .btn-eventnav .ri {
+	font-size: 20px;
+	vertical-align: middle;
+}
+#fc-title {
+	padding-left: 0;
+	font-size: 22px;
+	font-weight: 700;
+	text-transform: capitalize;
+	letter-spacing: -.01em;
+}
+#events-calendar .fc-view-container {
+	margin-top: 12px;
+	border: 1px solid rgba(127, 127, 127, .18);
+	border-radius: 14px;
+	overflow: hidden;
+}
+#events-calendar .fc-month-view thead th.fc-day-header,
+#events-calendar .fc-agenda-view thead th.fc-day-header {
+	padding: 10px 0 8px;
+	font-size: 11px;
+	font-weight: 700;
+	letter-spacing: .08em;
+	text-transform: uppercase;
+	opacity: .6;
+	border: none;
+}
+#events-calendar .fc-month-view thead td.fc-widget-header,
+#events-calendar .fc-month-view thead th.fc-widget-header {
+	border-bottom: 1px solid rgba(127, 127, 127, .18);
+}
+#events-calendar .fc-month-view .fc-day-grid-container .fc-row {
+	border-bottom: 1px solid rgba(127, 127, 127, .14);
+}
+#events-calendar .fc-month-view .fc-row:last-child {
+	border-bottom: none;
+}
+#events-calendar .fc-month-view td.fc-day {
+	border: none;
+	border-left: 1px solid rgba(127, 127, 127, .10);
+	padding: 0;
+}
+#events-calendar .fc-month-view td.fc-day:first-child {
+	border-left: none;
+}
+#events-calendar .fc-month-view td.fc-day.fc-other-month {
+	background: rgba(127, 127, 127, .05);
+}
+#events-calendar .fc-month-view td.fc-day.fc-today {
+	background: color-mix(in srgb, $link_color 7%, transparent);
+}
+#events-calendar.fc-ltr .fc-basic-view .fc-day-top .fc-day-number {
+	float: left;
+	margin: 6px 0 2px 6px;
+	min-width: 26px;
+	height: 26px;
+	line-height: 26px;
+	padding: 0 6px;
+	border-radius: 999px;
+	text-align: center;
+	font-size: 13px;
+	font-weight: 600;
+}
+#events-calendar .fc-basic-view .fc-day-top.fc-other-month .fc-day-number {
+	opacity: .35;
+}
+#events-calendar .fc-basic-view .fc-day-top.fc-past:not(.fc-other-month) .fc-day-number {
+	opacity: .6;
+}
+#events-calendar .fc-basic-view .fc-day-top.fc-today .fc-day-number {
+	background: $link_color;
+	color: #fff;
+	opacity: 1;
+}
+#events-calendar .fc-event {
+	margin: 1px 4px 2px;
+	padding: 2px 7px;
+	border: none;
+	border-radius: 7px;
+	background: color-mix(in srgb, $link_color 16%, transparent);
+	color: inherit;
+	font-size: 12px;
+	font-weight: 600;
+	line-height: 1.35;
+	box-shadow: inset 3px 0 0 $link_color;
+	transition: background-color .15s ease, transform .15s ease;
+	cursor: pointer;
+}
+#events-calendar .fc-event:hover {
+	background: color-mix(in srgb, $link_color 28%, transparent);
+	color: inherit;
+}
+#events-calendar .fc-event .fc-content {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	overflow: hidden;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+}
+#events-calendar .fc-month-view .fc-content .fc-title {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	min-width: 0;
+}
+#events-calendar .fc-month-view .fc-content .fc-title .item-desc {
+	font-size: 12px;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+#events-calendar .larpnet-fc-thumb {
+	flex: none;
+	width: 18px;
+	height: 18px;
+	border-radius: 50%;
+	object-fit: cover;
+	box-shadow: 0 0 0 1.5px $link_color;
+}
+#events-calendar .fc-event.larpnet-fc-has-thumb {
+	padding-left: 4px;
+}
+#events-calendar .fc-more {
+	margin-left: 8px;
+	font-size: 12px;
+	font-weight: 600;
+	color: $link_color;
+}
+/* Week/day views: same pills, a soft today column. */
+#events-calendar .fc-agenda-view .fc-today {
+	background: color-mix(in srgb, $link_color 6%, transparent);
+}
+#events-calendar .fc-time-grid-event {
+	border-radius: 8px;
+}
+
+/* List view: event cards with cover pictures. */
+#events-calendar .fc-list-view {
+	border: none;
+}
+#events-calendar .fc-listMonth-view .fc-list-heading td {
+	padding: 14px 16px 6px;
+	background: transparent;
+	border: none;
+	font-size: 12px;
+	font-weight: 700;
+	letter-spacing: .06em;
+	text-transform: uppercase;
+	opacity: .7;
+}
+#events-calendar .fc-listMonth-view .fc-list-item-title {
+	padding: 4px 12px 10px;
+}
+#events-calendar .fc-listMonth-view .fc-list-item-title .separator {
+	display: none;
+}
+#events-calendar .fc-listMonth-view .event-card {
+	border: 1px solid rgba(127, 127, 127, .18);
+	border-radius: 12px;
+	overflow: hidden;
+	transition: box-shadow .15s ease, transform .15s ease;
+}
+#events-calendar .fc-listMonth-view .fc-list-item:hover .event-card {
+	box-shadow: 0 6px 18px rgba(0, 0, 0, .12);
+	transform: translateY(-1px);
+}
+
+/* The event picture as a cover: hover card and list view. */
+.larpnet-event-cover {
+	margin: 0;
+	aspect-ratio: 16 / 7;
+	overflow: hidden;
+	background: rgba(127, 127, 127, .08);
+}
+.larpnet-event-cover img {
+	display: block;
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+}
+.popover.event-card {
+	border-radius: 12px;
+	overflow: hidden;
+	max-width: 320px;
+}
+.popover.event-card .popover-content {
+	padding: 0;
+}
+.popover.event-card .event-card-basic-content {
+	padding: 10px 12px;
+}
+
+/* Date badge (hover card, list view): brand month strip over the day. */
+.event-card .event-date-wrapper {
+	display: inline-flex;
+	flex-direction: column;
+	align-items: center;
+	min-width: 48px;
+	border-radius: 10px;
+	overflow: hidden;
+	border: 1px solid rgba(127, 127, 127, .2);
+}
+.event-card .event-date-wrapper .event-card-short-month {
+	display: block;
+	width: 100%;
+	padding: 2px 6px;
+	background: $link_color;
+	color: #fff;
+	font-size: 11px;
+	font-weight: 700;
+	text-transform: uppercase;
+	text-align: center;
+}
+.event-card .event-date-wrapper.medium .event-card-short-date {
+	display: block;
+	padding: 2px 6px 4px;
+	font-size: 20px;
+	font-weight: 700;
+	line-height: 1.2;
+}
+
+/* The event itself (modal and post): pictures in the description fill the width. */
+.vevent .event-description img,
+.event-wrapper .vevent img {
+	max-width: 100%;
+	height: auto;
+	border-radius: 10px;
+}
+
+/* Event form: picture control. */
+.larpnet-event-image-preview {
+	position: relative;
+	margin-bottom: 8px;
+	border-radius: 12px;
+	overflow: hidden;
+	aspect-ratio: 16 / 7;
+	background: rgba(127, 127, 127, .08);
+}
+.larpnet-event-image-preview img {
+	display: block;
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+}
+.larpnet-event-image-preview .larpnet-event-image-remove {
+	position: absolute;
+	top: 8px;
+	right: 8px;
+	border-radius: 999px;
+	box-shadow: 0 2px 8px rgba(0, 0, 0, .25);
+}
+.larpnet-event-image-status {
+	margin-left: 8px;
+}
+/* The raw file input stays hidden (the theme's input styles override [hidden]). */
+#larpnet-event-image-file {
+	display: none !important;
+}
+
 .generic-page-wrapper.contact-follow-wrapper {
 	min-height: auto;
 }

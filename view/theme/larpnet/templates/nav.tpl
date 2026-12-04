@@ -101,15 +101,7 @@
 							</li>
 						{{/if}}
 
-						{{if $nav.messages}}
-							<li class="nav-segment hidden-xs">
-								<a accesskey="m" id="nav-messages-link" href="{{$nav.messages.0}}" data-toggle="tooltip" data-viewport="#topbar-first"
-									aria-label="{{$nav.messages.1}}" title="{{$nav.messages.1}}"
-									class="nav-menu nav-legacy-link {{$sel.messages}}"><span class="nav-icon"><i class="ri ri-mail-line ri-lg ri-fw"
-										aria-hidden="true"></i><span id="mail-update"
-										class="nav-mail-badge badge nav-notification"></span></span><span class="nav-menu-label hidden-xs hidden-sm hidden-md">{{$nav.messages.1}}</span></a>
-							</li>
-						{{/if}}
+						{{* larpnet: classic Messages (legacy DMs) only in the user menus below, not in the bar -- chat is the messaging surface *}}
 
 						{{if $nav.contacts}}
 							<li class="nav-segment hidden-xs">
@@ -117,6 +109,15 @@
 									aria-label="{{$nav.contacts.1}}" title="{{$nav.contacts.1}}"
 									class="nav-menu {{$sel.contacts}} {{$nav.contacts.2}}"><span class="nav-icon"><i
 										class="ri ri-contacts-line ri-lg ri-fw"></i></span><span class="nav-menu-label hidden-xs hidden-sm hidden-md">{{$nav.contacts.1}}</span></a>
+							</li>
+						{{/if}}
+
+						{{* larpnet: the global stream, its own entry instead of a tab on the Larpnet page (theme.php) *}}
+						{{if $nav.global_community}}
+							<li class="nav-segment">
+								<a accesskey="g" class="nav-menu {{$sel.global_community}}" href="{{$nav.global_community.0}}"
+									data-toggle="tooltip" data-viewport="#topbar-first" aria-label="{{$nav.global_community.3}}" title="{{$nav.global_community.3}}"><span class="nav-icon"><i
+										class="ri ri-lg ri-global-line ri-fw" aria-hidden="true"></i></span><span class="nav-menu-label hidden-xs hidden-sm hidden-md">{{$nav.global_community.4}}</span></a>
 							</li>
 						{{/if}}
 

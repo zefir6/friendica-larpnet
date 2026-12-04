@@ -115,6 +115,14 @@ function larpnet_nav_labels(array &$nav_info): void
 	}
 	if (!empty($nav_info['nav']['community'])) {
 		$nav_info['nav']['community'][4] = DI::l10n()->t(LARPNET_NAV_LABEL_COMMUNITY);
+		// The community page shows no Local/Global tabs in this theme (see
+		// Module\Conversation\Community): "Larpnet" is the local stream and the
+		// global one gets its own top-bar entry -- only where the page allows it.
+		$style = (int) DI::config()->get('system', 'community_page_style');
+		if (DI::userSession()->isAuthenticated() || in_array($style, [\Friendica\Module\Conversation\Community::LOCAL_AND_GLOBAL, \Friendica\Module\Conversation\Community::GLOBAL], true)) {
+			$label = DI::l10n()->t('Global Community');
+			$nav_info['nav']['global_community'] = ['community/global', $label, '', DI::l10n()->t('Posts from users of the whole federated network'), $label];
+		}
 	}
 	if (!empty($nav_info['nav']['directory'])) {
 		$nav_info['nav']['directory'][4] = DI::l10n()->t(LARPNET_NAV_LABEL_DIRECTORY);
