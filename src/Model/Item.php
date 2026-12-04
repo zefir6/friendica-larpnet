@@ -40,6 +40,12 @@ use Friendica\Util\Proxy;
 use Friendica\Util\Strings;
 use GuzzleHttp\Psr7\Uri;
 
+/**
+ * Larpnet: upstream's ExcessiveClassComplexity limit (800) sits just above upstream's own
+ * Item; the larpnet patches (SERVER_ONLY, hidden posts) push it over.
+ *
+ * @SuppressWarnings("PHPMD.ExcessiveClassComplexity")
+ */
 class Item
 {
 	// Posting types, inspired by https://www.w3.org/TR/activitystreams-vocabulary/#object-types

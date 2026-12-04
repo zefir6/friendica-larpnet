@@ -166,9 +166,7 @@ final class LarpnetSeo
 				continue;
 			}
 			$key = mb_strtolower($name);
-			if (!isset($out[$key])) {
-				$out[$key] = $name;
-			}
+			$out[$key] ??= $name;
 			if (count($out) >= $max) {
 				break;
 			}

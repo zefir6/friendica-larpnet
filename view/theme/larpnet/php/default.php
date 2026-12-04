@@ -22,9 +22,7 @@ require_once 'view/theme/larpnet/php/larpnet_boot.php';
 require_once 'view/theme/larpnet/php/scheme.php';
 
 //	$minimal = is_modal();
-if (!isset($minimal)) {
-	$minimal = false;
-}
+$minimal ??= false;
 
 $basepath            = DI::baseUrl()->getPath() ? "/" . DI::baseUrl()->getPath() . "/" : "/";
 $larpnet             = "view/theme/larpnet";

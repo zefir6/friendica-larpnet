@@ -1636,6 +1636,69 @@ CREATE TABLE IF NOT EXISTS `post-question-option` (
 ) DEFAULT COLLATE utf8mb4_general_ci COMMENT='Question option';
 
 --
+-- TABLE post-question-option-vote
+--
+CREATE TABLE IF NOT EXISTS `post-question-option-vote` (
+	`uri-id` int unsigned NOT NULL COMMENT 'Id of the item-uri table entry for the poll\'s root post',
+	`uid` mediumint unsigned NOT NULL COMMENT 'The voting local user',
+	`option` int unsigned NOT NULL COMMENT 'post-question-option.id chosen',
+	`created` datetime NOT NULL DEFAULT '0001-01-01 00:00:00' COMMENT 'When the vote was cast',
+	 PRIMARY KEY(`uri-id`,`uid`,`option`),
+	 INDEX `uid` (`uid`),
+	FOREIGN KEY (`uri-id`) REFERENCES `item-uri` (`id`) ON UPDATE RESTRICT ON DELETE CASCADE,
+	FOREIGN KEY (`uid`) REFERENCES `user` (`uid`) ON UPDATE RESTRICT ON DELETE CASCADE
+) DEFAULT COLLATE utf8mb4_general_ci COMMENT='larpnet: local per-user record of a cast poll vote. Local votes only -- remote-origin poll tallies are still mirrored into post-question-option.replies via the existing ActivityPub inbound path, which does not use this table';
+
+--
+-- TABLE larpnet-matrix-escrow
+--
+CREATE TABLE IF NOT EXISTS `larpnet-matrix-escrow` (
+	`uid` mediumint unsigned NOT NULL COMMENT 'Owner User id',
+	`mode` varchar(16) NOT NULL DEFAULT 'standard' COMMENT 'standard (server holds the recovery passphrase) or private (only the user does)',
+	`state` varchar(16) NOT NULL DEFAULT 'pending' COMMENT 'pending (passphrase issued, no client has applied it to the account yet) or active',
+	`passphrase-enc` text COMMENT 'Recovery passphrase, secretbox-encrypted with LARPNET_MATRIX_ESCROW_KEY; NULL in private mode',
+	`updated` datetime NOT NULL DEFAULT '0001-01-01 00:00:00' COMMENT 'Last change',
+	 PRIMARY KEY(`uid`),
+	FOREIGN KEY (`uid`) REFERENCES `user` (`uid`) ON UPDATE RESTRICT ON DELETE CASCADE
+) DEFAULT COLLATE utf8mb4_general_ci COMMENT='larpnet: per-user chat (Matrix) encryption mode, plus the server-held recovery passphrase in Standard mode -- see addon/larpnet_matrix/CLAUDE.md \'Encryption modes\'';
+
+--
+-- TABLE larpnet-registration
+--
+CREATE TABLE IF NOT EXISTS `larpnet-registration` (
+	`uid` mediumint unsigned NOT NULL COMMENT 'The pending user',
+	`public-id` varchar(64) NOT NULL DEFAULT '' COMMENT 'Opaque id the client confirms the code against',
+	`token-hash` varchar(64) NOT NULL DEFAULT '' COMMENT 'sha256 of the emailed link token',
+	`code-hash` varchar(64) NOT NULL DEFAULT '' COMMENT 'HMAC of the emailed 6-digit code',
+	`attempts` tinyint unsigned NOT NULL DEFAULT 0 COMMENT 'Wrong code entries so far',
+	`sends` tinyint unsigned NOT NULL DEFAULT 1 COMMENT 'Emails sent so far',
+	`last-sent` datetime NOT NULL DEFAULT '0001-01-01 00:00:00' COMMENT 'When the last email went out',
+	`created` datetime NOT NULL DEFAULT '0001-01-01 00:00:00' COMMENT '',
+	`expires` datetime NOT NULL DEFAULT '0001-01-01 00:00:00' COMMENT 'Unconfirmed accounts are deleted after this',
+	`needs-approval` boolean NOT NULL DEFAULT '0' COMMENT 'Goes to the admin approval queue once confirmed',
+	`note` text COMMENT 'Note to the admin, with the automatic check\'s findings',
+	`language` varchar(32) NOT NULL DEFAULT '' COMMENT '',
+	`application-id` int unsigned COMMENT 'App that registered (native apps), to hand it a token on confirmation',
+	 PRIMARY KEY(`uid`),
+	 UNIQUE INDEX `public-id` (`public-id`),
+	 INDEX `token-hash` (`token-hash`),
+	 INDEX `expires` (`expires`),
+	FOREIGN KEY (`uid`) REFERENCES `user` (`uid`) ON UPDATE RESTRICT ON DELETE CASCADE
+) DEFAULT COLLATE utf8mb4_general_ci COMMENT='larpnet: a registration waiting for its email address to be confirmed -- see src/Model/LarpnetRegistration.php. The user row exists (verified=0, blocked=1) until confirmation or expiry';
+
+--
+-- TABLE larpnet-registration-ip
+--
+CREATE TABLE IF NOT EXISTS `larpnet-registration-ip` (
+	`id` int unsigned NOT NULL auto_increment COMMENT '',
+	`ip-hash` varchar(64) NOT NULL DEFAULT '' COMMENT 'HMAC of the client IP',
+	`created` datetime NOT NULL DEFAULT '0001-01-01 00:00:00' COMMENT '',
+	 PRIMARY KEY(`id`),
+	 INDEX `ip-hash` (`ip-hash`,`created`),
+	 INDEX `created` (`created`)
+) DEFAULT COLLATE utf8mb4_general_ci COMMENT='larpnet: recent registration attempts per IP (HMAC, never the raw address), for rate limits and the risk score; rows older than a week are purged';
+
+--
 -- TABLE post-searchindex
 --
 CREATE TABLE IF NOT EXISTS `post-searchindex` (

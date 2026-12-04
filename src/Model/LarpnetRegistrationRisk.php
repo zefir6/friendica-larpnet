@@ -80,7 +80,7 @@ final readonly class LarpnetRegistrationRisk
 
 		// Country, from Cloudflare. "T1" is Tor; "XX" unknown.
 		$country = strtoupper(trim((string) ($input['country'] ?? '')));
-		$home    = array_filter(array_map(fn ($c) => strtoupper(trim($c)), explode(',', (string) $settings['home_countries'])));
+		$home    = array_filter(array_map(fn ($c): string => strtoupper(trim($c)), explode(',', (string) $settings['home_countries'])));
 		if ($country === 'T1') {
 			$add(6, 'Tor network');
 		} elseif ($country !== '' && $country !== 'XX' && $home && !in_array($country, $home, true)) {
