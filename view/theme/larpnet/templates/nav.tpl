@@ -520,10 +520,10 @@
 				<span class="sr-only">Toggle navigation</span>
 				<i class="ri ri-more-2-line ri-fw ri-lg" aria-hidden="true"></i>
 			</button>
-			<a class="navbar-brand" href="#">
+			<a class="navbar-brand" href="{{$baseurl}}">
 				<div id="navbrand-container">
 					<div id="logo-img"></div>
-					<div id="navbar-brand-text"> Friendica</div>
+					<div id="navbar-brand-text"> Larpnet</div>
 				</div>
 			</a>
 		</div>
