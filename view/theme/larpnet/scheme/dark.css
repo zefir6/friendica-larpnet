@@ -387,3 +387,257 @@ textarea#profile-jot-text:focus + #preview_profile-jot-text, textarea.comment-ed
 figure.img-allocated-height {
 	background-color: rgba(255, 255, 255, 0.05);
 }
+
+/*
+ * larpnet: dark depth. The upstream dark scheme put every surface on almost
+ * the same colour (cards 4% white over the page) and outlined them with the
+ * light theme's grey #dadada glow, so the page read as one flat plane. Here
+ * the page is the deepest level, cards and bars sit one step up with a real
+ * shadow and a hairline edge, menus/hovercards/modals one more step up, and
+ * boxes inside a card (event box, inputs, quotes) sink below it.
+ */
+:root {
+	/* The page sinks below the old background so cards have room to rise. */
+	--ln-page: color-mix(in srgb, $background_color 72%, #08060a 28%);
+	--ln-surface: color-mix(in srgb, $background_color 92%, #fff 8%);
+	--ln-surface-raised: color-mix(in srgb, $background_color 85%, #fff 15%);
+	--ln-surface-hover: rgba(255, 255, 255, 0.05);
+	--ln-inset: rgba(0, 0, 0, 0.22);
+	--ln-inset-soft: rgba(0, 0, 0, 0.14);
+	--ln-edge: rgba(255, 255, 255, 0.07);
+	--ln-edge-strong: rgba(255, 255, 255, 0.12);
+	--ln-shadow: 0 1px 2px rgba(0, 0, 0, 0.35), 0 4px 14px rgba(0, 0, 0, 0.22);
+	--ln-shadow-raised: 0 8px 28px rgba(0, 0, 0, 0.45), 0 2px 6px rgba(0, 0, 0, 0.3);
+	--ln-text-muted: rgba(228, 228, 228, 0.62);
+}
+
+body {
+	background-color: var(--ln-page);
+}
+
+/* Top bars: one step above the page, separated from it by an edge + shadow. */
+#topbar-first {
+	background-color: var(--ln-surface);
+	border-bottom: 1px solid var(--ln-edge);
+	box-shadow: 0 2px 12px rgba(0, 0, 0, 0.3);
+}
+#topbar-second {
+	background-color: var(--ln-page);
+	border-color: var(--ln-edge);
+	box-shadow: none;
+}
+#topbar-second ul.tabs li {
+	border-color: var(--ln-edge);
+}
+
+/* Cards. */
+aside .widget,
+.nav-container .widget,
+.panel,
+#search-header-wrapper,
+section > .generic-page-wrapper,
+.videos-content-wrapper,
+.suggest-content-wrapper,
+.help-content-wrapper,
+.match-content-wrapper,
+.dirfind-content-wrapper,
+.delegation-content-wrapper,
+.notes-content-wrapper,
+.message-content-wrapper,
+.apps-content-wrapper,
+#adminpage,
+.delegate-content-wrapper,
+.uexport-content-wrapper,
+.dfrn_request-content-wrapper,
+.friendica-content-wrapper,
+.credits-content-wrapper,
+.nocircle-content-wrapper,
+.profperm-content-wrapper,
+.invite-content-wrapper,
+.tos-content-wrapper,
+.fsuggest-content-wrapper,
+.settings-block,
+.search-content-wrapper > ul.viewcontact_wrapper,
+#birthday-notice,
+#birthday-wrapper,
+#rfic-desc,
+#remote-friends-in-common,
+#event-notice,
+#event-wrapper {
+	background-color: var(--ln-surface);
+	border: 1px solid var(--ln-edge);
+	box-shadow: var(--ln-shadow);
+	-webkit-box-shadow: var(--ln-shadow);
+	-moz-box-shadow: var(--ln-shadow);
+}
+.panel .panel {
+	/* A panel inside a panel (e.g. collapsible groups) stays flat. */
+	background-color: transparent;
+	box-shadow: none;
+	-webkit-box-shadow: none;
+}
+
+aside .widget li:hover,
+aside .widget li.selected,
+.nav-container .widget li:hover {
+	background-color: var(--ln-surface-hover);
+}
+
+/* Inside a card: the post body and the event box sink a step. */
+.wall-item-container article.media,
+.panel article.media {
+	background-color: transparent;
+}
+.vevent,
+.event-wrapper {
+	/* Softer: an event post's whole description sits in here. */
+	background-color: var(--ln-inset-soft);
+	border-color: var(--ln-edge);
+	box-shadow: none;
+	border-radius: 8px;
+}
+blockquote,
+pre,
+figure.img-allocated-height {
+	background-color: var(--ln-inset);
+	border-color: var(--ln-edge);
+	box-shadow: none;
+	border-radius: 8px;
+}
+code {
+	background-color: var(--ln-inset);
+}
+.wall-item-container,
+.comment-fake-form,
+.panel-footer,
+#topbar-first #nav-notifications-menu li.notif-entry,
+.panel-group .panel-heading + .panel-collapse > .list-group,
+.panel-group .panel-heading + .panel-collapse > .panel-body {
+	border-color: var(--ln-edge);
+}
+section hr,
+hr {
+	border-color: var(--ln-edge);
+}
+
+/* Secondary text (dates, "edited", counters). */
+.wall-item-ago,
+.wall-item-ago a,
+.time,
+.text-muted,
+.help-block,
+.field_help,
+.wall-item-edited {
+	color: var(--ln-text-muted);
+}
+
+/* Floating layers: one more step up, with a deep shadow. */
+.dropdown-menu,
+.account .dropdown-menu,
+#topbar-second .dropdown-menu,
+.modal-content,
+.hovercard,
+.hover-card-footer,
+.acpopup {
+	background-color: var(--ln-surface-raised);
+	border: 1px solid var(--ln-edge-strong);
+	box-shadow: var(--ln-shadow-raised);
+	-webkit-box-shadow: var(--ln-shadow-raised);
+}
+.hovercard.top > .arrow:after {
+	border-top-color: var(--ln-surface-raised);
+}
+.hovercard.right > .arrow:after {
+	border-right-color: var(--ln-surface-raised);
+}
+.hovercard.bottom > .arrow:after {
+	border-bottom-color: var(--ln-surface-raised);
+}
+.hovercard.left > .arrow:after {
+	border-left-color: var(--ln-surface-raised);
+}
+.account .dropdown-menu li {
+	border-color: var(--ln-edge);
+}
+.dropdown-menu > li > a:focus,
+.dropdown-menu > li > a:hover,
+.nav > li > a:focus,
+.nav > li > a:hover {
+	background-color: var(--ln-surface-hover);
+}
+
+/* Form fields: sunk into the card, with an edge instead of a white glow. */
+input[type="text"],
+input[type="submit"],
+button[type="submit"]:not(.btn),
+select,
+textarea,
+.form-control,
+.input-group-addon,
+.well {
+	background-color: var(--ln-inset);
+	border: 1px solid var(--ln-edge-strong);
+	box-shadow: none;
+	-webkit-box-shadow: none;
+}
+.form-control:focus,
+textarea:focus,
+input[type="text"]:focus {
+	border-color: $link_color;
+	box-shadow: 0 0 0 3px color-mix(in srgb, $link_color 25%, transparent);
+}
+input[type="text"].tt-input,
+input[type="range"],
+#topbar-first #nav-search-input-field {
+	box-shadow: none;
+}
+#jotOpen {
+	background-color: var(--ln-surface);
+	border: 1px solid var(--ln-edge);
+	box-shadow: var(--ln-shadow);
+}
+
+/* Buttons: a faint fill and edge rather than a grey glow. */
+.btn {
+	background-color: rgba(255, 255, 255, 0.04);
+	border: 1px solid var(--ln-edge-strong);
+	box-shadow: none;
+	-webkit-box-shadow: none;
+}
+.btn:hover,
+.btn:focus,
+.btn-default:focus,
+.btn-default:hover {
+	background-color: rgba(255, 255, 255, 0.09);
+}
+.btn.btn-link,
+.wall-item-actions .btn,
+.wall-item-actions button {
+	background-color: transparent;
+	border-color: transparent;
+}
+.btn.btn-primary {
+	background-color: color-mix(in srgb, $link_color 22%, transparent);
+	border-color: $link_color;
+	color: #fff;
+}
+.btn.btn-primary:hover,
+.btn.btn-primary:focus {
+	background-color: color-mix(in srgb, $link_color 35%, transparent);
+}
+
+/* Active tab and pagination: the card colour, so the tab joins its card. */
+.nav-tabs > li.active > a,
+.nav-tabs > li.active > a:focus,
+.nav-tabs > li.active > a:hover,
+main .nav-tabs > li.active > a,
+main .nav-tabs > li.active > a:focus,
+main .nav-tabs > li.active > a:hover,
+.panel-default > .panel-heading,
+.badge {
+	background-color: var(--ln-surface-raised);
+}
+.table-striped > tbody > tr:nth-of-type(odd),
+.table-hover > tbody > tr:hover {
+	background-color: var(--ln-surface-hover);
+}
