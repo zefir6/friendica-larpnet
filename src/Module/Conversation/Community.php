@@ -33,6 +33,7 @@ use Friendica\Core\Renderer;
 use Friendica\Core\Session\Capability\IHandleUserSessions;
 use Friendica\Network\HTTPException;
 use Friendica\Database\Database;
+use Friendica\DI;
 use Friendica\Module\Response;
 use Friendica\Navigation\SystemMessages;
 use Friendica\Util\Profiler;
@@ -87,11 +88,16 @@ class Community extends Timeline
 		]);
 
 		if (!$this->raw) {
-			$tabs    = $this->getTabArray($this->community->getTimelines($this->session->isAuthenticated()), 'community');
-			$tab_tpl = Renderer::getMarkupTemplate('common_tabs.tpl');
-			$o .= Renderer::replaceMacros($tab_tpl, ['$tabs' => $tabs, '$more' => $this->l10n->t('More')]);
+			// larpnet: the larpnet theme's top bar links "Larpnet" (local) and
+			// "Global Community" as entries of their own (theme.php nav_info), so
+			// the Local/Global tab row is left out there. Other themes keep it.
+			if (DI::appHelper()->getCurrentTheme() !== 'larpnet') {
+				$tabs    = $this->getTabArray($this->community->getTimelines($this->session->isAuthenticated()), 'community');
+				$tab_tpl = Renderer::getMarkupTemplate('common_tabs.tpl');
+				$o .= Renderer::replaceMacros($tab_tpl, ['$tabs' => $tabs, '$more' => $this->l10n->t('More')]);
+			}
 
-			Nav::setSelected('community');
+			Nav::setSelected($this->selectedTab == CommunityEntity::GLOBAL ? 'global_community' : 'community');
 
 			$this->page['aside'] .= Widget::accountTypes('community/' . $this->selectedTab, $this->accountTypeString);
 
