@@ -16,8 +16,10 @@ final class LarpnetApps
 {
 	public const APP_STORE_ID = '6809194485';
 	public const IOS_URL      = 'https://apps.apple.com/pl/app/larpnet/id6809194485';
-	// Not public on Google Play yet: the testing opt-in, same link as info.larpnet.pl.
-	public const ANDROID_URL = 'https://play.google.com/apps/testing/pl.larpnet.android';
+	// Not public on Google Play yet. Testers first join a Google group, and
+	// only then does the Play opt-in link work (it shows nothing otherwise),
+	// so every Android link goes to the steps on info.larpnet.pl instead.
+	public const ANDROID_URL = 'https://info.larpnet.pl/#android-testy';
 
 	/**
 	 * @return array{android: string, ios: string} for templates
