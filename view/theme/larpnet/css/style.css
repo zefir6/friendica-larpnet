@@ -4608,6 +4608,10 @@ div.login-form, .login-content-wrapper,
 .larpnet-event-image-status {
 	margin-left: 8px;
 }
+/* The raw file input stays hidden (the theme's input styles override [hidden]). */
+#larpnet-event-image-file {
+	display: none !important;
+}
 
 .generic-page-wrapper.contact-follow-wrapper {
 	min-height: auto;
