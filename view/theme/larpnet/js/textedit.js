@@ -233,7 +233,7 @@ function dropItem(url, elementId) {
 		var $el = $(document.getElementById(elementId));
 
 		$el.fadeTo('fast', 0.33, function () {
-			$.get(url).then(function(response) {
+			$.post(url, {form_security_token: getActionToken()}).then(function(response) {
 				// larpnet: someone else's post is only hidden (mod/item.php answers its uri-id as the
 				// third element) -- keep it in the page, out of sight, and offer "Undo".
 				if (Array.isArray(response) && response[2] > 0 && window.LarpnetHidden) {
@@ -298,7 +298,7 @@ function blockAuthor(url, elementId) {
 		var $el = $(document.getElementById(elementId));
 
 		$el.fadeTo("fast", 0.33, function () {
-			$.get(url)
+			$.post(url, {form_security_token: getActionToken()})
 				.then(function () {
 					$el.remove();
 				})
@@ -328,7 +328,7 @@ function ignoreAuthor(url, elementId) {
 		var $el = $(document.getElementById(elementId));
 
 		$el.fadeTo("fast", 0.33, function () {
-			$.get(url)
+			$.post(url, {form_security_token: getActionToken()})
 				.then(function () {
 					$el.remove();
 				})
@@ -357,7 +357,7 @@ function collapseAuthor(url, elementId) {
 		var $el = $(document.getElementById(elementId));
 
 		$el.fadeTo("fast", 0.33, function () {
-			$.get(url)
+			$.post(url, {form_security_token: getActionToken()})
 				.then(function () {
 					//$el.remove();
 				})

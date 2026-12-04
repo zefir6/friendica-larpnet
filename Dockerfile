@@ -254,6 +254,18 @@ COPY --from=builder /usr/src/friendica /usr/src/friendica
 # `docker build` with no --build-arg falls back to "unknown" rather than
 # failing or guessing.
 ARG GIT_SHA=unknown
+
+# Debian security updates again, on every commit. The `apt-get upgrade` in the
+# base stage sits in a cached layer: larpnet-test builds reuse their GitHub
+# Actions cache (scoped per branch), so that layer kept an old openssl for
+# weeks while cold-cache release builds were up to date (Security workflow,
+# 2026-12-04). Being after `ARG GIT_SHA`, this layer reruns for every new
+# commit, and it's cheap: nothing gets recompiled.
+RUN set -ex; \
+    apt-get update; \
+    apt-get upgrade -y; \
+    rm -rf /var/lib/apt/lists/*
+
 RUN printf 'git_sha=%s\nbuilt_at=%s\n' "$GIT_SHA" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
       > /usr/src/friendica/build-version.txt
 
@@ -300,10 +312,7 @@ COPY src/Module/Post/Share.php                    /usr/src/friendica/src/Module/
 COPY src/Module/Privacy/PermissionTooltip.php     /usr/src/friendica/src/Module/Privacy/PermissionTooltip.php
 COPY src/Module/Manifest.php                      /usr/src/friendica/src/Module/Manifest.php
 COPY src/App/Page.php                             /usr/src/friendica/src/App/Page.php
-COPY src/Module/FriendSuggest.php                 /usr/src/friendica/src/Module/FriendSuggest.php
 COPY src/Module/Api/Mastodon/Accounts/UpdateCredentials.php /usr/src/friendica/src/Module/Api/Mastodon/Accounts/UpdateCredentials.php
-COPY src/Module/Api/Mastodon/Conversations.php               /usr/src/friendica/src/Module/Api/Mastodon/Conversations.php
-COPY src/Module/Api/Mastodon/Conversations/Read.php          /usr/src/friendica/src/Module/Api/Mastodon/Conversations/Read.php
 COPY src/Factory/Api/Mastodon/Conversation.php               /usr/src/friendica/src/Factory/Api/Mastodon/Conversation.php
 COPY src/Factory/Api/Mastodon/Status.php                     /usr/src/friendica/src/Factory/Api/Mastodon/Status.php
 COPY src/Module/Directory.php                                /usr/src/friendica/src/Module/Directory.php
@@ -362,4 +371,3 @@ COPY view/templates/larpnet_register_verify.tpl             /usr/src/friendica/v
 COPY src/Module/Admin/Site.php                               /usr/src/friendica/src/Module/Admin/Site.php
 COPY view/templates/item/compose.tpl                         /usr/src/friendica/view/templates/item/compose.tpl
 COPY view/templates/content/question.tpl                     /usr/src/friendica/view/templates/content/question.tpl
-COPY view/templates/widget/filter.tpl                        /usr/src/friendica/view/templates/widget/filter.tpl

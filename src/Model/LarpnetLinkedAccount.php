@@ -70,7 +70,7 @@ final class LarpnetLinkedAccount
 		DBA::update(
 			'user',
 			['parent-uid' => $parentUid, 'account-type' => $accountType, 'page-flags' => $pageFlags],
-			['uid'        => $result['user']['uid']],
+			['uid' => $result['user']['uid']],
 		);
 
 		return User::getById($result['user']['uid']) ?: $result['user'];
@@ -176,7 +176,7 @@ final class LarpnetLinkedAccount
 			'user',
 			['uid', 'username', 'nickname'],
 			['nickname' => $nicks, 'account-type' => User::ACCOUNT_TYPE_PERSON, 'parent-uid' => null, 'verified' => true, 'blocked' => false, 'account_removed' => false, 'account_expired' => false],
-			['order'    => ['username']],
+			['order' => ['username']],
 		);
 
 		return array_values(array_filter($users, fn (array $user): bool => !in_array((int) $user['uid'], $exclude, true)

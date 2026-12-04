@@ -84,6 +84,8 @@ class InstallerTest extends MockedTestCase
 		$this->mockL10nT('Error: GD graphics PHP module with JPEG support required but not installed.', 1);
 		$this->mockL10nT('OpenSSL PHP module', 1);
 		$this->mockL10nT('Error: openssl PHP module required but not installed.', 1);
+		$this->mockL10nT('Sodium PHP module', 1);
+		$this->mockL10nT('Error: Sodium PHP module required but not installed.', 1);
 		$this->mockL10nT('mb_string PHP module', 1);
 		$this->mockL10nT('Error: mb_string PHP module required but not installed.', 1);
 		$this->mockL10nT('iconv PHP module', 1);
@@ -128,14 +130,14 @@ class InstallerTest extends MockedTestCase
 	public function testCheckKeys($function, $expected): void
 	{
 		$function_exists = $this->getFunctionMock('Friendica\Core', 'function_exists');
-		$function_exists->expects($this->any())->willReturnCallback(function ($function_name) use ($function, $expected) {
+		$function_exists->expects($this->atLeastOnce())->willReturnCallback(function ($function_name) use ($function, $expected) {
 			if ($function_name === $function) {
 				return $expected;
 			}
 			return call_user_func_array(\function_exists(...), func_get_args());
 		});
 
-		$this->l10nMock->shouldReceive('t')->andReturnUsing(function ($args) { return $args; });
+		$this->l10nMock->shouldReceive('t')->andReturnUsing(fn ($args) => $args);
 
 		$install = new Installer();
 		self::assertSame($expected, $install->checkKeys());
@@ -144,7 +146,7 @@ class InstallerTest extends MockedTestCase
 	public function testCheckFunctionsWithoutIntlChar(): void
 	{
 		$class_exists = $this->getFunctionMock('Friendica\Core', 'class_exists');
-		$class_exists->expects($this->any())->willReturnCallback(function ($class_name) {
+		$class_exists->expects($this->atLeastOnce())->willReturnCallback(function ($class_name) {
 			if ($class_name === 'IntlChar') {
 				return false;
 			}
@@ -168,7 +170,7 @@ class InstallerTest extends MockedTestCase
 	public function testCheckFunctionsWithoutCurlInit(): void
 	{
 		$function_exists = $this->getFunctionMock('Friendica\Core', 'function_exists');
-		$function_exists->expects($this->any())->willReturnCallback(function ($function_name) {
+		$function_exists->expects($this->atLeastOnce())->willReturnCallback(function ($function_name) {
 			if ($function_name === 'curl_init') {
 				return false;
 			}
@@ -192,7 +194,7 @@ class InstallerTest extends MockedTestCase
 	public function testCheckFunctionsWithoutImagecreateformjpeg(): void
 	{
 		$function_exists = $this->getFunctionMock('Friendica\Core', 'function_exists');
-		$function_exists->expects($this->any())->willReturnCallback(function ($function_name) {
+		$function_exists->expects($this->atLeastOnce())->willReturnCallback(function ($function_name) {
 			if ($function_name === 'imagecreatefromjpeg') {
 				return false;
 			}
@@ -216,7 +218,7 @@ class InstallerTest extends MockedTestCase
 	public function testCheckFunctionsWithoutOpensslpublicencrypt(): void
 	{
 		$function_exists = $this->getFunctionMock('Friendica\Core', 'function_exists');
-		$function_exists->expects($this->any())->willReturnCallback(function ($function_name) {
+		$function_exists->expects($this->atLeastOnce())->willReturnCallback(function ($function_name) {
 			if ($function_name === 'openssl_public_encrypt') {
 				return false;
 			}
@@ -237,11 +239,11 @@ class InstallerTest extends MockedTestCase
 		);
 	}
 
-	public function testCheckFunctionsWithoutMbStrlen(): void
+	public function testCheckFunctionsWithoutSodium(): void
 	{
 		$function_exists = $this->getFunctionMock('Friendica\Core', 'function_exists');
-		$function_exists->expects($this->any())->willReturnCallback(function ($function_name) {
-			if ($function_name === 'mb_strlen') {
+		$function_exists->expects($this->atLeastOnce())->willReturnCallback(function ($function_name) {
+			if ($function_name === 'sodium_crypto_sign_verify_detached') {
 				return false;
 			}
 			return call_user_func_array(\function_exists(...), func_get_args());
@@ -253,19 +255,19 @@ class InstallerTest extends MockedTestCase
 		self::assertFalse($install->checkFunctions());
 		self::assertCheckExist(
 			7,
-			'mb_string PHP module',
-			'Error: mb_string PHP module required but not installed.',
+			'Sodium PHP module',
+			'Error: Sodium PHP module required but not installed.',
 			false,
 			true,
 			$install->getChecks(),
 		);
 	}
 
-	public function testCheckFunctionsWithoutIconvStrlen(): void
+	public function testCheckFunctionsWithoutMbStrlen(): void
 	{
 		$function_exists = $this->getFunctionMock('Friendica\Core', 'function_exists');
-		$function_exists->expects($this->any())->willReturnCallback(function ($function_name) {
-			if ($function_name === 'iconv_strlen') {
+		$function_exists->expects($this->atLeastOnce())->willReturnCallback(function ($function_name) {
+			if ($function_name === 'mb_strlen') {
 				return false;
 			}
 			return call_user_func_array(\function_exists(...), func_get_args());
@@ -277,19 +279,19 @@ class InstallerTest extends MockedTestCase
 		self::assertFalse($install->checkFunctions());
 		self::assertCheckExist(
 			8,
-			'iconv PHP module',
-			'Error: iconv PHP module required but not installed.',
+			'mb_string PHP module',
+			'Error: mb_string PHP module required but not installed.',
 			false,
 			true,
 			$install->getChecks(),
 		);
 	}
 
-	public function testCheckFunctionsWithoutPosixkill(): void
+	public function testCheckFunctionsWithoutIconvStrlen(): void
 	{
 		$function_exists = $this->getFunctionMock('Friendica\Core', 'function_exists');
-		$function_exists->expects($this->any())->willReturnCallback(function ($function_name) {
-			if ($function_name === 'posix_kill') {
+		$function_exists->expects($this->atLeastOnce())->willReturnCallback(function ($function_name) {
+			if ($function_name === 'iconv_strlen') {
 				return false;
 			}
 			return call_user_func_array(\function_exists(...), func_get_args());
@@ -301,19 +303,19 @@ class InstallerTest extends MockedTestCase
 		self::assertFalse($install->checkFunctions());
 		self::assertCheckExist(
 			9,
-			'POSIX PHP module',
-			'Error: POSIX PHP module required but not installed.',
+			'iconv PHP module',
+			'Error: iconv PHP module required but not installed.',
 			false,
 			true,
 			$install->getChecks(),
 		);
 	}
 
-	public function testCheckFunctionsWithoutProcOpen(): void
+	public function testCheckFunctionsWithoutPosixkill(): void
 	{
 		$function_exists = $this->getFunctionMock('Friendica\Core', 'function_exists');
-		$function_exists->expects($this->any())->willReturnCallback(function ($function_name) {
-			if ($function_name === 'proc_open') {
+		$function_exists->expects($this->atLeastOnce())->willReturnCallback(function ($function_name) {
+			if ($function_name === 'posix_kill') {
 				return false;
 			}
 			return call_user_func_array(\function_exists(...), func_get_args());
@@ -325,19 +327,19 @@ class InstallerTest extends MockedTestCase
 		self::assertFalse($install->checkFunctions());
 		self::assertCheckExist(
 			10,
-			'Program execution functions',
-			'Error: Program execution functions (proc_open) required but not enabled.',
+			'POSIX PHP module',
+			'Error: POSIX PHP module required but not installed.',
 			false,
 			true,
 			$install->getChecks(),
 		);
 	}
 
-	public function testCheckFunctionsWithoutJsonEncode(): void
+	public function testCheckFunctionsWithoutProcOpen(): void
 	{
 		$function_exists = $this->getFunctionMock('Friendica\Core', 'function_exists');
-		$function_exists->expects($this->any())->willReturnCallback(function ($function_name) {
-			if ($function_name === 'json_encode') {
+		$function_exists->expects($this->atLeastOnce())->willReturnCallback(function ($function_name) {
+			if ($function_name === 'proc_open') {
 				return false;
 			}
 			return call_user_func_array(\function_exists(...), func_get_args());
@@ -349,19 +351,19 @@ class InstallerTest extends MockedTestCase
 		self::assertFalse($install->checkFunctions());
 		self::assertCheckExist(
 			11,
-			'JSON PHP module',
-			'Error: JSON PHP module required but not installed.',
+			'Program execution functions',
+			'Error: Program execution functions (proc_open) required but not enabled.',
 			false,
 			true,
 			$install->getChecks(),
 		);
 	}
 
-	public function testCheckFunctionsWithoutFinfoOpen(): void
+	public function testCheckFunctionsWithoutJsonEncode(): void
 	{
 		$function_exists = $this->getFunctionMock('Friendica\Core', 'function_exists');
-		$function_exists->expects($this->any())->willReturnCallback(function ($function_name) {
-			if ($function_name === 'finfo_open') {
+		$function_exists->expects($this->atLeastOnce())->willReturnCallback(function ($function_name) {
+			if ($function_name === 'json_encode') {
 				return false;
 			}
 			return call_user_func_array(\function_exists(...), func_get_args());
@@ -373,19 +375,19 @@ class InstallerTest extends MockedTestCase
 		self::assertFalse($install->checkFunctions());
 		self::assertCheckExist(
 			12,
-			'File Information PHP module',
-			'Error: File Information PHP module required but not installed.',
+			'JSON PHP module',
+			'Error: JSON PHP module required but not installed.',
 			false,
 			true,
 			$install->getChecks(),
 		);
 	}
 
-	public function testCheckFunctionsWithoutGmpStrval(): void
+	public function testCheckFunctionsWithoutFinfoOpen(): void
 	{
 		$function_exists = $this->getFunctionMock('Friendica\Core', 'function_exists');
-		$function_exists->expects($this->any())->willReturnCallback(function ($function_name) {
-			if ($function_name === 'gmp_strval') {
+		$function_exists->expects($this->atLeastOnce())->willReturnCallback(function ($function_name) {
+			if ($function_name === 'finfo_open') {
 				return false;
 			}
 			return call_user_func_array(\function_exists(...), func_get_args());
@@ -397,6 +399,30 @@ class InstallerTest extends MockedTestCase
 		self::assertFalse($install->checkFunctions());
 		self::assertCheckExist(
 			13,
+			'File Information PHP module',
+			'Error: File Information PHP module required but not installed.',
+			false,
+			true,
+			$install->getChecks(),
+		);
+	}
+
+	public function testCheckFunctionsWithoutGmpStrval(): void
+	{
+		$function_exists = $this->getFunctionMock('Friendica\Core', 'function_exists');
+		$function_exists->expects($this->atLeastOnce())->willReturnCallback(function ($function_name) {
+			if ($function_name === 'gmp_strval') {
+				return false;
+			}
+			return call_user_func_array(\function_exists(...), func_get_args());
+		});
+
+		$this->mockFunctionL10TCalls(true);
+
+		$install = new Installer();
+		self::assertFalse($install->checkFunctions());
+		self::assertCheckExist(
+			14,
 			'GNU Multiple Precision PHP module',
 			'Error: GNU Multiple Precision PHP module required but not installed.',
 			false,
@@ -408,13 +434,14 @@ class InstallerTest extends MockedTestCase
 	public function testCheckFunctions(): void
 	{
 		$function_exists = $this->getFunctionMock('Friendica\Core', 'function_exists');
-		$function_exists->expects($this->any())->willReturnCallback(function ($function_name) {
+		$function_exists->expects($this->atLeastOnce())->willReturnCallback(function ($function_name) {
 			if (in_array(
 				$function_name,
 				[
 					'curl_init',
 					'imagecreatefromjpeg',
 					'openssl_public_encrypt',
+					'sodium_crypto_sign_verify_detached',
 					'mb_strlen',
 					'iconv_strlen',
 					'posix_kill',
@@ -436,7 +463,7 @@ class InstallerTest extends MockedTestCase
 
 	public function testCheckLocalIni(): void
 	{
-		$this->l10nMock->shouldReceive('t')->andReturnUsing(function ($args) { return $args; });
+		$this->l10nMock->shouldReceive('t')->andReturnUsing(fn ($args) => $args);
 
 		self::assertTrue($this->root->hasChild('config/local.config.php'));
 
@@ -455,14 +482,14 @@ class InstallerTest extends MockedTestCase
 	{
 		// Mocking that we can use CURL
 		$function_exists = $this->getFunctionMock('Friendica\Core', 'function_exists');
-		$function_exists->expects($this->any())->willReturnCallback(function ($function_name) {
+		$function_exists->expects($this->atLeastOnce())->willReturnCallback(function ($function_name) {
 			if ($function_name === 'curl_init') {
 				return true;
 			}
 			return call_user_func_array(\function_exists(...), func_get_args());
 		});
 
-		$this->l10nMock->shouldReceive('t')->andReturnUsing(function ($args) { return $args; });
+		$this->l10nMock->shouldReceive('t')->andReturnUsing(fn ($args) => $args);
 
 		// Mocking the CURL Response
 		$IHTTPResult = Mockery::mock(ICanHandleHttpResponses::class);
@@ -503,14 +530,14 @@ class InstallerTest extends MockedTestCase
 	{
 		// Mocking that we can use CURL
 		$function_exists = $this->getFunctionMock('Friendica\Core', 'function_exists');
-		$function_exists->expects($this->any())->willReturnCallback(function ($function_name) {
+		$function_exists->expects($this->atLeastOnce())->willReturnCallback(function ($function_name) {
 			if ($function_name === 'curl_init') {
 				return true;
 			}
 			return call_user_func_array(\function_exists(...), func_get_args());
 		});
 
-		$this->l10nMock->shouldReceive('t')->andReturnUsing(function ($args) { return $args; });
+		$this->l10nMock->shouldReceive('t')->andReturnUsing(fn ($args) => $args);
 
 		// Mocking the failed CURL Response
 		$IHTTPResultF = Mockery::mock(ICanHandleHttpResponses::class);
@@ -549,7 +576,7 @@ class InstallerTest extends MockedTestCase
 	public function testImagickNotInstalled(): void
 	{
 		$class_exists = $this->getFunctionMock('Friendica\Core', 'class_exists');
-		$class_exists->expects($this->any())->willReturnCallback(function ($class_name) {
+		$class_exists->expects($this->atLeastOnce())->willReturnCallback(function ($class_name) {
 			if ($class_name === 'Imagick') {
 				return false;
 			}
@@ -572,12 +599,56 @@ class InstallerTest extends MockedTestCase
 	}
 
 	/**
+	 * Separate process, because php-mock can't mock functions which were already called in the namespace (e.g. by the APCu cache tests).
+	 */
+	#[\PHPUnit\Framework\Attributes\RunInSeparateProcess]
+	public function testAPCuNotAvailable(): void
+	{
+		$this->getFunctionMock('Friendica\Core\Cache\Type', 'extension_loaded')->expects($this->atLeastOnce())->willReturn(false);
+		$this->mockL10nT('APCu PHP extension is not available (optional, only needed for the "apcu" cache driver)', 1);
+
+		$install = new Installer();
+		$install->checkAPCu();
+
+		// APCu is optional, so the check must not be required
+		self::assertCheckExist(
+			0,
+			'APCu PHP extension is not available (optional, only needed for the "apcu" cache driver)',
+			'',
+			false,
+			false,
+			$install->getChecks(),
+		);
+	}
+
+	#[\PHPUnit\Framework\Attributes\RunInSeparateProcess]
+	public function testAPCuAvailable(): void
+	{
+		$this->getFunctionMock('Friendica\Core\Cache\Type', 'extension_loaded')->expects($this->atLeastOnce())->willReturn(true);
+		$this->getFunctionMock('Friendica\Core\Cache\Type', 'ini_get')->expects($this->atLeastOnce())->willReturn('1');
+		$this->getFunctionMock('Friendica\Core\Cache\Type', 'phpversion')->expects($this->atLeastOnce())->willReturn('5.1.24');
+		$this->mockL10nT('APCu PHP extension is available', 1);
+
+		$install = new Installer();
+		$install->checkAPCu();
+
+		self::assertCheckExist(
+			0,
+			'APCu PHP extension is available',
+			'',
+			true,
+			false,
+			$install->getChecks(),
+		);
+	}
+
+	/**
 	 * Test the setup of the config cache for installation
 	 */
 	#[\PHPUnit\Framework\Attributes\DoesNotPerformAssertions]
 	public function testSetUpCache(): void
 	{
-		$this->l10nMock->shouldReceive('t')->andReturnUsing(function ($args) { return $args; });
+		$this->l10nMock->shouldReceive('t')->andReturnUsing(fn ($args) => $args);
 
 		$install     = new Installer();
 		$configCache = Mockery::mock(Cache::class);

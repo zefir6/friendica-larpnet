@@ -14,11 +14,25 @@ Mandatory (Breaking changes)
 
 This section contains backward compatibility breaks, make sure your code is compatible with these entries before upgrading.
 
+- The addon repository moved to [git.friendi.ca](https://git.friendi.ca/friendica/friendica-addons).
+
+   The copy on GitHub can lag behind.
+   An addon tree cloned from GitHub has to be switched once:
+   ```sh
+   git -C addon remote set-url origin https://git.friendi.ca/friendica/friendica-addons.git
+   ```
+
 - Outbound requests to non-public IP addresses are blocked by default.
 
    This can affect internal feed servers, mail servers, media proxies and other services using private network addresses.
-   Add required hostnames to `system.allowed_internal_hosts`.
+   Add required hostnames to `system.allowed_internal_hosts` as a comma-separated string.
    The protection can be disabled with `system.block_private_addresses`, but this is not recommended on public nodes.
+
+- IMAP server certificates are verified.
+
+   New mail accounts verify the certificate of the IMAP server.
+   Existing accounts using TLS or SSL keep working, because the update enables "Don't verify the server certificate" for them.
+   Users should untick that option in the connector settings unless their mail server uses a self-signed certificate.
 
 - The web server has to serve `.mjs` files as JavaScript.
 

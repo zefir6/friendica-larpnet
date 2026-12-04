@@ -22,48 +22,56 @@ class Conversation extends BaseFactory
 	}
 
 	/**
-	 * @param int $id  Conversation id
-	 * @param int $uid Current user id. `mail.contact-id` is the caller's own per-user contact
-	 *                 record for *the other party in the thread* (see the `mail` table's DDL
-	 *                 comment) -- resolving that per row, rather than deriving participants from
-	 *                 each message's sender (`from-url`/`author-id`), is what makes this work
-	 *                 for a one-way (never-replied-to) thread too, see bug note below.
+	 * Creates a conversation from all messages that share the thread of a given message.
+	 * Like in the message module the messages are grouped by their parent URI.
+	 * The conversation id is the id of the newest message of the thread.
+	 *
+	 * @param int $uid  User id
+	 * @param int $id   Id of a message of the thread
 	 *
 	 * @return \Friendica\Object\Api\Mastodon\Conversation
 	 * @throws ImagickException|HTTPException\InternalServerErrorException|HTTPException\NotFoundException
 	 */
-	public function createFromConvId(int $id, int $uid = 0): \Friendica\Object\Api\Mastodon\Conversation
+	public function createFromMailId(int $uid, int $id): \Friendica\Object\Api\Mastodon\Conversation
 	{
+		$thread = $this->dba->selectFirst('mail', ['parent-uri'], ['id' => $id, 'uid' => $uid]);
+		if (!$thread) {
+			throw new HTTPException\NotFoundException('Conversation not found.');
+		}
+
 		$accounts    = [];
 		$unread      = false;
 		$last_status = null;
+		$last_id     = $id;
 
-		$participantIds = [];
+		$ids = [];
 
-		$mails = $this->dba->select('mail', ['id', 'contact-id', 'seen'], ['convid' => $id], ['order' => ['id' => true]]);
+		$mails = $this->dba->select('mail', ['id', 'contact-id', 'seen'], ['parent-uri' => $thread['parent-uri'], 'uid' => $uid], ['order' => ['id' => true]]);
 		while ($mail = $this->dba->fetch($mails)) {
 			if (!$mail['seen']) {
 				$unread = true;
 			}
 
 			if (empty($last_status)) {
+				$last_id     = $mail['id'];
 				$last_status = $this->mstdnStatusFactory->createFromMailId($mail['id']);
 			}
 
-			// Bug fix: this used to derive the participant from each message's *sender*
-			// (from-url/author-id) and exclude it when it matched the caller. That worked for
-			// a replied-to thread, but for a one-way thread -- every message sent by the
-			// caller, nothing yet from the other party -- the only "sender" ever seen was the
-			// caller themselves, so they got excluded and `accounts` came back empty instead
-			// of showing the actual recipient. `contact-id` is invariant across the thread and
-			// always the other party by definition, regardless of who sent which message.
-			$contactId = $uid ? Contact::getPublicContactId((int) $mail['contact-id'], $uid) : 0;
-			if ($contactId && !in_array($contactId, $participantIds)) {
-				$participantIds[] = $contactId;
-				$accounts[]       = $this->mstdnAccountFactory->createFromContactId($contactId, 0);
+			// Larpnet: the participant is `contact-id` -- the caller's own contact record for
+			// *the other party*, the same on every message of the thread -- not each message's
+			// sender. Senders listed the caller themselves and, for a thread nobody has replied
+			// to yet, nobody else, so `accounts` never showed the actual recipient.
+			$contactId = Contact::getPublicContactId((int) $mail['contact-id'], $uid);
+			if (!$contactId || in_array($contactId, $ids)) {
+				continue;
 			}
-		}
 
-		return new \Friendica\Object\Api\Mastodon\Conversation((string) $id, $accounts, $unread, $last_status);
+			$ids[] = $contactId;
+
+			$accounts[] = $this->mstdnAccountFactory->createFromContactId($contactId, 0);
+		}
+		$this->dba->close($mails);
+
+		return new \Friendica\Object\Api\Mastodon\Conversation((string) $last_id, $accounts, $unread, $last_status);
 	}
 }

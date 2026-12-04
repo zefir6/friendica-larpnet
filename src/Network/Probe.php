@@ -237,9 +237,7 @@ class Probe
 			$data = $ap_profile;
 		}
 
-		if (!isset($data['url'])) {
-			$data['url'] = $uri;
-		}
+		$data['url'] ??= $uri;
 
 		if (empty($data['photo'])) {
 			$data['photo'] = DI::baseUrl() . Contact::DEFAULT_AVATAR_PHOTO;
@@ -905,9 +903,7 @@ class Probe
 			return [];
 		}
 
-		if (!isset($data['baseurl'])) {
-			$data['baseurl'] = '';
-		}
+		$data['baseurl'] ??= '';
 
 		if ($vcards->length > 0) {
 			$vcard = $vcards->item(0);
@@ -1227,7 +1223,7 @@ class Probe
 			$data['poll'] = $profile_page['atprotocol']['feed'];
 		}
 
-		$directory = DI::atProtocol()->get(DI::atProtocol()->getPLCDirectory() . '/' . $profile->did);
+		$directory = DI::atProtocol()->getDidDocument($profile->did);
 		if (!empty($directory)) {
 			foreach ($directory->service as $service) {
 				if (($service->id == '#atproto_pds') && ($service->type == 'AtprotoPersonalDataServer') && !empty($service->serviceEndpoint)) {
@@ -1333,7 +1329,7 @@ class Probe
 		$user = DBA::selectFirst('user', ['prvkey'], ['uid' => $uid]);
 
 		$condition = ["`uid` = ? AND `server` != ''", $uid];
-		$fields    = ['pass', 'user', 'server', 'port', 'ssltype', 'mailbox'];
+		$fields    = ['pass', 'user', 'server', 'port', 'ssltype', 'novalidate_cert', 'mailbox'];
 		$mailacct  = DBA::selectFirst('mailacct', $fields, $condition);
 
 		if (!DBA::isResult($user) || !DBA::isResult($mailacct)) {

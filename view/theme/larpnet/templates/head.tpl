@@ -114,6 +114,7 @@
 	<script type="text/javascript">
 		const updateContent = {{$update_content}};
 		const localUser = {{if $local_user}}{{$local_user}}{{else}}false{{/if}};
+		var actionToken = "{{$action_token}}";
 	</script>
 	<script type="text/javascript">
 		// view/js/main.js (registerModuleLifecycle) reads this global unconditionally -- without

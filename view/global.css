@@ -128,9 +128,6 @@ span.connector {
   line-height: normal;
 }
 
-.type-link img, .type-video img {
-}
-
 .type-video .embed_video {
   margin: 0em;
 }
@@ -251,6 +248,7 @@ h3 {
 
 h4 {
   font-size: 18px;
+  margin: 0px 0px 0px 0px;
 }
 
 h5 {
@@ -261,11 +259,7 @@ h6 {
   font-size: 14.95px;
 }
 
-h4 {
-  margin: 0px 0px 0px 0px;
-}
-
-code, key {
+code {
   display: inline;
   background-color: #eee;
   color: #666;
@@ -363,7 +357,7 @@ a {
   padding: 0;
   margin: -1px;
   overflow: hidden;
-  clip: rect(0,0,0,0);
+  clip-path: inset(50%);
   border: 0;
 }
 
@@ -566,7 +560,7 @@ img.invalid-src:after { vertical-align: top;}
 
 /* Tag cloud */
 .tagblock .tag-cloud {
-  word-wrap: break-word;
+  overflow-wrap: break-word;
 }
 .tagblock .tag-cloud .tag {
 	display: flex;
@@ -715,7 +709,6 @@ img {
  * Image grid settings START
  **/
 .imagegrid-row {
-	display: -ms-flexbox; /* IE10 */
 	display: flex;
 	margin-top: 1em;
 	column-gap: 5px;
@@ -752,7 +745,8 @@ img {
  */
 figure.img-allocated-height {
 	position: relative;
-	background: center / auto rgba(0, 0, 0, 0.05) url(/images/icons/image.png) no-repeat;
+	background-color: rgba(0, 0, 0, 0.05);
+	/* background-image: url(/images/icons/image.png); */
 	margin: 0;
 }
 figure.img-allocated-height img{
@@ -768,11 +762,13 @@ figure.img-allocated-height img{
  * Horizontal masonry settings START
  **/
 .masonry-row {
-	display: -ms-flexbox; /* IE10 */
 	display: flex;
 	/* Both the following values should be the same to ensure consistent margins between images in the grid */
 	column-gap: 5px;
 	margin-top: 5px;
+}
+.masonry-row figure a {
+	display: block !important;
 }
 /**
  * Horizontal masonry settings AND
@@ -826,8 +822,6 @@ figure.img-allocated-height img{
 /**
  * Log levels colorized in the admin panel
  **/
-.loglevel-debug {
-}
 .loglevel-info {
 	color: #0f009f; /* blue */
 }
@@ -1043,7 +1037,6 @@ summary.wall-item-summary {
 /* Profile page custom fields - prevent long links from overflowing */
 #profile-page .profile-entry {
 	overflow-wrap: break-word;
-	word-break: break-word;
 }
 
 #profile-page .profile-entry a {

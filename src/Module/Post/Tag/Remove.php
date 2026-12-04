@@ -45,6 +45,13 @@ class Remove extends \Friendica\BaseModule
 			$this->baseUrl->redirect($request['return'] ?? '');
 		}
 
+		self::checkFormSecurityTokenRedirectOnError($request['return'] ?? '', 'action');
+
+		if (isset($this->parameters['tag_name'])) {
+			$this->removeTagsFromItem($this->parameters['item_id'], [trim(hex2bin($this->parameters['tag_name']))]);
+			$this->baseUrl->redirect($request['return'] ?? '');
+		}
+
 		$requestTags = array_key_exists('tag', $request) ? (array) $request['tag'] : [];
 		$tags        = [];
 		foreach ($requestTags as $tag => $checked) {
@@ -65,17 +72,16 @@ class Remove extends \Friendica\BaseModule
 			$this->baseUrl->redirect($returnUrl);
 		}
 
-		if (isset($this->parameters['tag_name'])) {
-			$this->removeTagsFromItem($this->parameters['item_id'], [trim(hex2bin($this->parameters['tag_name']))]);
-			$this->baseUrl->redirect($returnUrl);
-		}
-
 		$item_id = intval($this->parameters['item_id']);
 		if (!$item_id) {
 			$this->baseUrl->redirect($returnUrl);
 		}
 
-		$item = Post::selectFirst(['uri-id'], ['id' => $item_id, 'uid' => $this->session->getLocalUserId()]);
+		$item = Post::selectOriginFirst(['uri-id'], [
+			'id'        => $item_id,
+			'uid'       => $this->session->getLocalUserId(),
+			'author-id' => $this->session->getPublicContactId(),
+		]);
 		if (!$item) {
 			$this->baseUrl->redirect($returnUrl);
 		}
@@ -88,9 +94,7 @@ class Remove extends \Friendica\BaseModule
 
 		$tags = explode(',', $tag_text);
 
-		$tag_checkboxes = array_map(function ($tag_text) {
-			return ['tag[' . bin2hex($tag_text) . ']', BBCode::toPlaintext($tag_text)];
-		}, $tags);
+		$tag_checkboxes = array_map(fn ($tag_text): array => ['tag[' . bin2hex($tag_text) . ']', BBCode::toPlaintext($tag_text)], $tags);
 
 		$tpl = Renderer::getMarkupTemplate('post/tag/remove.tpl');
 		return Renderer::replaceMacros($tpl, [
@@ -101,9 +105,10 @@ class Remove extends \Friendica\BaseModule
 				'cancel' => $this->t('Cancel'),
 			],
 
-			'$item_id'        => $item_id,
-			'$return'         => urlencode($returnUrl),
-			'$tag_checkboxes' => $tag_checkboxes,
+			'$form_security_token' => self::getFormSecurityToken('action'),
+			'$item_id'             => $item_id,
+			'$return'              => urlencode($returnUrl),
+			'$tag_checkboxes'      => $tag_checkboxes,
 		]);
 	}
 
@@ -118,7 +123,11 @@ class Remove extends \Friendica\BaseModule
 			return;
 		}
 
-		$item = Post::selectFirst(['uri-id'], ['id' => $item_id, 'uid' => $this->session->getLocalUserId()]);
+		$item = Post::selectOriginFirst(['uri-id'], [
+			'id'        => $item_id,
+			'uid'       => $this->session->getLocalUserId(),
+			'author-id' => $this->session->getPublicContactId(),
+		]);
 		if (empty($item)) {
 			return;
 		}
