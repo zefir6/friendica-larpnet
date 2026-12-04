@@ -2156,7 +2156,7 @@ $a->strings['New Password:'] = 'Nowe hasło:';
 $a->strings['Leave empty for an auto generated password.'] = 'Pozostaw puste dla wygenerowanego automatycznie hasła.';
 $a->strings['Confirm:'] = 'Potwierdź:';
 $a->strings['Import'] = 'Import';
-$a->strings['Import your profile to this friendica instance'] = 'Zaimportuj swój profil do tej instancji friendica';
+$a->strings['Import your profile to this friendica instance'] = 'Przenieś tu swój profil z innego serwera Friendica';
 $a->strings['Note: This node explicitly contains adult content'] = 'Uwaga: Ta instancja zawiera jawne treści dla dorosłych';
 $a->strings['Parent Password:'] = 'Hasło nadrzędne:';
 $a->strings['Please enter the password of the parent account to legitimize your request.'] = 'Wprowadź hasło Twojego konta, aby potwierdzić utworzenie nowego profilu.';
@@ -2895,6 +2895,7 @@ $a->strings['This browser does not support it.'] = 'Ta przeglądarka tego nie ob
 $a->strings['Larpnet on your phone'] = 'Larpnet na telefonie';
 $a->strings['Apps for iPhone and Android, and how to add Larpnet to your home screen:'] = 'Aplikacje na iPhone\'a i Androida oraz jak dodać Larpnet do ekranu głównego:';
 $a->strings['How to add Larpnet to your home screen'] = 'Jak dodać Larpnet do ekranu głównego';
+$a->strings['New here?'] = 'Pierwszy raz tutaj?';
 // larpnet: registration anti-spam and email confirmation (Model\LarpnetRegistration, Module\LarpnetRegisterVerify, Module\Api\Mastodon\LarpnetRegistration)
 $a->strings['Hello %s, please confirm your email address to finish creating your account at %s.'] = 'Cześć %s, potwierdź swój adres e-mail, aby dokończyć zakładanie konta w serwisie %s.';
 $a->strings['Open this link to confirm:'] = 'Otwórz ten link, aby potwierdzić:';
