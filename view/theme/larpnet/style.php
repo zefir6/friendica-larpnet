@@ -203,10 +203,12 @@ $css = str_replace(array_keys($options), array_values($options), $css_tpl);
 
 // Dark schemes: native form controls and scrollbars, and the few white
 // boxes from stylesheets that don't go through the scheme variables (the
-// chat panel behind its iframe, the empty profile banner).
+// chat panel behind its iframe, the empty profile banner). The dark scheme's
+// page is deeper than $background_color (--ln-page, scheme/dark.css), so use
+// that where it's defined, or an empty banner shows as a lighter band.
 if (in_array($scheme, ['dark', 'black'], true)) {
 	$css .= "\n:root {\n\tcolor-scheme: dark;\n}\n"
-		. "#larpnet-chat-panel,\n#profile-page-banner {\n\tbackground-color: " . $background_color . ";\n}\n";
+		. "#larpnet-chat-panel,\n#profile-page-banner {\n\tbackground-color: var(--ln-page, " . $background_color . ");\n}\n";
 }
 
 $modified = gmdate('r', $modified);
