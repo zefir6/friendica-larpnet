@@ -47,19 +47,26 @@ $(document).ready(function () {
 		aspectRatio: 1,
 		eventRender: function (event, element, view) {
 			switch (view.name) {
-				case "month":
+				case "month": {
+					// larpnet: a small round thumbnail of the event picture, if any
+					var thumb = larpnetEventImageUrl(event.desc);
 					element
 						.find(".fc-title")
 						.html(
-							"<span class='item-desc'>{2}</span>".format(
-								event.item["author-avatar"],
-								event.item["author-name"],
-								event.title,
-								event.desc,
-								event.location,
-							),
+							(thumb ? "<img class='larpnet-fc-thumb' src='" + larpnetEscapeAttr(thumb) + "' alt=''>" : "") +
+								"<span class='item-desc'>{2}</span>".format(
+									event.item["author-avatar"],
+									event.item["author-name"],
+									event.title,
+									event.desc,
+									event.location,
+								),
 						);
+					if (thumb) {
+						element.addClass("larpnet-fc-has-thumb");
+					}
 					break;
+				}
 				case "agendaWeek":
 					if (event.item["author-name"] == null) return;
 					element
@@ -175,6 +182,115 @@ $(document).ready(function () {
 	});
 
 });
+
+// ---------------------------------------------------------------- larpnet
+// Event pictures. The picture is the first [url=..][img=..]..[/img][/url]
+// (or bare [img]) of the description -- what /media/photo/upload returns --
+// so it needs no schema change, shows on the event post and federates.
+
+// The leading picture BBCode of a description, or null.
+var LARPNET_EVENT_IMAGE_RE = /^\s*(\[url=[^\]]*\]\s*)?\[img(?:=([^\]]+))?\]([^\[]*)\[\/img\](\s*\[\/url\])?\s*/i;
+// Any picture anywhere in it (the calendar cover also uses older events' inline images).
+var LARPNET_ANY_IMAGE_RE = /\[img(?:=([^\]]+))?\]([^\[]*)\[\/img\]/i;
+
+// The cover image URL of a calendar event (its desc is HTML-escaped BBCode), or ''.
+function larpnetEventImageUrl(desc) {
+	var m = LARPNET_ANY_IMAGE_RE.exec(htmlToText(desc || ""));
+	if (!m) {
+		return "";
+	}
+	var url = (m[1] || m[2] || "").trim();
+	// [img=WxH]url[/img] is the size form, not a URL
+	if (/^\d+x\d+$/.test(url)) {
+		url = (m[2] || "").trim();
+	}
+	return /^https?:\/\//i.test(url) ? url : "";
+}
+
+function larpnetEscapeAttr(s) {
+	return String(s).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
+// Wires up the "Add picture" control of the event form (calendar/event_form.tpl).
+// Runs every time the form is loaded into the modal; works on the current DOM.
+function larpnetEventImageInit() {
+	var $desc = $("#comment-edit-text-desc");
+	var $wrap = $("#larpnet-event-image");
+	if (!$desc.length || !$wrap.length || $wrap.data("ready")) {
+		return;
+	}
+	$wrap.data("ready", true);
+
+	var $file = $("#larpnet-event-image-file");
+	var $preview = $("#larpnet-event-image-preview");
+	var $img = $("#larpnet-event-image-img");
+	var $label = $("#larpnet-event-image-add-label");
+	var $status = $("#larpnet-event-image-status");
+	var $submit = $("#event-submit");
+
+	function refresh() {
+		var m = LARPNET_EVENT_IMAGE_RE.exec($desc.val());
+		var url = m ? (m[2] && !/^\d+x\d+$/.test(m[2]) ? m[2] : m[3]).trim() : "";
+		if (url) {
+			$img.attr("src", url);
+			$preview.prop("hidden", false);
+			$label.text("Zmień zdjęcie");
+		} else {
+			$img.removeAttr("src");
+			$preview.prop("hidden", true);
+			$label.text("Dodaj zdjęcie");
+		}
+	}
+
+	$("#larpnet-event-image-add").on("click", function () {
+		$file.trigger("click");
+	});
+
+	$("#larpnet-event-image-remove").on("click", function () {
+		$desc.val($desc.val().replace(LARPNET_EVENT_IMAGE_RE, "")).trigger("change");
+		refresh();
+	});
+
+	$file.on("change", function () {
+		var f = this.files && this.files[0];
+		if (!f) {
+			return;
+		}
+		var data = new FormData();
+		data.append("userfile", f, f.name);
+		$status.text("Wysyłanie…");
+		$submit.prop("disabled", true);
+		$.ajax({
+			url: "media/photo/upload?album=" + encodeURIComponent("Wydarzenia"),
+			type: "POST",
+			data: data,
+			processData: false,
+			contentType: false,
+		})
+			.done(function (bbcode) {
+				if (typeof bbcode !== "string" || bbcode.indexOf("[img") === -1) {
+					$status.text("Nie udało się wysłać zdjęcia.");
+					return;
+				}
+				// replace an existing cover, keep the rest of the description
+				var rest = $desc.val().replace(LARPNET_EVENT_IMAGE_RE, "");
+				$desc.val(bbcode.trim() + "\n" + rest).trigger("change");
+				$status.text("");
+				refresh();
+			})
+			.fail(function (xhr) {
+				$status.text(xhr && xhr.responseText && xhr.responseText.length < 200 ? xhr.responseText : "Nie udało się wysłać zdjęcia.");
+			})
+			.always(function () {
+				$submit.prop("disabled", false);
+				$file.val("");
+			});
+	});
+
+	$desc.on("input change", refresh);
+	refresh();
+}
+// ------------------------------------------------------------------------
 
 // loads the event into a modal
 function showEvent(eventid) {
@@ -295,6 +411,12 @@ function eventHoverHtmlContent(event) {
 		monthShort.replace(".", ""), // Get rid of possible dots in the string
 		dayNumberStart,
 	);
+
+	// larpnet: the event picture as a cover above the card
+	var cover = larpnetEventImageUrl(event.desc);
+	if (cover) {
+		formatted = "<div class='larpnet-event-cover'><img src='" + larpnetEscapeAttr(cover) + "' alt='' loading='lazy'></div>" + formatted;
+	}
 
 	return formatted;
 }

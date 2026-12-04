@@ -288,6 +288,7 @@ COPY src/Model/Subscription.php                   /usr/src/friendica/src/Model/S
 COPY src/Model/Item.php                           /usr/src/friendica/src/Model/Item.php
 COPY src/Model/Profile.php                        /usr/src/friendica/src/Model/Profile.php
 COPY src/Model/Contact.php                        /usr/src/friendica/src/Model/Contact.php
+COPY src/Model/Event.php                          /usr/src/friendica/src/Model/Event.php
 COPY src/Module/Profile/Contacts.php               /usr/src/friendica/src/Module/Profile/Contacts.php
 COPY src/Content/Widget/ContactBlock.php          /usr/src/friendica/src/Content/Widget/ContactBlock.php
 COPY src/Module/Contact.php                       /usr/src/friendica/src/Module/Contact.php
