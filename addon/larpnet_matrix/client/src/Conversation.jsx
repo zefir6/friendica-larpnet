@@ -7,6 +7,7 @@ import { getUploadLimitBytes, uploadEncryptedAttachment } from './mediaAttachmen
 import { isChatActive, onChatActivityChange, markRoomRead, setRoomAtBottom } from './notifications.js';
 import { ImageMessage, FileMessage } from './AttachmentMessage.jsx';
 import { ensureFreshOutboundSession } from './sessionFreshness.js';
+import { mentionCandidates, mentionLinks, mentionsUser, splitMentions } from './mentions.js';
 
 // Quick reactions, same set and order as the apps (iOS 1.67 / Android 0.42.0).
 const QUICK_REACTIONS = ['👍', '❤️', '😂', '😮', '😢', '🙏'];
@@ -41,6 +42,8 @@ export function Conversation({ client, roomId, contacts, serverName, linkTarget,
   const [lightboxUrl, setLightboxUrl] = useState(null);
   // The message the next send replies to, and the one whose reaction row is open.
   const [replyTo, setReplyTo] = useState(null);
+  // Set by the Composer: focuses the message box (Reply calls it).
+  const composerFocusRef = useRef(null);
   const [reactingTo, setReactingTo] = useState(null);
   // Drag & drop: a file dragged over the conversation, and a failed drop.
   const [dragging, setDragging] = useState(false);
@@ -252,19 +255,45 @@ export function Conversation({ client, roomId, contacts, serverName, linkTarget,
     }
   };
 
-  const send = async (body) => {
+  // mention: null or {formatted, userIds} from mentions.js buildMentions().
+  // m.mentions is always sent (intentional mentions): the people named, plus
+  // the author of the message replied to, as Element and the apps do.
+  const send = async (body, mention) => {
     await ensureFreshOutboundSession(client, roomId);
+    const content = { msgtype: 'm.text', body };
+    if (mention?.formatted) {
+      content.format = 'org.matrix.custom.html';
+      content.formatted_body = mention.formatted;
+    }
+    const userIds = new Set(mention?.userIds || []);
     if (replyTo) {
       const target = replyTo;
       setReplyTo(null);
-      return client.sendMessage(roomId, {
-        msgtype: 'm.text',
-        body,
-        'm.relates_to': { 'm.in_reply_to': { event_id: target.getId() } },
-      });
+      content['m.relates_to'] = { 'm.in_reply_to': { event_id: target.getId() } };
+      if (target.getSender() !== client.getUserId()) {
+        userIds.add(target.getSender());
+      }
     }
-    return client.sendTextMessage(roomId, body);
+    content['m.mentions'] = { user_ids: [...userIds] };
+    return client.sendMessage(roomId, content);
   };
+
+  // Plain text with mentions shown as highlighted links to the person's profile.
+  const renderText = (content, links) =>
+    splitMentions(stripReplyFallback(content.body), links).map((seg, i) => {
+      if (!seg.userId) {
+        return seg.text;
+      }
+      const cls = 'lnc-mention' + (seg.userId === client.getUserId() ? ' lnc-mention-me' : '');
+      const url = profileUrlForUserId(seg.userId, serverName, contacts);
+      return url ? (
+        <a key={i} class={cls} href={url} target={linkTarget} rel="noopener" title={'Profil: ' + senderNameOf(seg.userId)}>
+          {seg.text}
+        </a>
+      ) : (
+        <span key={i} class={cls}>{seg.text}</span>
+      );
+    });
 
   const previewOf = (ev) => {
     const c = ev.getContent();
@@ -382,6 +411,8 @@ export function Conversation({ client, roomId, contacts, serverName, linkTarget,
             const failed = ev.isDecryptionFailure?.();
             const content = ev.getContent();
             const senderName = senderNameOf(ev.getSender());
+            const links = mentionLinks(content);
+            const mentionsMe = !mine && !failed && mentionsUser(content, client.getUserId(), links);
             const replyId = content['m.relates_to']?.['m.in_reply_to']?.event_id;
             const replied = replyId ? eventsById.get(replyId) : null;
             const eventReactions = reactions.get(ev.getId());
@@ -399,7 +430,8 @@ export function Conversation({ client, roomId, contacts, serverName, linkTarget,
                     'lnc-message' +
                     (mine ? ' lnc-message-mine' : '') +
                     (continued ? ' lnc-message-continued' : '') +
-                    (continues ? ' lnc-message-continues' : '')
+                    (continues ? ' lnc-message-continues' : '') +
+                    (mentionsMe ? ' lnc-message-mentions-me' : '')
                   }
                 >
                   {/* Names only in groups: in a 1:1 the header already says
@@ -425,7 +457,11 @@ export function Conversation({ client, roomId, contacts, serverName, linkTarget,
                         <button type="button" class="lnc-icon-btn" title="Zareaguj" aria-label="Zareaguj" onClick={() => setReactingTo(reactingTo === ev.getId() ? null : ev.getId())}>
                           <i class="ri ri-emotion-line" aria-hidden="true"></i>
                         </button>
-                        <button type="button" class="lnc-icon-btn" title="Odpowiedz" aria-label="Odpowiedz" onClick={() => setReplyTo(ev)}>
+                        <button type="button" class="lnc-icon-btn" title="Odpowiedz" aria-label="Odpowiedz" onClick={() => {
+                            setReplyTo(ev);
+                            // In the click itself, so a phone opens its keyboard.
+                            composerFocusRef.current?.();
+                          }}>
                           <i class="ri ri-reply-line" aria-hidden="true"></i>
                         </button>
                         {reactingTo === ev.getId() && (
@@ -451,7 +487,7 @@ export function Conversation({ client, roomId, contacts, serverName, linkTarget,
                       ) : content.msgtype === 'm.file' && content.file ? (
                         <FileMessage client={client} content={content} />
                       ) : (
-                        stripReplyFallback(content.body)
+                        renderText(content, links)
                       )}
                     </div>
                     {showMessageTimes && <span class="lnc-message-time">{formatMessageTime(ev.getTs())}</span>}
@@ -503,6 +539,8 @@ export function Conversation({ client, roomId, contacts, serverName, linkTarget,
         uploadLimitBytes={uploadLimit}
         focusKey={roomId + ':' + focusToken}
         focusBlocked={focusBlocked || !!lightboxUrl}
+        focusRef={composerFocusRef}
+        mentionCandidates={mentionCandidates(room, client.getUserId(), senderNameOf)}
       />
     </div>
   );

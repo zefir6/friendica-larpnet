@@ -1489,6 +1489,39 @@ input.lnc-hidden-file-input {
   line-height: 1;
 }
 
+.lnc-mention-suggest-login {
+  margin-left: auto;
+  color: var(--lnc-text-faint);
+  font-size: 0.85em;
+}
+
+/* @mentions in a message (mentions.js). */
+.lnc-mention {
+  font-weight: 600;
+  color: var(--lnc-accent);
+  text-decoration: none;
+}
+
+a.lnc-mention:hover {
+  text-decoration: underline;
+}
+
+.lnc-mention-me {
+  background: var(--lnc-accent-soft);
+  border-radius: 4px;
+  padding: 0 2px;
+}
+
+.lnc-message-mine .lnc-mention {
+  color: inherit;
+  text-decoration: underline;
+}
+
+/* A message that mentions you (or replies to you): accent ring. */
+.lnc-message-mentions-me .lnc-message-body {
+  box-shadow: inset 0 0 0 2px var(--lnc-accent);
+}
+
 .lnc-image-attachment {
   display: block;
   max-width: 260px;

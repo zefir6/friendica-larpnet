@@ -865,3 +865,20 @@ before their join was "Nie można odszyfrować" (toperz and borsuk on prod,
   from backup on the next undecryptable event. Android sets `autoEnableCrossSigning(true)`:
   the bootstrap's cross-signing upload is the lock (whoever uploads second gets UIA and
   stops), so PBKDF2 runs before it and the backup is created before `default_key`.
+
+## Reply focus and @mentions (2026-12, tracker #19/#20)
+
+- **Reply focuses the message box**, on phones too: the Reply button calls the
+  Composer's `focusRef` function inside its own click handler (a focus from a
+  later effect wouldn't open a phone keyboard). Room changes still only
+  auto-focus with a fine pointer.
+- **@mentions** (`client/src/mentions.js`): "@" at the start or after a space
+  suggests the room's people (name words or login, diacritics ignored), in
+  the same list as `:emoji:`. Sent like Element and the apps: body keeps
+  "@Name", `formatted_body` links it to `https://matrix.to/#/<mxid>`,
+  `m.mentions.user_ids` lists them plus the author of the message replied
+  to. "@login" typed by hand counts too. Received mentions render as profile
+  links; a message mentioning you gets an accent ring.
+- Rooms are E2EE, so Synapse can't see `m.mentions`: server push for a
+  mention follows the room's normal rules (a muted room stays silent). The
+  apps' notification clients evaluate the rules on the decrypted event.
