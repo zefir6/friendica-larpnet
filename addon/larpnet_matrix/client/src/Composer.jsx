@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { EmojiPicker } from './EmojiPicker.jsx';
 import { replaceShortcodes, searchShortcodes } from './emojiShortcodes.js';
+import { OPEN_MENTION_RE, buildMentions, searchMentions } from './mentions.js';
 
 // A just-closed ":name:" right before the caret -- replaced live as you type.
 const CLOSED_SHORTCODE_RE = /:([a-z0-9_+-]+):$/i;
@@ -17,19 +18,25 @@ const hasFinePointer = () => window.matchMedia?.('(pointer: fine)').matches ?? t
 // (another room, the corner panel reopened), when focusBlocked goes back to
 // false (a modal or the lightbox closed), and after the composer's own
 // buttons -- which never take focus themselves, see keepFocus below.
-export function Composer({ onSend, onSendFile, uploadLimitBytes, focusKey, focusBlocked }) {
+// focusRef.current is set to a function that focuses the box on any device:
+// Reply calls it from its click, so a phone opens its keyboard too.
+// mentionCandidates: the room's people for "@" suggestions (mentions.js).
+export function Composer({ onSend, onSendFile, uploadLimitBytes, focusKey, focusBlocked, focusRef, mentionCandidates }) {
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
   const [showEmoji, setShowEmoji] = useState(false);
   const [uploadError, setUploadError] = useState('');
-  // null, or {items, index, start, end}: the suggestion list and which
-  // slice of `text` (the ":query") a pick replaces.
+  // null, or {kind, items, index, start, end}: the suggestion list (kind
+  // 'emoji' or 'mention') and which slice of `text` (the ":query" or
+  // "@query") a pick replaces.
   const [suggest, setSuggest] = useState(null);
   const fileInputRef = useRef(null);
   const inputRef = useRef(null);
   // Caret position to restore after a re-render that changed the text
   // around it (shortcode replaced by a shorter emoji).
   const pendingCaretRef = useRef(null);
+  // People picked from the "@" suggestions since the last send.
+  const pickedRef = useRef([]);
 
   const focusInput = () => {
     if (!focusBlocked && hasFinePointer()) {
@@ -37,6 +44,9 @@ export function Composer({ onSend, onSendFile, uploadLimitBytes, focusKey, focus
     }
   };
   useEffect(focusInput, [focusKey, focusBlocked]);
+  if (focusRef) {
+    focusRef.current = () => inputRef.current?.focus();
+  }
 
   useLayoutEffect(() => {
     if (pendingCaretRef.current != null && inputRef.current) {
@@ -46,9 +56,18 @@ export function Composer({ onSend, onSendFile, uploadLimitBytes, focusKey, focus
   });
 
   const updateSuggestions = (value, caret) => {
-    const m = OPEN_SHORTCODE_RE.exec(value.slice(0, caret));
+    const before = value.slice(0, caret);
+    const mm = mentionCandidates?.length ? OPEN_MENTION_RE.exec(before) : null;
+    if (mm) {
+      const people = searchMentions(mentionCandidates, mm[2]);
+      if (people.length) {
+        setSuggest({ kind: 'mention', items: people, index: 0, start: caret - mm[2].length - 1, end: caret });
+        return;
+      }
+    }
+    const m = OPEN_SHORTCODE_RE.exec(before);
     const items = m ? searchShortcodes(m[2]) : [];
-    setSuggest(items.length ? { items, index: 0, start: caret - m[2].length - 1, end: caret } : null);
+    setSuggest(items.length ? { kind: 'emoji', items, index: 0, start: caret - m[2].length - 1, end: caret } : null);
   };
 
   const handleInput = (e) => {
@@ -70,8 +89,13 @@ export function Composer({ onSend, onSendFile, uploadLimitBytes, focusKey, focus
   };
 
   const acceptSuggestion = (item) => {
-    const value = text.slice(0, suggest.start) + item.emoji + text.slice(suggest.end);
-    pendingCaretRef.current = suggest.start + item.emoji.length;
+    let insert = item.emoji;
+    if (suggest.kind === 'mention') {
+      insert = '@' + item.name + ' ';
+      pickedRef.current.push({ userId: item.userId, name: item.name });
+    }
+    const value = text.slice(0, suggest.start) + insert + text.slice(suggest.end);
+    pendingCaretRef.current = suggest.start + insert.length;
     setText(value);
     setSuggest(null);
     inputRef.current?.focus();
@@ -110,7 +134,8 @@ export function Composer({ onSend, onSendFile, uploadLimitBytes, focusKey, focus
     }
     setSending(true);
     try {
-      await onSend(body);
+      await onSend(body, buildMentions(body, pickedRef.current, mentionCandidates));
+      pickedRef.current = [];
       setText('');
       setSuggest(null);
     } catch (e) {
@@ -174,7 +199,7 @@ export function Composer({ onSend, onSendFile, uploadLimitBytes, focusKey, focus
           {suggest.items.map((item, i) => (
             <button
               type="button"
-              key={item.name}
+              key={item.userId || item.name}
               role="option"
               aria-selected={i === suggest.index}
               class={'lnc-emoji-suggest-item' + (i === suggest.index ? ' lnc-emoji-suggest-item-active' : '')}
@@ -184,8 +209,17 @@ export function Composer({ onSend, onSendFile, uploadLimitBytes, focusKey, focus
                 acceptSuggestion(item);
               }}
             >
-              <span class="lnc-emoji-suggest-emoji">{item.emoji}</span>
-              <span>:{item.name}:</span>
+              {suggest.kind === 'mention' ? (
+                <>
+                  <span>{item.name}</span>
+                  <span class="lnc-mention-suggest-login">@{item.localpart}</span>
+                </>
+              ) : (
+                <>
+                  <span class="lnc-emoji-suggest-emoji">{item.emoji}</span>
+                  <span>:{item.name}:</span>
+                </>
+              )}
             </button>
           ))}
         </div>
