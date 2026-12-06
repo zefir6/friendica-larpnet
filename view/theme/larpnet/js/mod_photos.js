@@ -53,8 +53,12 @@ window.onDocumentReady('body', function () {
 
 window.onWindowLoad('#photo-photo', function () {
 	// Get picture dimensions
-	var pheight = $("#photo-photo img").attr("height") || $("#photo-photo img").height();
-	var pwidth = $("#photo-photo img").attr("width") || $("#photo-photo img").width();
+	// larpnet: the rendered size first -- the img is capped at max-width: 100%, so a photo
+	// wider than the column would otherwise make this div (from the width attribute) overflow
+	// the card. The attributes are only the fallback while the image has no size yet.
+	var $img = $("#photo-photo img");
+	var pheight = $img.height() || $img.attr("height");
+	var pwidth = $img.width() || $img.attr("width");
 
 	// Append the dimensions of the picture to the css of the photo-photo div
 	// we do this to make it possible to have overlay navigation buttons for the photo
