@@ -1,12 +1,13 @@
-// SPDX-FileCopyrightText: 2010-2024 the Friendica project
+// SPDX-FileCopyrightText: 2010-2026 the Friendica project
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 // @license magnet:?xt=urn:btih:0b31508aeb0634b347b8270c7bee4d411b5d4109&dn=agpl-3.0.txt AGPLv3-or-later
 
-$(document).ready(function () {
+window.onDocumentReady('body', function () {
 	$("#contact_allow, #contact_deny, #circle_allow, #circle_deny")
-		.change(function () {
+		.off(".friendicaPhotos")
+		.on("change.friendicaPhotos", function () {
 			var selstr;
 			$(
 				"#contact_allow option:selected, #contact_deny option:selected, #circle_allow option:selected, #circle_deny option:selected",
@@ -23,7 +24,7 @@ $(document).ready(function () {
 		.trigger("change");
 
 	// Click event listener for the album edit link/button.
-	$("body").on("click", "#album-edit-link", function () {
+	$("body").off(".friendicaPhotos").on("click.friendicaPhotos", "#album-edit-link", function () {
 		var modalUrl = $(this).attr("data-modal-url");
 
 		if (typeof modalUrl !== "undefined") {
@@ -32,7 +33,7 @@ $(document).ready(function () {
 	});
 
 	// Click event listener for the album drop link/button.
-	$("body").on("click", "#album-drop-link", function () {
+	$("body").on("click.friendicaPhotos", "#album-drop-link", function () {
 		var modalUrl = $(this).attr("data-modal-url");
 
 		if (typeof modalUrl !== "undefined") {
@@ -41,7 +42,7 @@ $(document).ready(function () {
 	});
 
 	// Click event listener for the photo delete link/button.
-	$("body").on("click", "#photo-delete-link", function () {
+	$("body").on("click.friendicaPhotos", "#photo-delete-link", function () {
 		var modalUrl = $(this).attr("data-modal-url");
 
 		if (typeof modalUrl !== "undefined") {
@@ -50,10 +51,14 @@ $(document).ready(function () {
 	});
 });
 
-$(window).load(function () {
+window.onWindowLoad('#photo-photo', function () {
 	// Get picture dimensions
-	var pheight = $("#photo-photo img").height();
-	var pwidth = $("#photo-photo img").width();
+	// larpnet: the rendered size first -- the img is capped at max-width: 100%, so a photo
+	// wider than the column would otherwise make this div (from the width attribute) overflow
+	// the card. The attributes are only the fallback while the image has no size yet.
+	var $img = $("#photo-photo img");
+	var pheight = $img.height() || $img.attr("height");
+	var pwidth = $img.width() || $img.attr("width");
 
 	// Append the dimensions of the picture to the css of the photo-photo div
 	// we do this to make it possible to have overlay navigation buttons for the photo
