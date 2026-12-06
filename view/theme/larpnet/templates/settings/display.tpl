@@ -57,7 +57,7 @@
 						{{include file="field_input.tpl" field=$itemspage_mobile_network}}
 						{{include file="field_checkbox.tpl" field=$enable_smile}}
 						{{include file="field_checkbox.tpl" field=$enable_spa}}
-						{{include file="field_checkbox.tpl" field=$update_content}}
+						{{include file="field_select.tpl" field=$update_content}}
 						{{include file="field_checkbox.tpl" field=$infinite_scroll}}
 						{{include file="field_checkbox.tpl" field=$enable_smart_threading}}
 						{{include file="field_checkbox.tpl" field=$enable_dislike}}
@@ -125,6 +125,16 @@
 					<div class="panel-body">
 						{{include file="field_select.tpl" field=$channel_languages}}
 					</div>
+					{{if $has_timeline_channels}}
+						<div class="panel-body">
+							{{include file="field_select.tpl" field=$timeline_channels}}
+						</div>
+					{{/if}}
+					{{if $has_filter_channels}}
+						<div class="panel-body">
+							{{include file="field_select.tpl" field=$filter_channels}}
+						</div>
+					{{/if}}
 					<div class="panel-footer">
 						<button type="submit" name="submit" class="btn btn-primary" value="{{$submit}}">{{$submit}}</button>
 					</div>
