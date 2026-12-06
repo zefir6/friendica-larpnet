@@ -409,13 +409,41 @@ function larpnet_matrix_allow_internal_host(string $internalUrl): void
 		return;
 	}
 
-	$allowed = DI::config()->get('system', 'allowed_internal_hosts', []);
-	if (in_array($host, $allowed, true)) {
-		return;
+	$current = DI::config()->get('system', 'allowed_internal_hosts', '');
+	$allowed = larpnet_matrix_internal_host_list($current);
+	if (!in_array($host, $allowed, true)) {
+		$allowed[] = $host;
 	}
 
-	$allowed[] = $host;
-	DI::config()->set('system', 'allowed_internal_hosts', $allowed);
+	// Since the 2026.08-rc merge core reads this as a comma-separated string
+	// (Network::isRestrictedHost() casts it with (string)). An array -- what this
+	// function wrote before -- becomes "Array", matches nothing, and every request
+	// to the internal Synapse URL was blocked again. Rewrite an old array too.
+	$value = implode(',', $allowed);
+	if ($current !== $value) {
+		DI::config()->set('system', 'allowed_internal_hosts', $value);
+	}
+}
+
+/**
+ * system.allowed_internal_hosts as a list of hosts, whether it is stored as
+ * core's comma-separated string or as the array older versions of this addon
+ * wrote.
+ *
+ * @param mixed $value
+ * @return string[]
+ */
+function larpnet_matrix_internal_host_list($value): array
+{
+	$items = is_array($value) ? $value : explode(',', (string) $value);
+	$hosts = [];
+	foreach ($items as $item) {
+		$item = trim((string) $item);
+		if ($item !== '' && !in_array($item, $hosts, true)) {
+			$hosts[] = $item;
+		}
+	}
+	return $hosts;
 }
 
 /**

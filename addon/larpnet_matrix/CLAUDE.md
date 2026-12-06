@@ -442,6 +442,15 @@ got auto-created, just with Synapse's own bare-localpart default
 displayname, because every *authenticated* call after login
 (`GET`/`PUT .../profile`, media upload) failed with `M_MISSING_TOKEN`.
 
+**The 2026.08-rc upstream merge broke the SSRF fix again (found 2026-12-06):**
+core now reads `system.allowed_internal_hosts` as a comma-separated *string*
+(`Network::isRestrictedHost()` casts it with `(string)`), while this addon
+had stored an array -- "Array" matched nothing, so profile sync, the web
+pusher registration and the keyshare cron were all blocked again (log:
+"Array to string conversion" in `Network.php`, then return code 0).
+`larpnet_matrix_allow_internal_host()` now writes the string and rewrites
+an old array on the next request.
+
 If profile sync ever seems inert (or half-working -- account exists but
 name never updates) again, check this and the SSRF entry above, not the
 three layers earlier in this section -- they were never actually the
