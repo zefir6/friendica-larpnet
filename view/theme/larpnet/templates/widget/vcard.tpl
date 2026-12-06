@@ -36,7 +36,7 @@
 
 			{{if $contact.addr}}<div class="p-addr">{{$contact.addr}}</div>{{/if}}
 
-			{{if $account_type}}<div class="account-type">({{$account_type}})</div>{{/if}}
+			{{if $account_type_name}}<div class="account-type">({{$account_type_name}})</div>{{/if}}
 
 			{{if $about}}<div class="title" dir="auto">{{$about nofilter}}</div>{{/if}}
 		</div>
