@@ -4846,3 +4846,102 @@ div.login-form, .login-content-wrapper,
 #nav-notification-enable-btn {
 	width: 100%;
 }
+
+/* larpnet: profile photo crop page. The cropper took the picture's full
+ * height, so on a phone the "Crop"/"Done" button was below the fold
+ * (tester feedback 2026-12). Fixed-height box (Cropper fits the picture
+ * inside it), no separate preview, and the buttons stay in view. */
+#cropimage-wrapper {
+	height: min(55vh, 480px);
+	margin-bottom: 12px;
+}
+#cropimage-wrapper > p {
+	height: 100%;
+	margin: 0;
+}
+#cropimage-wrapper img.imgCrop {
+	display: block;
+	max-width: 100%;
+	max-height: 100%;
+}
+#cropimage-preview-wrapper {
+	display: none;
+}
+#settings-profile-photo-crop-submit-wrapper {
+	position: sticky;
+	bottom: 12px;
+	z-index: 2;
+}
+
+/* larpnet: round avatars everywhere, as in the apps (tester feedback
+ * 2026-12: "a head is round"). Profile photos are cropped square, so
+ * object-fit only matters for remote accounts' odd sizes. */
+img.contact-photo,
+img.contact-photo-xs,
+.contact-photo-overlay,
+img.u-photo,
+img.vcard-photo,
+img.avatar-nano,
+img.intro-photo,
+#vcard-short-photo-wrapper img,
+.mail-conv-wrapper .media .contact-photo-wrapper img,
+.mail-list-outside-wrapper .contact-photo-wrapper img,
+#nav-user-linkmenu img,
+.hover-card-content img.u-photo,
+.profile-photo-current img,
+#profile-photo-current img {
+	border-radius: 50% !important;
+	object-fit: cover;
+	aspect-ratio: 1 / 1;
+}
+.larpnet-current-avatar img {
+	width: 160px;
+	height: 160px;
+	border-radius: 50%;
+	object-fit: cover;
+}
+/* "Add a background photo": a real button on the empty banner. */
+#change-profile-banner.prompt .larpnet-banner-pill {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	padding: 10px 18px;
+	border-radius: 999px;
+	background: #fff;
+	color: var(--primary, #833c89);
+	box-shadow: 0 1px 6px rgba(0, 0, 0, 0.15);
+}
+/* larpnet: the apps' "allow this app" page (oauth_authorize.tpl). */
+.larpnet-oauth-card {
+	max-width: 420px;
+	margin: 40px auto;
+	border-radius: 12px;
+	box-shadow: 0 2px 16px rgba(0, 0, 0, 0.12);
+}
+.larpnet-oauth-card .panel-body {
+	padding: 28px 24px;
+}
+.larpnet-oauth-icon {
+	width: 72px;
+	height: 72px;
+	border-radius: 16px;
+	margin-bottom: 12px;
+}
+.larpnet-oauth-card h2 {
+	margin-top: 0;
+	font-size: 22px;
+}
+.larpnet-oauth-app {
+	font-size: 17px;
+}
+.larpnet-oauth-card .btn-lg {
+	margin-top: 16px;
+	border-radius: 999px;
+}
+/* larpnet: likes are hearts (tester feedback 2026-12); a liked post's heart is filled red. */
+.button-likes.active .ri-heart-line::before {
+	content: "\ee0e";
+}
+.button-likes.active {
+	color: #e0245e !important;
+}

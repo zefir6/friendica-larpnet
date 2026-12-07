@@ -11,6 +11,7 @@ use Friendica\Core\Renderer;
 use Friendica\Database\DBA;
 use Friendica\DI;
 use Friendica\Model\Contact;
+use Friendica\Model\LarpnetProfilePhoto;
 use Friendica\Model\Photo;
 use Friendica\Model\Profile;
 use Friendica\Module\BaseSettings;
@@ -80,6 +81,9 @@ class Crop extends BaseSettings
 				) {
 					$Image->crop(300, $selectionX, $selectionY, $selectionW, $selectionH);
 					$resource_id = Photo::newResource();
+					// larpnet: only the cropped picture stays in "Profile Photos"; the
+					// uncropped upload it was cut from is removed below.
+					$uncropped = $base_image['resource-id'];
 				} else {
 					$Image->scaleDown(300);
 				}
@@ -140,7 +144,10 @@ class Crop extends BaseSettings
 
 				Contact::updateSelfFromUserID(DI::userSession()->getLocalUserId(), true);
 
-				DI::sysmsg()->addInfo(DI::l10n()->t('Shift-reload the page or clear browser cache if the new photo does not display immediately.'));
+				LarpnetProfilePhoto::removeUncropped($base_image, $uncropped ?? '', DI::userSession()->getLocalUserId());
+
+				// larpnet: avatar URLs carry ?ts=, so no "reload the page" advice.
+				DI::sysmsg()->addInfo(DI::l10n()->t('Profile picture successfully updated.'));
 
 				// Update global directory in background
 				Profile::publishUpdate(DI::userSession()->getLocalUserId());

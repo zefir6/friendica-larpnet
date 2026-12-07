@@ -1532,6 +1532,13 @@ class User
 			$photo = Network::lookupAvatarByEmail($email);
 		}
 
+		// larpnet: no avatar found means the grey placeholder, which the profile
+		// shows anyway; don't store it as a photo in "Profile Photos".
+		if ($photo === DI::baseUrl() . Contact::DEFAULT_AVATAR_PHOTO) {
+			$photo = '';
+			Contact::updateSelfFromUserID($uid, true);
+		}
+
 		// unless there is no avatar-addon loaded
 		if (strlen($photo)) {
 			$photo_failure = false;

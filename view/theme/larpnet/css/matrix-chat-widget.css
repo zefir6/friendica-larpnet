@@ -110,6 +110,24 @@
   display: block;
 }
 
+/* Phones: a small round icon-only bubble, so it covers less of the page
+ * (tester feedback 2026-12). The label stays for screen readers
+ * (aria-label) and on wider screens. */
+@media (max-width: 767px) {
+  #larpnet-chat-bubble {
+    width: 48px;
+    height: 48px;
+    min-width: 48px;
+    padding: 0;
+    border-radius: 50%;
+    justify-content: center;
+  }
+
+  .larpnet-chat-bubble-label {
+    display: none;
+  }
+}
+
 @media (max-width: 480px) {
   #larpnet-chat-bubble {
     right: 16px;
