@@ -508,6 +508,11 @@ function larpnet_matrix_chat_widget_head(string &$b): void
 	if (DI::args()->get(0) === 'larpnet_matrix') {
 		return;
 	}
+	// Nor on the apps' sign-in pages (OAuth): the page is one question for
+	// someone logging in to the app, and the bubble covered it.
+	if (DI::args()->get(0) === 'oauth') {
+		return;
+	}
 
 	$addonFile = __DIR__ . '/../../../addon/larpnet_matrix/larpnet_matrix.php';
 	if (!file_exists($addonFile)) {

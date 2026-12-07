@@ -303,6 +303,17 @@ class Network extends Timeline
 			}
 
 			$o .= $this->conversationRenderer->renderThreaded($items, ConversationRenderer::MODE_NETWORK, $this->raw, $this->getOrder(), $this->session->getLocalUserId(), $request);
+			// larpnet: an empty first page (a new account follows nobody yet) said nothing at all.
+			if (!$this->raw && empty($items)) {
+				$o .= Renderer::replaceMacros(Renderer::getMarkupTemplate('larpnet_network_empty.tpl'), [
+					'$title'         => $this->l10n->t('Nothing here yet'),
+					'$text'          => $this->l10n->t('Posts of the people you follow show up here. Follow people on the Larpnet stream or the People page.'),
+					'$community'     => $this->l10n->t('Go to the Larpnet stream'),
+					'$directory'     => $this->l10n->t('Find people'),
+					'$community_url' => 'community',
+					'$directory_url' => 'directory',
+				]);
+			}
 		} catch (\Exception $e) {
 			$this->logger->error('Exception when fetching items', ['code' => $e->getCode(), 'message' => $e->getMessage()]);
 			$o .= $this->l10n->t('Error %d (%s) while fetching the timeline.', $e->getCode(), $e->getMessage());

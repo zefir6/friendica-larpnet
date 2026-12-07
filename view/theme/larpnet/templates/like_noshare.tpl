@@ -10,7 +10,7 @@
 	        class="btn btn-secondary button-likes{{if $responses.like.self}} active" aria-pressed="true{{/if}}" id="like-{{$id}}"
 	        title="{{$like_title}}"
 	        onclick="doActivityItemAction({{$id}}, 'like'{{if $responses.like.self}}, true{{/if}});">
-		<i class="ri ri-thumb-up-line" aria-hidden="true"></i>&nbsp;{{$like}}
+		<i class="ri ri-heart-line" aria-hidden="true"></i>&nbsp;{{$like}}
 	</button>
 	{{if !$hide_dislike}}
 	<button type="button"

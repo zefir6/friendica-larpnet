@@ -3442,3 +3442,8 @@ $a->strings['Network'] = 'Wpisy Kontaktów';
 $a->strings['Conversations from your friends'] = 'Rozmowy Twoich znajomych';
 $a->strings['Follow Thread'] = 'Obserwuj wątek';
 $a->strings['Complete Thread'] = 'Cały wątek';
+// larpnet: empty "Contacts posts" page (Module\Conversation\Network, tester feedback 2026-12)
+$a->strings['Nothing here yet'] = 'Na razie nic tu nie ma';
+$a->strings['Posts of the people you follow show up here. Follow people on the Larpnet stream or the People page.'] = 'Tu pojawiają się wpisy osób, które obserwujesz. Znajdź kogoś do obserwowania w strumieniu Larpnet albo na stronie Ludzie.';
+$a->strings['Go to the Larpnet stream'] = 'Przejdź do strumienia Larpnet';
+$a->strings['Find people'] = 'Znajdź ludzi';
