@@ -25,6 +25,7 @@ use Friendica\Model\Contact;
 use Friendica\Model\Item;
 use Friendica\Model\LarpnetPush;
 use Friendica\Model\Profile;
+use Friendica\Module\WellKnown\LarpnetAppLinks;
 use Friendica\Util\DateTimeFormat;
 use Friendica\Util\Strings;
 
@@ -447,6 +448,18 @@ function larpnet_app_banner_head(string &$b): void
 		// Both apps open larpnet://open?url=<page>, so the banner can offer
 		// "Open" (falls back to the store when the app isn't there).
 		'scheme' => 'larpnet',
+		// A page the apps have a screen for: once the app is known to be on
+		// this phone, these get the full-screen "open in the app" prompt.
+		'appPage' => LarpnetAppLinks::isAppPage(DI::args()->getCommand(), $_GET),
+		// The apps add ?larpnet_app=<ios|android> to pages they open in the
+		// browser: proof the app is installed, and no prompt in that tab.
+		'marker' => 'larpnet_app',
+		'prompt' => [
+			'title'    => $l10n->t('Larpnet is in the app'),
+			'text'     => $l10n->t('You have the Larpnet app on this phone. Open this page there.'),
+			'button'   => $l10n->t('Open in the app'),
+			'continue' => $l10n->t('Continue in the browser'),
+		],
 		'ios'    => [
 			'url'    => LARPNET_APP_STORE_URL,
 			'text'   => $l10n->t('Open this page in the app, or get it from the App Store'),
