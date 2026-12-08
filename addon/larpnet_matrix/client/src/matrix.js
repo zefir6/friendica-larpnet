@@ -214,8 +214,8 @@ function waitForLiveSync(client, userId, deviceId) {
  * merging conversations) must wait for it.
  *
  * `onWaiting` is called when this browser already runs as many chats for
- * this account as there are device slots, and this one waits for one to
- * close (see deviceSlots.js).
+ * this account as there are device slots, and none of them could step aside
+ * (see deviceSlots.js).
  */
 export async function loginAndStart(cfg, { onWaiting } = {}) {
   const userId = expectedUserId(cfg) || 'unknown';

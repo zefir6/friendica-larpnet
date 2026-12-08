@@ -21,6 +21,8 @@ import { Avatar, RoomAvatar } from './Avatar.jsx';
 import { Conversation } from './Conversation.jsx';
 import { ContactPicker } from './ContactPicker.jsx';
 import { RecoveryKeyModal } from './RecoveryKeyModal.jsx';
+import { hasUnsent } from './outbox.js';
+import { offerSlot, resumeIfPaused } from './slotSharing.js';
 import { RoomInfoModal } from './RoomInfoModal.jsx';
 import { SettingsModal } from './SettingsModal.jsx';
 
@@ -62,6 +64,7 @@ export function App({ config }) {
   const [client, setClient] = useState(null);
   const [recoveryKeyCache, setRecoveryKeyCache] = useState(null);
   const [status, setStatus] = useState('loading'); // loading | waiting-slot | ready | error
+  const takeOverRef = useRef(null);
   const [error, setError] = useState(null);
   // False while showing the local copy from the last visit.
   const [isLive, setIsLive] = useState(false);
@@ -185,12 +188,24 @@ export function App({ config }) {
     localStorage.setItem('lnc_info_panel', value ? 'true' : 'false');
   };
 
+  // For offerSlot(), which outlives the render that calls it.
+  const pauseStateRef = useRef({});
+  pauseStateRef.current = { selectedRoomId, recoveryPrompt };
+
   useEffect(() => {
     let cancelled = false;
+    let stopOffering = () => {};
     (async () => {
       try {
+        const resumed = await resumeIfPaused();
+        const requestedRoomId = resumed ? resumed.roomId : config.room;
         const { client: c, recoveryKeyCache: rkc, live } = await loginAndStart(config, {
-          onWaiting: () => !cancelled && setStatus('waiting-slot'),
+          onWaiting: (takeOver) => {
+            if (!cancelled) {
+              takeOverRef.current = takeOver;
+              setStatus('waiting-slot');
+            }
+          },
         });
         if (cancelled) {
           return;
@@ -224,20 +239,27 @@ export function App({ config }) {
         setClient(c);
         setRecoveryKeyCache(rkc);
         setStatus('ready');
+        stopOffering = offerSlot(c.getUserId(), {
+          openRoomId: () => pauseStateRef.current.selectedRoomId,
+          isBusy: () =>
+            !!pauseStateRef.current.recoveryPrompt ||
+            hasUnsent(c) ||
+            !!document.querySelector('.lnc-composer input[type="text"]')?.value.trim(),
+        });
 
         // ?room= from a chat notification's click URL. Only a room this
         // account is actually in; anything else just shows the list.
         // ?dm= opens at once too if we already know the conversation.
         const openRequestedRoom = () => {
-          if (config.room && c.getRoom(config.room)?.getMyMembership() === 'join') {
-            setSelectedRoomId(config.room);
+          if (requestedRoomId && c.getRoom(requestedRoomId)?.getMyMembership() === 'join') {
+            setSelectedRoomId(requestedRoomId);
             setRoomListCollapsed(singlePane);
             return true;
           }
           return false;
         };
         const roomOpened = openRequestedRoom();
-        const targetMxid = dmTargetMxid(config);
+        const targetMxid = resumed ? null : dmTargetMxid(config);
         const knownDmRoomId = targetMxid ? knownDirectRoomId(c, targetMxid) : null;
         if (knownDmRoomId) {
           setSelectedRoomId(knownDmRoomId);
@@ -329,6 +351,7 @@ export function App({ config }) {
     })();
     return () => {
       cancelled = true;
+      stopOffering();
     };
     // config is injected once by the server for this page load; it never
     // changes during the component's lifetime.
@@ -385,8 +408,11 @@ export function App({ config }) {
   }
   if (status === 'waiting-slot') {
     return (
-      <div class="lnc-status">
-        Czat jest już otwarty w kilku innych kartach. Zamknij jedną z nich, a czat uruchomi się tutaj.
+      <div class="lnc-status lnc-status-waiting">
+        Czat jest otwarty w kilku innych oknach.
+        <button type="button" class="lnc-footer-btn" onClick={() => takeOverRef.current?.()}>
+          Użyj czatu tutaj
+        </button>
       </div>
     );
   }
