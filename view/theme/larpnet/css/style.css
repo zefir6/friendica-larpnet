@@ -1550,6 +1550,10 @@ aside .vcard .icon {
 	font-size: 12px;
 	color: $font_color_darker;
 }
+.profile-edit-row {
+	text-align: center;
+	margin: 10px 0;
+}
 .profile-copy-link-row {
 	text-align: center;
 	margin: -4px 0 10px;
