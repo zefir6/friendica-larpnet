@@ -305,6 +305,7 @@ COPY src/Module/Profile/Contacts.php               /usr/src/friendica/src/Module
 COPY src/Content/Widget/ContactBlock.php          /usr/src/friendica/src/Content/Widget/ContactBlock.php
 COPY src/Module/Contact.php                       /usr/src/friendica/src/Module/Contact.php
 COPY src/Module/BaseProfile.php                   /usr/src/friendica/src/Module/BaseProfile.php
+COPY src/Module/Settings/Attachments.php          /usr/src/friendica/src/Module/Settings/Attachments.php
 COPY src/Content/Conversation/PostTemplateBuilder.php /usr/src/friendica/src/Content/Conversation/PostTemplateBuilder.php
 COPY src/Module/Item/Compose.php                  /usr/src/friendica/src/Module/Item/Compose.php
 COPY src/Module/Item/Display.php                  /usr/src/friendica/src/Module/Item/Display.php

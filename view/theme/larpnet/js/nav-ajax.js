@@ -32,6 +32,17 @@
 		return null;
 	}
 
+	// Only #content is swapped, so the tab must be a part of the same page, with
+	// the same scripts and side column. Profile tabs are pages of their own (the
+	// calendar stayed empty when opened from one).
+	function isSamePage(url) {
+		var section = function (path) {
+			return path.split("/")[1];
+		};
+		return section(url.pathname) === section(window.location.pathname)
+			&& ["profile", "photos"].indexOf(section(url.pathname)) === -1;
+	}
+
 	document.addEventListener("click", function (e) {
 		if (e.defaultPrevented || !isPlainLeftClick(e)) {
 			return;
@@ -49,7 +60,7 @@
 		} catch (err) {
 			return;
 		}
-		if (url.origin !== window.location.origin) {
+		if (url.origin !== window.location.origin || !isSamePage(url)) {
 			return;
 		}
 

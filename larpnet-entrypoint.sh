@@ -47,6 +47,7 @@ if [ -f /var/www/html/index.php ]; then
     src/Content/Widget/ContactBlock.php \
     src/Module/Contact.php \
     src/Module/BaseProfile.php \
+    src/Module/Settings/Attachments.php \
     src/Content/Conversation/PostTemplateBuilder.php \
     src/Module/Item/Compose.php \
     src/Module/Item/Display.php \

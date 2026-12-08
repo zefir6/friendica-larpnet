@@ -34,7 +34,7 @@ $topbar_color     = '#' . $accentColor->darken(17);
 $menu_background_hover_color = '#' . $accentColor->darken(10); // the light scheme's top bar
 $link_color                  = '#' . $accentColor->lighten(22);
 $nav_icon_color              = '#ffffff';
-$nav_icon_hover_color        = $grey(0.10, 0.22);
+$nav_icon_hover_color        = $menu_background_hover_color;
 
 $contentbg_transp   = 4;
 $font_color         = '#e4e2e6';
