@@ -57,6 +57,7 @@ const LARPNET_NAV_LABEL_NETWORK   = 'Contacts posts';
 const LARPNET_NAV_LABEL_HOME      = 'Your posts';
 const LARPNET_NAV_LABEL_COMMUNITY = 'Larpnet';
 const LARPNET_NAV_LABEL_DIRECTORY = 'People';
+const LARPNET_NAV_LABEL_GLOBAL    = 'Global';
 
 // ---------------------------------------------------------------------------
 
@@ -121,8 +122,10 @@ function larpnet_nav_labels(array &$nav_info): void
 		// global one gets its own top-bar entry -- only where the page allows it.
 		$style = (int) DI::config()->get('system', 'community_page_style');
 		if (DI::userSession()->isAuthenticated() || in_array($style, [\Friendica\Module\Conversation\Community::LOCAL_AND_GLOBAL, \Friendica\Module\Conversation\Community::GLOBAL], true)) {
-			$label                               = DI::l10n()->t('Global Community');
-			$nav_info['nav']['global_community'] = ['community/global', $label, '', DI::l10n()->t('Posts from users of the whole federated network'), $label];
+			$nav_info['nav']['global_community'] = [
+				'community/global', DI::l10n()->t('Global Community'), '',
+				DI::l10n()->t('Posts from users of the whole federated network'), DI::l10n()->t(LARPNET_NAV_LABEL_GLOBAL),
+			];
 		}
 	}
 	if (!empty($nav_info['nav']['directory'])) {
@@ -148,6 +151,10 @@ function larpnet_nav_labels(array &$nav_info): void
 	}
 	if (($nav_info['nav']['delegation'][0] ?? '') === 'settings/delegation') {
 		$nav_info['nav']['delegation'][1] = DI::l10n()->t('Groups and pages');
+	}
+	// The help overlay's buttons (php/help.php).
+	if (DI::userSession()->getLocalUserId()) {
+		$nav_info['nav']['larpnet_help'] = DI::l10n()->t('What is what on this page');
 	}
 	// Store links in the user menu (nav.tpl's "Aplikacje").
 	$nav_info['nav']['larpnet_apps'] = \Friendica\Content\LarpnetApps::links();
@@ -340,6 +347,9 @@ function larpnet_head(string &$b): void
 })();
 </script>
 JS;
+
+	require_once __DIR__ . '/php/help.php';
+	larpnet_help_overlay_head($b);
 
 	larpnet_matrix_chat_widget_head($b);
 
