@@ -55,6 +55,25 @@ export function Conversation({ client, roomId, contacts, serverName, linkTarget,
     setDropError(null);
   }, [roomId]);
 
+  // Escape: see App.jsx's handler, which gets what isn't handled here.
+  useEffect(() => {
+    const onEscape = (e) => {
+      if (e.key !== 'Escape' || e.defaultPrevented || e.isComposing || focusBlocked || !(lightboxUrl || reactingTo || replyTo)) {
+        return;
+      }
+      e.preventDefault();
+      if (lightboxUrl) {
+        setLightboxUrl(null);
+      } else if (reactingTo) {
+        setReactingTo(null);
+      } else {
+        setReplyTo(null);
+      }
+    };
+    document.addEventListener('keydown', onEscape);
+    return () => document.removeEventListener('keydown', onEscape);
+  }, [focusBlocked, lightboxUrl, reactingTo, replyTo]);
+
   const [, setOutboxTick] = useState(0);
   useEffect(() => onOutboxChange(() => setOutboxTick((t) => t + 1)), []);
 

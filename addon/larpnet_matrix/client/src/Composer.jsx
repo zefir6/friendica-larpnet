@@ -184,7 +184,17 @@ export function Composer({ onSend, onSendFile, uploadLimitBytes, focusKey, focus
   const keepFocus = (e) => e.preventDefault();
 
   return (
-    <div class="lnc-composer-wrap">
+    <div
+      class="lnc-composer-wrap"
+      // Also from the emoji picker's own search box.
+      onKeyDown={(e) => {
+        if (e.key === 'Escape' && showEmoji && !e.defaultPrevented) {
+          e.preventDefault();
+          setShowEmoji(false);
+          focusInput();
+        }
+      }}
+    >
       {uploadError && <div class="lnc-composer-error">{uploadError}</div>}
       {showEmoji && (
         <EmojiPicker onPick={pickEmoji} onClose={() => setShowEmoji(false)} onMouseDown={keepFocus} />

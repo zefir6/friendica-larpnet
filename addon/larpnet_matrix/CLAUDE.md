@@ -923,3 +923,10 @@ as a stand-in event, then device check (`sessionFreshness.js`), encryption and
 request in the background, one at a time per room. Don't call
 `client.sendMessage()` directly: it would skip the check or overtake the queue.
 A failed message stays in the timeline as "Nie wysłano" with Ponów/Usuń.
+
+## Escape
+
+Closes the innermost open thing, the corner popup last. Whatever handles it
+must call `preventDefault()`: element handlers first, then `Conversation.jsx`
+(document), then `App.jsx` (window), which posts `larpnet-chat-close` to
+`matrix-chat-widget.js`. The full-page chat has no popup to close.

@@ -295,7 +295,12 @@ export function RoomInfoModal({ client, config, room, contacts, serverName, link
   }
 
   return (
-    <div class="lnc-picker-overlay" onClick={onClose} onKeyDown={(e) => e.key === 'Escape' && onClose()}>
+    <div class="lnc-picker-overlay" onClick={onClose} onKeyDown={(e) => {
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          onClose();
+        }
+      }}>
       <div class="lnc-picker" role="dialog" aria-label="Informacje o rozmowie" onClick={(e) => e.stopPropagation()}>
         <div class="lnc-picker-header">
           <span>Informacje o rozmowie</span>

@@ -341,6 +341,31 @@ export function App({ config }) {
   useEffect(() => {
     setReportedRoom(selectedRoomId);
   }, [selectedRoomId]);
+  // Escape closes the innermost open thing, the corner popup last. Whatever
+  // handles it calls preventDefault(): elements first (composer, pickers),
+  // then Conversation.jsx on document, then this on window.
+  useEffect(() => {
+    const onEscape = (e) => {
+      if (e.key !== 'Escape' || e.defaultPrevented || e.isComposing) {
+        return;
+      }
+      // Not the recovery dialog: its own buttons decide, the popup just hides.
+      if (!recoveryPrompt && (showSettings || showRoomInfo || pickerMode)) {
+        e.preventDefault();
+        setShowSettings(false);
+        setShowRoomInfo(false);
+        setPickerMode(null);
+        return;
+      }
+      if (window.parent !== window) {
+        e.preventDefault();
+        window.parent.postMessage({ type: 'larpnet-chat-close' }, location.origin);
+      }
+    };
+    window.addEventListener('keydown', onEscape);
+    return () => window.removeEventListener('keydown', onEscape);
+  }, [recoveryPrompt, showSettings, showRoomInfo, pickerMode]);
+
   // The conversation being read right now doesn't count (see
   // roomBeingRead()), and counts again once the panel closes, the tab
   // loses focus or the user scrolls up.

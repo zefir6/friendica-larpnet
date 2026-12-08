@@ -284,6 +284,10 @@
     if (e.data && e.data.type === 'larpnet-chat-layout') {
       setWide(e.data.layout === 'side');
     }
+    // Escape pressed in the chat with nothing left to close inside it.
+    if (e.data && e.data.type === 'larpnet-chat-close') {
+      close();
+    }
     if (e.data && e.data.type === 'larpnet-chat-unread') {
       iframeReportsUnread = true;
       setBadge(e.data.count);
@@ -292,6 +296,16 @@
       writeWarmup({ done: Date.now() });
     }
   });
+
+  // Escape with the focus on the page rather than in the chat. Anything open
+  // on the page itself goes first; checked while capturing, before that
+  // thing's own handler has closed it.
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && !e.isComposing && panel && panel.classList.contains('open')
+      && !document.querySelector('#larpnet-help, .modal.in, .dropdown.open, .open > .dropdown-menu, .fancybox-container, .textcomplete-dropdown[style*="block"]')) {
+      close();
+    }
+  }, true);
 
   // The chat client only sends read receipts (and the service worker only
   // skips notifications) while the panel is actually open -- see
