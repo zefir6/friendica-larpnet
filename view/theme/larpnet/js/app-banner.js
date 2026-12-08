@@ -26,7 +26,7 @@
  *   took it.
  * - Android: the same bar. Its link is an intent:// URL for the app's
  *   larpnet://open, which Android opens in the app when installed and
- *   otherwise sends to browser_fallback_url (the Google Play opt-in).
+ *   otherwise sends to browser_fallback_url (the app on Google Play).
  *
  * Dismissing the bar hides it for DISMISS_DAYS in this browser. While shown,
  * the chat bubble moves up above it (body.lnc-app-banner-shown, see
