@@ -9,8 +9,10 @@
    see addon/larpnet_matrix/CLAUDE.md if that ever needs to become
    dynamic. */
 :root {
+  /* Text, icons and outlines; -fill is what white text sits on. */
   --lnc-accent: #833c89;
-  --lnc-accent-hover: #6f3274;
+  --lnc-fill: #833c89;
+  --lnc-fill-hover: #6f3274;
   --lnc-accent-light: #f5eef6;
   --lnc-accent-soft: #ece0ee;
   --lnc-border: #dadada;
@@ -37,13 +39,14 @@
    larpnet_matrix.php puts it on <html data-scheme>, "auto" = the device's
    light/dark setting. Only the tokens change. */
 html[data-scheme="dark"] {
-  --lnc-accent: #a54bad;
-  --lnc-accent-hover: #b866c0;
-  --lnc-accent-light: #33233a;
-  --lnc-accent-soft: #432b4a;
+  --lnc-accent: #cd97d2;
+  --lnc-fill: #833c89;
+  --lnc-fill-hover: #964f9c;
+  --lnc-accent-light: #151318;
+  --lnc-accent-soft: #3a2c40;
   --lnc-border: #3b3742;
   --lnc-divider: #2c2932;
-  --lnc-surface: #1e1c21;
+  --lnc-surface: #201d23;
   --lnc-surface-muted: #27242b;
   --lnc-surface-hover: rgba(255, 255, 255, 0.06);
   --lnc-overlay: rgba(18, 16, 20, 0.88);
@@ -58,13 +61,14 @@ html[data-scheme="dark"] {
 
 @media (prefers-color-scheme: dark) {
   html[data-scheme="auto"] {
-    --lnc-accent: #a54bad;
-    --lnc-accent-hover: #b866c0;
-    --lnc-accent-light: #33233a;
-    --lnc-accent-soft: #432b4a;
+    --lnc-accent: #cd97d2;
+    --lnc-fill: #833c89;
+    --lnc-fill-hover: #964f9c;
+    --lnc-accent-light: #151318;
+    --lnc-accent-soft: #3a2c40;
     --lnc-border: #3b3742;
     --lnc-divider: #2c2932;
-    --lnc-surface: #1e1c21;
+    --lnc-surface: #201d23;
     --lnc-surface-muted: #27242b;
     --lnc-surface-hover: rgba(255, 255, 255, 0.06);
     --lnc-overlay: rgba(18, 16, 20, 0.88);
@@ -214,7 +218,7 @@ body {
   gap: 4px;
   min-height: 52px;
   padding: 8px 10px;
-  background: var(--lnc-accent);
+  background: var(--lnc-fill);
   color: #ffffff;
 }
 
@@ -351,7 +355,7 @@ body.lnc-fullpage {
 .lnc-home-logo {
   width: 28px;
   height: 28px;
-  background-color: var(--lnc-accent);
+  background-color: var(--lnc-fill);
   -webkit-mask: url("../view/theme/larpnet/img/friendica-32.png") center / contain no-repeat;
   mask: url("../view/theme/larpnet/img/friendica-32.png") center / contain no-repeat;
 }
@@ -458,7 +462,7 @@ body.lnc-fullpage {
   gap: 8px;
   width: 100%;
   padding: 9px 14px;
-  background: var(--lnc-accent);
+  background: var(--lnc-fill);
   color: #ffffff;
   border: none;
   border-radius: 999px;
@@ -473,7 +477,7 @@ body.lnc-fullpage {
 }
 
 .lnc-new-chat-btn:hover {
-  background: var(--lnc-accent-hover);
+  background: var(--lnc-fill-hover);
 }
 
 .lnc-room-info-body .lnc-new-chat-btn {
@@ -921,7 +925,7 @@ a.lnc-room-info-member-link:hover .lnc-room-info-member-name {
 }
 
 .lnc-settings-restore:hover {
-  background: var(--lnc-accent);
+  background: var(--lnc-fill);
   color: #ffffff;
 }
 
@@ -1047,7 +1051,7 @@ a.lnc-room-info-member-link:hover .lnc-room-info-member-name {
   height: 20px;
   padding: 0 6px;
   border-radius: 10px;
-  background: var(--lnc-accent);
+  background: var(--lnc-fill);
   color: #ffffff;
   font-size: 0.72em;
   font-weight: 700;
@@ -1313,7 +1317,7 @@ a.lnc-room-info-member-link:hover .lnc-room-info-member-name {
 }
 
 .lnc-message-mine .lnc-message-body {
-  background: var(--lnc-accent);
+  background: var(--lnc-fill);
   color: #ffffff;
 }
 
