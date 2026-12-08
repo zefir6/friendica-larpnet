@@ -56,7 +56,7 @@ export function Conversation({ client, roomId, contacts, serverName, linkTarget,
   }, [roomId]);
 
   // Escape: see App.jsx's handler, which gets what isn't handled here.
-  useEffect(() => {
+  useLayoutEffect(() => {
     const onEscape = (e) => {
       if (e.key !== 'Escape' || e.defaultPrevented || e.isComposing || focusBlocked || !(lightboxUrl || reactingTo || replyTo)) {
         return;

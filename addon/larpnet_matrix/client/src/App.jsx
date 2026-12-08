@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useCallback } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState, useCallback } from 'preact/hooks';
 import {
   loginAndStart,
   dmTargetMxid,
@@ -343,8 +343,10 @@ export function App({ config }) {
   }, [selectedRoomId]);
   // Escape closes the innermost open thing, the corner popup last. Whatever
   // handles it calls preventDefault(): elements first (composer, pickers),
-  // then Conversation.jsx on document, then this on window.
-  useEffect(() => {
+  // then Conversation.jsx on document, then this on window. Layout effects:
+  // a plain effect swaps the handler only after the next paint, and a quick
+  // second Escape would still get the old one.
+  useLayoutEffect(() => {
     const onEscape = (e) => {
       if (e.key !== 'Escape' || e.defaultPrevented || e.isComposing) {
         return;
