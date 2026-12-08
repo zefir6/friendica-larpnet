@@ -1,0 +1,224 @@
+/*
+ * SPDX-FileCopyrightText: 2010-2026 the Friendica project
+ *
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ */
+
+/* Help overlay -- see js/help-overlay.js. Above the chat bubble (1051), the
+ * app banner (1052) and Bootstrap's tooltips (1070). */
+#larpnet-help {
+	--lh-bg: #fff;
+	--lh-text: #333;
+	--lh-muted: #666;
+	--lh-edge: #e3e3e3;
+	--lh-hover: #f5eaf6;
+	--lh-brand: #833c89;
+
+	position: fixed;
+	inset: 0;
+	z-index: 1080;
+	background: rgba(0, 0, 0, 0.45);
+}
+
+.larpnet-help-mark {
+	position: absolute;
+	padding: 0;
+	border: 2px solid #fff;
+	border-radius: 6px;
+	background: rgba(255, 255, 255, 0.12);
+	cursor: pointer;
+}
+
+.larpnet-help-mark[hidden] {
+	display: none;
+}
+
+.larpnet-help-number {
+	display: inline-block;
+	flex: none;
+	min-width: 20px;
+	height: 20px;
+	padding: 0 5px;
+	border-radius: 10px;
+	background: var(--lh-brand);
+	color: #fff;
+	font-size: 12px;
+	font-weight: 700;
+	line-height: 20px;
+	text-align: center;
+}
+
+.larpnet-help-mark .larpnet-help-number {
+	position: absolute;
+	left: 50%;
+	bottom: -11px;
+	transform: translateX(-50%);
+	box-shadow: 0 0 0 2px #fff;
+}
+
+/* Big boxes (side widgets): the number sits in the corner, not under them. */
+.larpnet-help-mark.is-large .larpnet-help-number {
+	left: auto;
+	right: 6px;
+	bottom: auto;
+	top: 6px;
+	transform: none;
+}
+
+/* Small icons: the number hangs below so the icon stays visible. */
+.larpnet-help-mark.is-small .larpnet-help-number {
+	bottom: -24px;
+}
+
+.larpnet-help-mark.is-active {
+	z-index: 1;
+	border-color: #ffd54a;
+	background: rgba(255, 213, 74, 0.3);
+	box-shadow: 0 0 0 3px rgba(255, 213, 74, 0.5);
+}
+
+.larpnet-help-mark.is-active .larpnet-help-number {
+	background: #ffd54a;
+	color: #222;
+}
+
+#larpnet-help-panel {
+	position: absolute;
+	z-index: 2;
+	top: 110px;
+	right: 16px;
+	bottom: 92px; /* the chat bubble stays visible below */
+	display: flex;
+	flex-direction: column;
+	width: 340px;
+	border-radius: 8px;
+	background: var(--lh-bg);
+	color: var(--lh-text);
+	box-shadow: 0 8px 28px rgba(0, 0, 0, 0.35);
+}
+
+#larpnet-help-panel.is-left {
+	right: auto;
+	left: 16px;
+}
+
+#larpnet-help-panel:focus {
+	outline: none;
+}
+
+.larpnet-help-header {
+	display: flex;
+	align-items: flex-start;
+	gap: 8px;
+	padding: 12px 8px 10px 16px;
+	border-bottom: 1px solid var(--lh-edge);
+}
+
+.larpnet-help-header h2 {
+	margin: 0 0 4px;
+	color: var(--lh-text);
+	font-size: 17px;
+	font-weight: 700;
+}
+
+.larpnet-help-header p {
+	margin: 0;
+	color: var(--lh-muted);
+	font-size: 13px;
+	line-height: 1.35;
+}
+
+.larpnet-help-heading {
+	flex: 1;
+	min-width: 0;
+}
+
+.larpnet-help-close {
+	flex: none;
+	width: 36px;
+	height: 36px;
+	padding: 0;
+	border: 0;
+	border-radius: 18px;
+	background: transparent;
+	color: var(--lh-text);
+	font-size: 22px;
+	line-height: 36px;
+}
+
+.larpnet-help-close:hover {
+	background: var(--lh-hover);
+}
+
+.larpnet-help-list {
+	flex: 1;
+	min-height: 0;
+	padding: 4px 8px 12px;
+	overflow-y: auto;
+	overscroll-behavior: contain;
+}
+
+.larpnet-help-list h3 {
+	margin: 12px 8px 4px;
+	color: var(--lh-muted);
+	font-size: 13px;
+	font-weight: 700;
+}
+
+.larpnet-help-item {
+	display: flex;
+	align-items: flex-start;
+	gap: 10px;
+	width: 100%;
+	padding: 7px 8px;
+	border: 0;
+	border-radius: 6px;
+	background: transparent;
+	color: inherit;
+	font-size: 14px;
+	line-height: 1.35;
+	text-align: left;
+}
+
+.larpnet-help-item.is-active {
+	background: var(--lh-hover);
+}
+
+.larpnet-help-item strong,
+.larpnet-help-item span span {
+	display: block;
+}
+
+.larpnet-help-item span span {
+	color: var(--lh-muted);
+}
+
+/* Phones: a sheet at the bottom, the marked page above it. */
+@media (max-width: 767px) {
+	#larpnet-help-panel {
+		top: auto;
+		right: 0;
+		bottom: 0;
+		left: 0;
+		width: auto;
+		height: 55%;
+		padding-bottom: env(safe-area-inset-bottom, 0);
+		border-radius: 12px 12px 0 0;
+	}
+}
+
+#offcanvasUsermenu button[data-larpnet-help] {
+	padding: 0;
+	color: inherit;
+	text-align: left;
+}
+
+/* Set by the script when the page itself is dark, whichever scheme made it so. */
+#larpnet-help.is-dark {
+	--lh-bg: #2b2630;
+	--lh-text: #eee;
+	--lh-muted: #b9b3bd;
+	--lh-edge: rgba(255, 255, 255, 0.12);
+	--lh-hover: rgba(255, 255, 255, 0.09);
+	--lh-brand: #a54bad;
+}

@@ -765,6 +765,37 @@ nav.navbar .nav > li > button:focus {
 #topbar-first .nav-menu-label {
 	margin-left: 6px;
 }
+/* larpnet: icon-only entries (calendar, contacts, global); the label slides
+ * out on hover or keyboard focus. Touch screens keep just the icon. */
+#topbar-first .nav-expand {
+	white-space: nowrap;
+}
+#topbar-first .nav-expand .nav-menu-label {
+	display: inline-block;
+	max-width: 0;
+	margin-left: 0;
+	overflow: hidden;
+	vertical-align: bottom;
+	opacity: 0;
+	transition: max-width 0.2s ease, margin-left 0.2s ease, opacity 0.2s ease;
+}
+#topbar-first .nav-expand:focus-visible .nav-menu-label {
+	max-width: 140px;
+	margin-left: 6px;
+	opacity: 1;
+}
+@media (hover: hover) and (min-width: 768px) {
+	#topbar-first .nav-expand:hover .nav-menu-label {
+		max-width: 140px;
+		margin-left: 6px;
+		opacity: 1;
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	#topbar-first .nav-expand .nav-menu-label {
+		transition: none;
+	}
+}
 #topbar-first .nav-segment .nav-notification {
 	position: absolute;
 	top: 4px;
