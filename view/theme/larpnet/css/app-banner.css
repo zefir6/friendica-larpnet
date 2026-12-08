@@ -67,3 +67,75 @@ body.lnc-app-banner-shown {
 body.lnc-app-banner-shown #larpnet-chat-bubble {
   bottom: calc(var(--lnc-app-banner-h, 64px) + 16px);
 }
+
+/* Full-screen "open in the app" prompt -- see js/app-banner.js. */
+#lnc-app-prompt {
+  position: fixed;
+  inset: 0;
+  z-index: 1060; /* above the bar, the chat bubble and Bootstrap modals (1050) */
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px 24px calc(24px + env(safe-area-inset-bottom, 0px));
+  background: var(--primary, #a54bad);
+  color: #fff;
+  text-align: center;
+}
+
+.lnc-app-prompt-box {
+  width: 100%;
+  max-width: 360px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
+
+.lnc-app-prompt-icon {
+  width: 88px;
+  height: 88px;
+  border-radius: 20px;
+  background: #000;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
+}
+
+#lnc-app-prompt h2 {
+  margin: 8px 0 0;
+  color: #fff;
+  font-size: 24px;
+  font-weight: 700;
+}
+
+#lnc-app-prompt p {
+  margin: 0 0 10px;
+  font-size: 16px;
+  line-height: 1.4;
+  opacity: 0.92;
+}
+
+#lnc-app-prompt .lnc-app-prompt-open {
+  display: block;
+  width: 100%;
+  padding: 14px 20px;
+  border-radius: 28px;
+  background: #fff;
+  color: var(--primary, #a54bad);
+  font-size: 17px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.lnc-app-prompt-stay {
+  padding: 10px;
+  border: 0;
+  background: transparent;
+  color: #fff;
+  font-size: 15px;
+  text-decoration: underline;
+  opacity: 0.85;
+}
+
+html.lnc-app-prompt-shown,
+html.lnc-app-prompt-shown body {
+  overflow: hidden;
+}

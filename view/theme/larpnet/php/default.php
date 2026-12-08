@@ -122,9 +122,12 @@ if (!$minimal && DI::config()->get('larpnet', 'profile_banner', 1) && DI::args()
 			// a bare edit icon on blank space. A Facebook migrant expects a
 			// cover photo to already be there; an empty one reads as broken
 			// unless we explain why and offer the one click to fix it.
-			$editBtn = '<a href="/settings/addons" id="change-profile-banner" class="prompt" target="_top" title="Dodaj zdjęcie w tle profilu"><i class="fa fa-picture-o"></i> Dodaj zdjęcie w tle profilu</a>';
+			// The pill makes it read as a button (tester feedback 2026-12: grey
+			// text on grey read as a broken picture), and the link opens the
+			// banner form itself, not the list of collapsed addon panels.
+			$editBtn = '<a href="/settings/addons/larpnet_banner" id="change-profile-banner" class="prompt" target="_top"><span class="larpnet-banner-pill"><i class="ri ri-image-add-line" aria-hidden="true"></i> Dodaj zdjęcie w tle</span></a>';
 		} elseif ($isOwnProfile) {
-			$editBtn = '<a href="/settings/addons" id="change-profile-banner" target="_top" title="Zmień baner profilu"><i class="fa fa-picture-o"></i></a>';
+			$editBtn = '<a href="/settings/addons/larpnet_banner" id="change-profile-banner" target="_top" title="Zmień zdjęcie w tle" aria-label="Zmień zdjęcie w tle"><i class="ri ri-image-edit-line" aria-hidden="true"></i></a>';
 		} else {
 			$editBtn = '';
 		}

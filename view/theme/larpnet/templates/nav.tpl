@@ -39,7 +39,7 @@
 					<button type="button" id="mobile-left-menu" class="navbar-toggle collapsed pull-left visible-sm visible-xs"
 						data-toggle="offcanvas" data-target="aside" aria-haspopup="true">
 						<span class="sr-only">Toggle navigation</span>
-						<i class="ri ri-arrow-right-double-line ri-fw ri-lg" aria-hidden="true"></i>
+						<i class="ri ri-menu-line ri-fw ri-lg" aria-hidden="true"></i>
 					</button>
 
 					{{* Left section of the NavBar with navigation shortcuts/icons *}}
@@ -54,7 +54,7 @@
 							<li class="nav-segment">
 								<a accesskey="c" class="nav-menu {{$sel.community}}" href="{{$nav.community.0}}"
 									data-toggle="tooltip" data-viewport="#topbar-first" aria-label="{{$nav.community.3}}" title="{{$nav.community.3}}"><span class="nav-icon"><i
-										class="ri ri-lg ri-earth-line ri-fw" aria-hidden="true"></i></span><span class="nav-menu-label hidden-xs hidden-sm hidden-md">{{$nav.community.4}}</span></a>
+										class="ri ri-lg ri-team-line ri-fw" aria-hidden="true"></i></span><span class="nav-menu-label hidden-xs hidden-sm hidden-md">{{$nav.community.4}}</span></a>
 							</li>
 						{{/if}}
 
@@ -69,7 +69,7 @@
 						{{if $nav.home}}
 							<li class="nav-segment">
 								<a accesskey="p" class="nav-menu {{$sel.home}}" href="{{$nav.home.0}}" data-toggle="tooltip" data-viewport="#topbar-first"
-									aria-label="{{$nav.home.3}}" title="{{$nav.home.3}}"><span class="nav-icon"><i class="ri ri-lg ri-home-5-line ri-fw"
+									aria-label="{{$nav.home.3}}" title="{{$nav.home.3}}"><span class="nav-icon"><i class="ri ri-lg ri-user-3-line ri-fw"
 										aria-hidden="true"></i><span id="home-update"
 										class="nav-home-badge badge nav-notification"></span></span><span class="nav-menu-label hidden-xs hidden-sm hidden-md">{{$nav.home.4}}</span></a>
 							</li>
@@ -79,7 +79,7 @@
 							<li class="nav-segment">
 								<a accesskey="n" class="nav-menu {{$sel.network}}" href="{{$nav.network.0}}"
 									data-toggle="tooltip" data-viewport="#topbar-first" aria-label="{{$nav.network.3}}" title="{{$nav.network.3}}"><span class="nav-icon"><i
-										class="ri ri-lg ri-grid-line ri-fw" aria-hidden="true"></i><span id="net-update"
+										class="ri ri-lg ri-home-5-line ri-fw" aria-hidden="true"></i><span id="net-update"
 										class="nav-network-badge badge nav-notification"></span></span><span class="nav-menu-label hidden-xs hidden-sm hidden-md">{{$nav.network.4}}</span></a>
 							</li>
 						{{/if}}

@@ -2887,6 +2887,10 @@ $a->strings['Join'] = 'Dołącz';
 $a->strings['Open this page in the app, or get it from the App Store'] = 'Otwórz tę stronę w aplikacji albo pobierz ją z App Store';
 $a->strings['Open this page in the Larpnet app'] = 'Otwórz tę stronę w aplikacji Larpnet';
 $a->strings['Open app'] = 'Otwórz';
+$a->strings['Larpnet is in the app'] = 'Larpnet jest w aplikacji';
+$a->strings['You have the Larpnet app on this phone. Open this page there.'] = 'Masz aplikację Larpnet na tym telefonie. Otwórz tę stronę w niej.';
+$a->strings['Open in the app'] = 'Otwórz w aplikacji';
+$a->strings['Continue in the browser'] = 'Zostań w przeglądarce';
 $a->strings['Fediverse links'] = 'Linki z Fediwersum';
 $a->strings['Open web+mastodon:// links ("Follow", "Share" and "Open in your app" buttons on Mastodon and other fediverse sites) on Larpnet in this browser.'] = 'Otwieraj linki web+mastodon:// (przyciski „Obserwuj”, „Udostępnij” i „Otwórz w aplikacji” na Mastodonie i innych serwisach Fediwersum) w Larpnecie w tej przeglądarce.';
 $a->strings['Open them on Larpnet'] = 'Otwieraj je w Larpnecie';
@@ -3438,3 +3442,11 @@ $a->strings['Network'] = 'Wpisy Kontaktów';
 $a->strings['Conversations from your friends'] = 'Rozmowy Twoich znajomych';
 $a->strings['Follow Thread'] = 'Obserwuj wątek';
 $a->strings['Complete Thread'] = 'Cały wątek';
+// larpnet: empty "Contacts posts" page (Module\Conversation\Network, tester feedback 2026-12)
+$a->strings['Nothing here yet'] = 'Na razie nic tu nie ma';
+$a->strings['Posts of the people you follow show up here. Follow people on the Larpnet stream or the People page.'] = 'Tu pojawiają się wpisy osób, które obserwujesz. Znajdź kogoś do obserwowania w strumieniu Larpnet albo na stronie Ludzie.';
+$a->strings['Go to the Larpnet stream'] = 'Przejdź do strumienia Larpnet';
+$a->strings['Find people'] = 'Znajdź ludzi';
+// larpnet: the app banner on Android, now that the app is public on Google Play
+$a->strings['Open this page in the app, or get it from Google Play'] = 'Otwórz tę stronę w aplikacji albo pobierz ją z Google Play';
+$a->strings['Get'] = 'Pobierz';
