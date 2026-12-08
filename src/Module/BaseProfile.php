@@ -116,7 +116,7 @@ class BaseProfile extends BaseModule
 
 		if (DI::session()->get('new_member') && $is_owner) {
 			$tabs[] = [
-				'label' => DI::l10n()->t('Tips for New Members'),
+				'label' => DI::l10n()->t('Tips'),
 				'url'   => DI::baseUrl() . '/newmember',
 				'sel'   => false,
 				'title' => DI::l10n()->t('Tips for New Members'),

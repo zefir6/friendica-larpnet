@@ -3535,3 +3535,4 @@ $a->strings['The app will be able to read your posts and contacts and to post as
 $a->strings['Not signing in to an app right now? Just close this page.'] = 'Nie logujesz się teraz do aplikacji? Po prostu zamknij tę stronę.';
 $a->strings['My media'] = 'Media';
 $a->strings['Your photos, posts with media and files'] = 'Twoje zdjęcia, wpisy z multimediami i pliki';
+$a->strings['Tips'] = 'Wskazówki';

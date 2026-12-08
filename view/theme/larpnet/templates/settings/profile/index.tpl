@@ -68,17 +68,17 @@
 		<input type="hidden" name="form_security_token" value="{{$form_security_token}}">
 
 		<div class="panel-group panel-group-settings" id="profile-edit-wrapper" role="tablist" aria-multiselectable="false">
-			{{* The personal settings *}}
+			{{* The personal settings, open from the start (larpnet) unless you came to change the picture *}}
 			<div class="panel">
 				<div class="section-subtitle-wrapper panel-heading" role="tab" id="personal">
 					<h2>
-						<button class="btn-link accordion-toggle collapsed" data-toggle="collapse" data-parent="#profile-edit-wrapper" href="#personal-collapse" aria-expanded="false" aria-controls="personal-collapse">
+						<button class="btn-link accordion-toggle {{if $change_profile_picture}}collapsed{{/if}}" data-toggle="collapse" data-parent="#profile-edit-wrapper" href="#personal-collapse" aria-expanded="{{if $change_profile_picture}}false{{else}}true{{/if}}" aria-controls="personal-collapse">
 							{{$l10n.personal_section}}
 						</button>
 					</h2>
 				</div>
 				{{* for the $detailed_profile we use bootstraps collapsable panel-groups to have expandable groups *}}
-				<div id="personal-collapse" class="panel-collapse collapse" role="tabpanel" aria-labelledby="personal">
+				<div id="personal-collapse" class="panel-collapse collapse {{if !$change_profile_picture}}in{{/if}}" role="tabpanel" aria-labelledby="personal">
 					<div class="panel-body">
 						{{include file="field_input.tpl" field=$username}}
 

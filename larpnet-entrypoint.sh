@@ -96,6 +96,7 @@ if [ -f /var/www/html/index.php ]; then
     src/Module/LostPass.php \
     src/Module/LarpnetWelcome.php \
     view/templates/larpnet_welcome.tpl \
+    view/templates/profile/profile.tpl \
     src/Module/LarpnetHiddenPosts.php \
     view/templates/larpnet_hidden_posts.tpl \
     src/Model/LarpnetRegistration.php \

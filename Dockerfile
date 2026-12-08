@@ -371,5 +371,6 @@ COPY src/Module/Api/Mastodon/LarpnetRegistration.php        /usr/src/friendica/s
 COPY src/Module/LarpnetRegisterVerify.php                   /usr/src/friendica/src/Module/LarpnetRegisterVerify.php
 COPY view/templates/larpnet_register_verify.tpl             /usr/src/friendica/view/templates/larpnet_register_verify.tpl
 COPY src/Module/Admin/Site.php                               /usr/src/friendica/src/Module/Admin/Site.php
+COPY view/templates/profile/profile.tpl                      /usr/src/friendica/view/templates/profile/profile.tpl
 COPY view/templates/item/compose.tpl                         /usr/src/friendica/view/templates/item/compose.tpl
 COPY view/templates/content/question.tpl                     /usr/src/friendica/view/templates/content/question.tpl
