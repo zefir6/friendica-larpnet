@@ -105,6 +105,98 @@
     }, 5000);
   }
 
+  // Background start: for people who use the chat, it starts by itself in the
+  // closed panel once the page has loaded, so the bubble opens a chat that is
+  // already running. Only on larger screens (phones have less to spare, and
+  // the apps), only in the tab being looked at and only one per browser (a
+  // Web Lock): every running chat takes one of the few device slots
+  // (client/src/deviceSlots.js). It gives its slot up when the tab stays
+  // hidden, or at once when a chat somewhere is waiting for one.
+  var USED_RECENTLY_MS = 14 * 24 * 60 * 60 * 1000;
+  var BACKGROUND_DELAY_MS = 1500;
+  var HIDDEN_STOP_MS = 20000;
+  var usedKey = 'lnc_chat_used_' + (window.LarpnetMatrixChat.user || '');
+  var opened = false; // the user has opened the panel on this page
+  var backgroundRequest = null; // AbortController while waiting for the lock
+  var releaseBackground = null;
+  var hiddenTimer = 0;
+
+  function usesChat() {
+    try {
+      return Date.now() - Number(localStorage.getItem(usedKey) || 0) < USED_RECENTLY_MS;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function startInBackground() {
+    if (loaded || backgroundRequest || !navigator.locks || document.visibilityState !== 'visible'
+      || !usesChat() || !window.matchMedia('(min-width: 768px)').matches
+      || (navigator.connection && navigator.connection.saveData)) {
+      return;
+    }
+    backgroundRequest = new AbortController();
+    navigator.locks.request('lnc-chat-background', { signal: backgroundRequest.signal }, function () {
+      backgroundRequest = null;
+      if (loaded || document.visibilityState !== 'visible') {
+        return undefined;
+      }
+      ensureIframe(null);
+      return new Promise(function (resolve) { releaseBackground = resolve; });
+    }).catch(function () {
+      backgroundRequest = null;
+    });
+  }
+
+  function endBackground() {
+    if (backgroundRequest) {
+      backgroundRequest.abort();
+      backgroundRequest = null;
+    }
+    if (releaseBackground) {
+      releaseBackground();
+      releaseBackground = null;
+    }
+  }
+
+  // Unloads a chat nobody opened.
+  function stopUnopened() {
+    endBackground();
+    if (!loaded || opened) {
+      return;
+    }
+    panel.querySelector('#larpnet-chat-panel-body').innerHTML = '';
+    loaded = false;
+    currentDm = null;
+    iframeReportsUnread = false;
+  }
+
+  function onVisibilityChange() {
+    clearTimeout(hiddenTimer);
+    if (document.visibilityState === 'visible') {
+      startInBackground();
+    } else {
+      hiddenTimer = setTimeout(stopUnopened, HIDDEN_STOP_MS);
+    }
+  }
+
+  function scheduleBackground() {
+    var start = function () { setTimeout(startInBackground, BACKGROUND_DELAY_MS); };
+    if (document.readyState === 'complete') {
+      start();
+    } else {
+      window.addEventListener('load', start);
+    }
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    if (window.BroadcastChannel) {
+      new BroadcastChannel('lnc-chat-slots').onmessage = function (e) {
+        if (e.data === 'need-slot') {
+          stopUnopened();
+        }
+      };
+    }
+  }
+
   function setBadge(count) {
     if (!badge) {
       return;
@@ -142,6 +234,12 @@
       + '<span class="larpnet-chat-bubble-badge" hidden></span>';
     badge = bubble.querySelector('.larpnet-chat-bubble-badge');
     bubble.addEventListener('click', function () { toggle(); });
+    // About to be clicked: a head start while the pointer gets there.
+    bubble.addEventListener('pointerenter', function () {
+      if (!loaded) {
+        ensureIframe(null);
+      }
+    });
 
     panel = document.createElement('div');
     panel.id = 'larpnet-chat-panel';
@@ -163,6 +261,7 @@
     fetchUnread();
     setInterval(fetchUnread, 30000);
     scheduleWarmUp();
+    scheduleBackground();
     document.addEventListener('visibilitychange', fetchUnread);
     if (navigator.serviceWorker) {
       navigator.serviceWorker.addEventListener('message', function (e) {
@@ -185,6 +284,10 @@
     if (e.data && e.data.type === 'larpnet-chat-layout') {
       setWide(e.data.layout === 'side');
     }
+    // Escape pressed in the chat with nothing left to close inside it.
+    if (e.data && e.data.type === 'larpnet-chat-close') {
+      close();
+    }
     if (e.data && e.data.type === 'larpnet-chat-unread') {
       iframeReportsUnread = true;
       setBadge(e.data.count);
@@ -193,6 +296,16 @@
       writeWarmup({ done: Date.now() });
     }
   });
+
+  // Escape with the focus on the page rather than in the chat. Anything open
+  // on the page itself goes first; checked while capturing, before that
+  // thing's own handler has closed it.
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && !e.isComposing && panel && panel.classList.contains('open')
+      && !document.querySelector('#larpnet-help, .modal.in, .dropdown.open, .open > .dropdown-menu, .fancybox-container, .textcomplete-dropdown[style*="block"]')) {
+      close();
+    }
+  }, true);
 
   // The chat client only sends read receipts (and the service worker only
   // skips notifications) while the panel is actually open -- see
@@ -221,6 +334,13 @@
   }
 
   function open(dm) {
+    opened = true;
+    endBackground();
+    try {
+      localStorage.setItem(usedKey, String(Date.now()));
+    } catch (e) {
+      // Storage blocked: no background start, the chat itself works.
+    }
     ensureIframe(dm || null);
     panel.classList.add('open');
     bubble.classList.add('open');

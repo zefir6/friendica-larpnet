@@ -93,11 +93,14 @@
 							</li>
 						{{/if}}
 
+						{{* larpnet: calendar, contacts and global are icons that grow their label on hover or
+						keyboard focus (.nav-expand in style.css). With all labels always on, the row was
+						too wide for the bar and its last entry wrapped out of sight. *}}
 						{{if $nav.calendar}}
 							<li class="nav-segment hidden-xs">
-								<a accesskey="e" id="nav-calendar-link" href="{{$nav.calendar.0}}" data-toggle="tooltip" data-viewport="#topbar-first"
-									aria-label="{{$nav.calendar.1}}" title="{{$nav.calendar.1}}" class="nav-menu"><span class="nav-icon"><i
-										class="ri ri-lg ri-calendar-2-line ri-fw"></i></span><span class="nav-menu-label hidden-xs hidden-sm hidden-md">{{$nav.calendar.1}}</span></a>
+								<a accesskey="e" id="nav-calendar-link" href="{{$nav.calendar.0}}"
+									aria-label="{{$nav.calendar.1}}" class="nav-menu nav-expand"><span class="nav-icon"><i
+										class="ri ri-lg ri-calendar-2-line ri-fw" aria-hidden="true"></i></span><span class="nav-menu-label">{{$nav.calendar.1}}</span></a>
 							</li>
 						{{/if}}
 
@@ -105,19 +108,19 @@
 
 						{{if $nav.contacts}}
 							<li class="nav-segment hidden-xs">
-								<a accesskey="k" id="nav-contacts-link" href="{{$nav.contacts.0}}" data-toggle="tooltip" data-viewport="#topbar-first"
-									aria-label="{{$nav.contacts.1}}" title="{{$nav.contacts.1}}"
-									class="nav-menu {{$sel.contacts}} {{$nav.contacts.2}}"><span class="nav-icon"><i
-										class="ri ri-contacts-line ri-lg ri-fw"></i></span><span class="nav-menu-label hidden-xs hidden-sm hidden-md">{{$nav.contacts.1}}</span></a>
+								<a accesskey="k" id="nav-contacts-link" href="{{$nav.contacts.0}}"
+									aria-label="{{$nav.contacts.1}}"
+									class="nav-menu nav-expand {{$sel.contacts}} {{$nav.contacts.2}}"><span class="nav-icon"><i
+										class="ri ri-contacts-line ri-lg ri-fw" aria-hidden="true"></i></span><span class="nav-menu-label">{{$nav.contacts.1}}</span></a>
 							</li>
 						{{/if}}
 
 						{{* larpnet: the global stream, its own entry instead of a tab on the Larpnet page (theme.php) *}}
 						{{if $nav.global_community}}
 							<li class="nav-segment">
-								<a accesskey="g" class="nav-menu {{$sel.global_community}}" href="{{$nav.global_community.0}}"
-									data-toggle="tooltip" data-viewport="#topbar-first" aria-label="{{$nav.global_community.3}}" title="{{$nav.global_community.3}}"><span class="nav-icon"><i
-										class="ri ri-lg ri-global-line ri-fw" aria-hidden="true"></i></span><span class="nav-menu-label hidden-xs hidden-sm hidden-md">{{$nav.global_community.4}}</span></a>
+								<a accesskey="g" id="nav-global-link" class="nav-menu nav-expand {{$sel.global_community}}" href="{{$nav.global_community.0}}"
+									aria-label="{{$nav.global_community.1}}"><span class="nav-icon"><i
+										class="ri ri-lg ri-global-line ri-fw" aria-hidden="true"></i></span><span class="nav-menu-label">{{$nav.global_community.4}}</span></a>
 							</li>
 						{{/if}}
 
@@ -141,6 +144,16 @@
 										</button>
 									</div>
 								</form>
+							</li>
+						{{/if}}
+
+						{{* larpnet: help overlay (js/help-overlay.js); on phones it is in the right-hand menu *}}
+						{{if $nav.larpnet_help}}
+							<li id="nav-help-overlay" class="nav-segment hidden-xs">
+								<button id="nav-help-overlay-btn" class="btn-link" type="button" data-larpnet-help
+									aria-haspopup="dialog" aria-label="{{$nav.larpnet_help}}" title="{{$nav.larpnet_help}}"
+									data-toggle="tooltip" data-viewport="#topbar-first">
+									<span class="nav-icon"><i class="ri ri-question-line ri-lg" aria-hidden="true"></i></span></button>
 							</li>
 						{{/if}}
 
@@ -479,6 +492,13 @@
 							{{/if}}
 							<li class="divider"><hr></li>
 						<li class="dropdown-header">Informacje</li>
+						{{if $nav.larpnet_help}}
+							<li class="list-group-item">
+								<button type="button" role="menuitem" class="btn-link nav-link" data-larpnet-help>
+									<i class="ri ri-question-line ri-fw" aria-hidden="true"></i> {{$nav.larpnet_help}}
+								</button>
+							</li>
+						{{/if}}
 						<li class="list-group-item">
 							<a role="menuitem" class="nav-link {{$nav.about.2}}"
 								href="{{$nav.about.0}}" title="{{$nav.about.3}}">

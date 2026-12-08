@@ -1,6 +1,7 @@
-import { createClient } from 'matrix-js-sdk';
+import { createClient, IndexedDBStore } from 'matrix-js-sdk';
+import { initAsync as loadCryptoWasm } from '@matrix-org/matrix-sdk-crypto-wasm';
 import { createRecoveryKeyCache } from './recovery.js';
-import { claimDevice, retireDevice, cleanUpRetiredDevices, cryptoStorePrefix } from './deviceSlots.js';
+import { claimDevice, retireDevice, cleanUpRetiredDevices, cryptoStorePrefix, deleteSyncStore, syncStoreName } from './deviceSlots.js';
 
 // Saved session per device (`larpnet_chat_session:<deviceId>`). The
 // unsuffixed key is the pre-slots single session, still read for the
@@ -157,12 +158,70 @@ function isOneTimeKeyConflict(path, err) {
 }
 
 /**
+ * The rooms and messages of the last visit, kept per device in IndexedDB (as
+ * every full Matrix web client does): the chat shows them at once and asks
+ * the server only for what is new, instead of for everything on every page.
+ * Messages are stored as they came, still encrypted. Per device because the
+ * saved position in /sync also decides which room keys the server still
+ * queues for it. Undefined (the SDK's in-memory store) if it can't be used.
+ */
+async function openSyncStore(userId, deviceId, makeClient) {
+  const store = new IndexedDBStore({ indexedDB, localStorage, dbName: syncStoreName(userId, deviceId) });
+  const client = makeClient(store);
+  try {
+    // Never wait long for a cache.
+    await Promise.race([
+      store.startup(),
+      new Promise((_, reject) => setTimeout(() => reject(new Error('timed out')), 3000)),
+    ]);
+    return client;
+  } catch (e) {
+    console.warn('larpnet chat: no local copy of conversations', e);
+    return makeClient(undefined);
+  }
+}
+
+/**
+ * Resolves once the server has told us everything up to now; until then the
+ * client may be showing the local copy. Saves the copy right after, so the
+ * next page starts from here (the SDK itself saves only every 5 minutes).
+ */
+function waitForLiveSync(client, userId, deviceId) {
+  return new Promise((resolve) => {
+    const onSync = (state, _prev, data) => {
+      if (state === 'SYNCING') {
+        client.removeListener('sync', onSync);
+        Promise.resolve(client.store.save(true)).catch((e) => console.warn('larpnet chat: saving the local copy failed', e));
+        resolve();
+      } else if (state === 'ERROR' && data?.error?.httpStatus === 400 && client.store.getSyncToken()) {
+        // The server doesn't accept the saved position (its database was
+        // reset or restored): drop the local copy and start from scratch.
+        client.removeListener('sync', onSync);
+        client.stopClient();
+        Promise.resolve(client.store.destroy())
+          .catch(() => {})
+          .then(() => deleteSyncStore(userId, deviceId))
+          .then((deleted) => deleted && location.reload());
+      }
+    };
+    client.on('sync', onSync);
+  });
+}
+
+/**
+ * Returns once there is something to show. `live` resolves when the server
+ * has caught us up: anything that decides by what rooms exist (creating or
+ * merging conversations) must wait for it.
+ *
  * `onWaiting` is called when this browser already runs as many chats for
  * this account as there are device slots, and this one waits for one to
  * close (see deviceSlots.js).
  */
 export async function loginAndStart(cfg, { onWaiting } = {}) {
   const userId = expectedUserId(cfg) || 'unknown';
+  // The crypto module takes a while to load: start now, alongside the
+  // session check. initRustCrypto() below waits for this same load.
+  loadCryptoWasm().catch(() => {});
   const { deviceId } = await claimDevice(userId, onWaiting);
   // Not awaited: finishing earlier repairs must not delay the chat.
   cleanUpRetiredDevices(userId, (id) => logoutRetiredDevice(cfg, id)).catch((e) =>
@@ -176,13 +235,16 @@ export async function loginAndStart(cfg, { onWaiting } = {}) {
   // cross-device history story; the caller (App.jsx) drives setup/restore
   // via getRecoveryStatus() once the client is ready.
   const recoveryKeyCache = createRecoveryKeyCache();
-  const client = createClient({
-    baseUrl: cfg.homeserverUrl,
-    userId: res.user_id,
-    accessToken: res.access_token,
-    deviceId: res.device_id,
-    cryptoCallbacks: recoveryKeyCache.cryptoCallbacks,
-  });
+  const client = await openSyncStore(res.user_id, res.device_id, (store) =>
+    createClient({
+      baseUrl: cfg.homeserverUrl,
+      userId: res.user_id,
+      accessToken: res.access_token,
+      deviceId: res.device_id,
+      cryptoCallbacks: recoveryKeyCache.cryptoCallbacks,
+      ...(store ? { store } : {}),
+    }),
+  );
 
   // Rust-crypto backend. cryptoDatabasePrefix MUST be unique per
   // (account, device) -- left unset, the SDK opens one hardcoded-named
@@ -225,13 +287,18 @@ export async function loginAndStart(cfg, { onWaiting } = {}) {
   };
   await client.initRustCrypto({ cryptoDatabasePrefix: cryptoStorePrefix(res.user_id, res.device_id) });
 
+  // Both listeners before starting: with a local copy the first sync states
+  // can arrive while startClient() is still running.
+  const prepared = waitForInitialSync(client);
+  const live = waitForLiveSync(client, res.user_id, res.device_id);
   await client.startClient({ initialSyncLimit: 30 });
   // startClient() resolves once the sync loop is STARTED, not once rooms
   // are actually populated -- calling findOrCreateDirectRoom() right after
   // it (before this) saw an empty room list every time and created a fresh
   // duplicate DM room on every single popup open. Wait for the first
-  // completed sync (state -> 'PREPARED') before the caller looks at rooms.
-  await waitForInitialSync(client);
+  // completed sync (state -> 'PREPARED') before the caller looks at rooms --
+  // and `live` before it creates any, as this may be the local copy.
+  await prepared;
 
   // Best-effort: give the crypto store's IndexedDB connection a chance to
   // close cleanly before this browsing context is torn down (chat is
@@ -247,7 +314,7 @@ export async function loginAndStart(cfg, { onWaiting } = {}) {
     }
   });
 
-  return { client, recoveryKeyCache };
+  return { client, recoveryKeyCache, live };
 }
 
 function waitForInitialSync(client) {
@@ -526,6 +593,16 @@ export function autoJoinLocalInvites(client) {
   return Promise.all(client.getRooms().map(tryJoin));
 }
 
+// The room m.direct names for this person, or null. Only looks, so it is safe
+// on the local copy too (see loginAndStart()).
+export function knownDirectRoomId(client, targetMxid) {
+  const direct = client.getAccountData('m.direct')?.getContent() || {};
+  const room = (direct[targetMxid] || [])
+    .map((roomId) => client.getRoom(roomId))
+    .find((r) => r && r.getMyMembership() !== 'leave' && r.getMyMembership() !== 'ban');
+  return room?.roomId || null;
+}
+
 // Finds an existing 1:1 room with this other member, or creates one.
 //
 // Primary lookup is the m.direct account-data event ({ [userId]: [roomId,
@@ -548,12 +625,9 @@ export function autoJoinLocalInvites(client) {
 // then on, self-healing existing duplicate-prone rooms without needing a
 // migration script.
 export async function findOrCreateDirectRoom(client, targetMxid) {
-  const direct = client.getAccountData('m.direct')?.getContent() || {};
-  const knownRoom = (direct[targetMxid] || [])
-    .map((roomId) => client.getRoom(roomId))
-    .find((room) => room && room.getMyMembership() !== 'leave' && room.getMyMembership() !== 'ban');
-  if (knownRoom) {
-    return knownRoom.roomId;
+  const knownRoomId = knownDirectRoomId(client, targetMxid);
+  if (knownRoomId) {
+    return knownRoomId;
   }
 
   const existing = client.getRooms().find((room) => {

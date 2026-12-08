@@ -23,7 +23,9 @@ const hasFinePointer = () => window.matchMedia?.('(pointer: fine)').matches ?? t
 // mentionCandidates: the room's people for "@" suggestions (mentions.js).
 export function Composer({ onSend, onSendFile, uploadLimitBytes, focusKey, focusBlocked, focusRef, mentionCandidates }) {
   const [text, setText] = useState('');
-  const [sending, setSending] = useState(false);
+  // A file is being uploaded. Text never waits: it's sent in the background
+  // (outbox.js), so the box is free for the next message at once.
+  const [uploading, setUploading] = useState(false);
   const [showEmoji, setShowEmoji] = useState(false);
   const [uploadError, setUploadError] = useState('');
   // null, or {kind, items, index, start, end}: the suggestion list (kind
@@ -124,25 +126,18 @@ export function Composer({ onSend, onSendFile, uploadLimitBytes, focusKey, focus
     }
   };
 
-  const submit = async (e) => {
+  const submit = (e) => {
     e.preventDefault();
     // Also covers shortcodes that never went through live replacement
     // (pasted text, or typed with the caret moved in between).
     const body = replaceShortcodes(text.trim());
-    if (!body || sending) {
+    if (!body) {
       return;
     }
-    setSending(true);
-    try {
-      await onSend(body, buildMentions(body, pickedRef.current, mentionCandidates));
-      pickedRef.current = [];
-      setText('');
-      setSuggest(null);
-    } catch (e) {
-      console.error('larpnet chat: send failed', e);
-    } finally {
-      setSending(false);
-    }
+    onSend(body, buildMentions(body, pickedRef.current, mentionCandidates));
+    pickedRef.current = [];
+    setText('');
+    setSuggest(null);
   };
 
   // At the caret, not appended: the input keeps focus (and its caret) while
@@ -171,7 +166,7 @@ export function Composer({ onSend, onSendFile, uploadLimitBytes, focusKey, focus
       setUploadError(`Plik jest za duży (limit serwera: ${Math.floor(uploadLimitBytes / 1024 / 1024)} MB)`);
       return;
     }
-    setSending(true);
+    setUploading(true);
     setUploadError('');
     try {
       await onSendFile(file);
@@ -179,17 +174,27 @@ export function Composer({ onSend, onSendFile, uploadLimitBytes, focusKey, focus
       console.error('larpnet chat: attachment send failed', err);
       setUploadError('Nie udało się wysłać pliku');
     } finally {
-      setSending(false);
+      setUploading(false);
       focusInput();
     }
   };
 
   // mousedown default is what moves focus onto a clicked button; the send
-  // button then gets disabled mid-send and focus drops to <body>.
+  // button then gets disabled (empty box) and focus drops to <body>.
   const keepFocus = (e) => e.preventDefault();
 
   return (
-    <div class="lnc-composer-wrap">
+    <div
+      class="lnc-composer-wrap"
+      // Also from the emoji picker's own search box.
+      onKeyDown={(e) => {
+        if (e.key === 'Escape' && showEmoji && !e.defaultPrevented) {
+          e.preventDefault();
+          setShowEmoji(false);
+          focusInput();
+        }
+      }}
+    >
       {uploadError && <div class="lnc-composer-error">{uploadError}</div>}
       {showEmoji && (
         <EmojiPicker onPick={pickEmoji} onClose={() => setShowEmoji(false)} onMouseDown={keepFocus} />
@@ -229,7 +234,7 @@ export function Composer({ onSend, onSendFile, uploadLimitBytes, focusKey, focus
           type="button"
           class="lnc-composer-icon-btn"
           title="Dodaj plik"
-          disabled={sending}
+          disabled={uploading}
           onMouseDown={keepFocus}
           onClick={openFilePicker}
         >
@@ -240,7 +245,6 @@ export function Composer({ onSend, onSendFile, uploadLimitBytes, focusKey, focus
           type="button"
           class="lnc-composer-icon-btn"
           title="Emoji"
-          disabled={sending}
           onMouseDown={keepFocus}
           onClick={() => setShowEmoji((v) => !v)}
         >
@@ -251,15 +255,12 @@ export function Composer({ onSend, onSendFile, uploadLimitBytes, focusKey, focus
           type="text"
           value={text}
           placeholder="Napisz wiadomość…"
-          // readOnly, not disabled: a disabled input loses focus, so after
-          // sending with Enter you had to click back into it to type again.
-          readOnly={sending}
           onInput={handleInput}
           onKeyDown={handleKeyDown}
           onClick={() => setShowEmoji(false)}
           onBlur={() => setSuggest(null)}
         />
-        <button type="submit" class="lnc-send-btn" title="Wyślij" aria-label="Wyślij" disabled={sending || !text.trim()} onMouseDown={keepFocus}>
+        <button type="submit" class="lnc-send-btn" title="Wyślij" aria-label="Wyślij" disabled={!text.trim()} onMouseDown={keepFocus}>
           <i class="ri ri-send-plane-2-fill" aria-hidden="true"></i>
         </button>
       </form>

@@ -7,6 +7,7 @@ import { getUploadLimitBytes, uploadEncryptedAttachment } from './mediaAttachmen
 import { isChatActive, onChatActivityChange, markRoomRead, setRoomAtBottom } from './notifications.js';
 import { ImageMessage, FileMessage } from './AttachmentMessage.jsx';
 import { ensureFreshOutboundSession } from './sessionFreshness.js';
+import { discard, isBeingSent, isNotSent, onOutboxChange, resend, sendInOrder, waitingMessages } from './outbox.js';
 import { mentionCandidates, mentionLinks, mentionsUser, splitMentions } from './mentions.js';
 
 // Quick reactions, same set and order as the apps (iOS 1.67 / Android 0.42.0).
@@ -53,6 +54,28 @@ export function Conversation({ client, roomId, contacts, serverName, linkTarget,
     setReactingTo(null);
     setDropError(null);
   }, [roomId]);
+
+  // Escape: see App.jsx's handler, which gets what isn't handled here.
+  useLayoutEffect(() => {
+    const onEscape = (e) => {
+      if (e.key !== 'Escape' || e.defaultPrevented || e.isComposing || focusBlocked || !(lightboxUrl || reactingTo || replyTo)) {
+        return;
+      }
+      e.preventDefault();
+      if (lightboxUrl) {
+        setLightboxUrl(null);
+      } else if (reactingTo) {
+        setReactingTo(null);
+      } else {
+        setReplyTo(null);
+      }
+    };
+    document.addEventListener('keydown', onEscape);
+    return () => document.removeEventListener('keydown', onEscape);
+  }, [focusBlocked, lightboxUrl, reactingTo, replyTo]);
+
+  const [, setOutboxTick] = useState(0);
+  useEffect(() => onOutboxChange(() => setOutboxTick((t) => t + 1)), []);
 
   useEffect(() => {
     getUploadLimitBytes(client).then(setUploadLimit);
@@ -199,7 +222,10 @@ export function Conversation({ client, roomId, contacts, serverName, linkTarget,
       .concat(room.getMembersWithMembership('invite'))
       .filter((m) => m.userId !== client.getUserId()).length > 1;
 
-  const timelineEvents = room.getLiveTimeline().getEvents();
+  const liveEvents = room.getLiveTimeline().getEvents();
+  // Just sent: after the timeline until the SDK's echo (same id) is in it.
+  const liveIds = new Set(liveEvents.map((ev) => ev.getId()));
+  const timelineEvents = liveEvents.concat(waitingMessages(roomId).filter((ev) => !liveIds.has(ev.getId())));
   const senderNameOf = (userId) => resolveDisplayName(userId, contacts) || room.getMember(userId)?.name || userId;
   // Group rooms also log who was added, removed, joined or left, as centred
   // notices between the messages. A 1:1 DM doesn't (its only membership
@@ -258,8 +284,7 @@ export function Conversation({ client, roomId, contacts, serverName, linkTarget,
   // mention: null or {formatted, userIds} from mentions.js buildMentions().
   // m.mentions is always sent (intentional mentions): the people named, plus
   // the author of the message replied to, as Element and the apps do.
-  const send = async (body, mention) => {
-    await ensureFreshOutboundSession(client, roomId);
+  const send = (body, mention) => {
     const content = { msgtype: 'm.text', body };
     if (mention?.formatted) {
       content.format = 'org.matrix.custom.html';
@@ -275,7 +300,10 @@ export function Conversation({ client, roomId, contacts, serverName, linkTarget,
       }
     }
     content['m.mentions'] = { user_ids: [...userIds] };
-    return client.sendMessage(roomId, content);
+    // Your own message is what you want to see, also when scrolled up.
+    pinnedRef.current = true;
+    // A failure shows on the message itself.
+    sendInOrder(client, roomId, content).catch((e) => console.error('larpnet chat: send failed', e));
   };
 
   // Plain text with mentions shown as highlighted links to the person's profile.
@@ -322,8 +350,7 @@ export function Conversation({ client, roomId, contacts, serverName, linkTarget,
       file: encryptedFile,
       info: { mimetype: file.type || 'application/octet-stream', size: file.size },
     };
-    await ensureFreshOutboundSession(client, roomId);
-    await client.sendMessage(roomId, content);
+    await sendInOrder(client, roomId, content);
   };
 
   // Drag & drop: pictures (and other files) dropped on the conversation are
@@ -431,7 +458,8 @@ export function Conversation({ client, roomId, contacts, serverName, linkTarget,
                     (mine ? ' lnc-message-mine' : '') +
                     (continued ? ' lnc-message-continued' : '') +
                     (continues ? ' lnc-message-continues' : '') +
-                    (mentionsMe ? ' lnc-message-mentions-me' : '')
+                    (mentionsMe ? ' lnc-message-mentions-me' : '') +
+                    (isBeingSent(ev) ? ' lnc-message-sending' : '')
                   }
                 >
                   {/* Names only in groups: in a 1:1 the header already says
@@ -492,6 +520,15 @@ export function Conversation({ client, roomId, contacts, serverName, linkTarget,
                     </div>
                     {showMessageTimes && <span class="lnc-message-time">{formatMessageTime(ev.getTs())}</span>}
                   </div>
+                  {isNotSent(ev) && (
+                    <div class="lnc-message-not-sent" role="alert">
+                      <i class="ri ri-error-warning-line" aria-hidden="true"></i> Nie wysłano
+                      <button type="button" onClick={() => resend(client, roomId, ev).catch((e) => console.error('larpnet chat: resend failed', e))}>
+                        Ponów
+                      </button>
+                      <button type="button" onClick={() => discard(client, ev)}>Usuń</button>
+                    </div>
+                  )}
                   {eventReactions && eventReactions.size > 0 && (
                     <div class="lnc-reactions">
                       {Array.from(eventReactions.entries()).map(([key, r]) => (
