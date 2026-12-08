@@ -34,6 +34,7 @@ function larpnet_help_groups(): array
 				['#topbar-first a.nav-menu[href="network"]', $l10n->t('Contacts posts'), $l10n->t('Posts by those you follow. This is your feed.')],
 				['#topbar-first .navbar-left #nav-directory-link', $l10n->t('People'), $l10n->t('People, groups and pages on this server')],
 				['#nav-calendar-link', $l10n->t('Calendar'), $l10n->t('Larps and other events')],
+				['#nav-media-link', $l10n->t('My media'), $l10n->t('Your photos, posts with media and files')],
 				['#nav-contacts-link', $l10n->t('Contacts'), $l10n->t('Those you follow and who follow you, like friends on Facebook')],
 				['#nav-global-link', $l10n->t('Global Community'), $l10n->t('Public posts from other servers, by those whom people on this server follow')],
 				['#search-box, #topbar-first [data-target="#search-mobile"]', $l10n->t('Search'), $l10n->t('Posts, @people, !groups and #tags')],

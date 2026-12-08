@@ -3533,3 +3533,5 @@ $a->strings['Allow and continue'] = 'Zezwól i przejdź dalej';
 $a->strings['You will go back to the app, signed in.'] = 'Wrócisz do aplikacji i od razu będziesz na swoim koncie.';
 $a->strings['The app will be able to read your posts and contacts and to post as you.'] = 'Aplikacja będzie mogła czytać Twoje wpisy i kontakty oraz publikować w Twoim imieniu.';
 $a->strings['Not signing in to an app right now? Just close this page.'] = 'Nie logujesz się teraz do aplikacji? Po prostu zamknij tę stronę.';
+$a->strings['My media'] = 'Media';
+$a->strings['Your photos, posts with media and files'] = 'Twoje zdjęcia, wpisy z multimediami i pliki';

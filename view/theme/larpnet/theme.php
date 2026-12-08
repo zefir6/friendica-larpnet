@@ -131,6 +131,10 @@ function larpnet_nav_labels(array &$nav_info): void
 	if (!empty($nav_info['nav']['directory'])) {
 		$nav_info['nav']['directory'][4] = DI::l10n()->t(LARPNET_NAV_LABEL_DIRECTORY);
 	}
+	// Your photos, posts with media and files (tabs: Module\BaseProfile).
+	if (DI::userSession()->getLocalUserId()) {
+		$nav_info['nav']['larpnet_media'] = ['profile/' . DI::userSession()->getLocalUserNickname() . '/photos', DI::l10n()->t('My media')];
+	}
 	// Wall: your profile with your posts, first in the user menu.
 	if (DI::userSession()->getLocalUserId() && isset($nav_info['nav']['usermenu'])) {
 		array_unshift($nav_info['nav']['usermenu'], [

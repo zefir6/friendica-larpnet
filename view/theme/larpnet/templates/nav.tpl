@@ -93,14 +93,22 @@
 							</li>
 						{{/if}}
 
-						{{* larpnet: calendar, contacts and global are icons that grow their label on hover or
+						{{* larpnet: calendar, media, contacts and global are icons that grow their label on hover or
 						keyboard focus (.nav-expand in style.css). With all labels always on, the row was
 						too wide for the bar and its last entry wrapped out of sight. *}}
 						{{if $nav.calendar}}
 							<li class="nav-segment hidden-xs">
 								<a accesskey="e" id="nav-calendar-link" href="{{$nav.calendar.0}}"
-									aria-label="{{$nav.calendar.1}}" class="nav-menu nav-expand"><span class="nav-icon"><i
+									aria-label="{{$nav.calendar.1}}" class="nav-menu nav-expand {{$sel.calendar}}"><span class="nav-icon"><i
 										class="ri ri-lg ri-calendar-2-line ri-fw" aria-hidden="true"></i></span><span class="nav-menu-label">{{$nav.calendar.1}}</span></a>
+							</li>
+						{{/if}}
+
+						{{if $nav.larpnet_media}}
+							<li class="nav-segment hidden-xs">
+								<a id="nav-media-link" href="{{$nav.larpnet_media.0}}"
+									aria-label="{{$nav.larpnet_media.1}}" class="nav-menu nav-expand {{$sel.larpnet_media}}"><span class="nav-icon"><i
+										class="ri ri-lg ri-image-line ri-fw" aria-hidden="true"></i></span><span class="nav-menu-label">{{$nav.larpnet_media.1}}</span></a>
 							</li>
 						{{/if}}
 

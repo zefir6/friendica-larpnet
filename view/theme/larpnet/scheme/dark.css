@@ -745,3 +745,11 @@ body .larpnet-oauth-card button.larpnet-oauth-allow {
 	background: #218739 !important;
 	color: #fff !important;
 }
+#change-profile-banner.prompt .larpnet-banner-pill {
+	background: var(--ln-surface-raised);
+	color: $link_color;
+}
+#topbar-first .nav > .open > a,
+#topbar-first .nav > .open > button:not(#main-menu) {
+	background-color: var(--ln-brand);
+}
