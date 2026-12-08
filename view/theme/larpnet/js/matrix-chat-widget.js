@@ -284,6 +284,12 @@
     if (e.data && e.data.type === 'larpnet-chat-layout') {
       setWide(e.data.layout === 'side');
     }
+    // It gave its slot to a chat in another tab until this one is looked at
+    // again (client/src/slotSharing.js): count unread messages here meanwhile.
+    if (e.data && e.data.type === 'larpnet-chat-paused') {
+      iframeReportsUnread = false;
+      fetchUnread();
+    }
     // Escape pressed in the chat with nothing left to close inside it.
     if (e.data && e.data.type === 'larpnet-chat-close') {
       close();

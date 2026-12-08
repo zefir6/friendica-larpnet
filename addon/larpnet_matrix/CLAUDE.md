@@ -723,9 +723,15 @@ holds its slot with a Web Lock (`lnc-chat-slot:<mxid>:<n>`, released when
 the page goes away) and only opens that slot's store. One chat: always slot
 0 (which adopts the old shared `larpnet_chat_device_id` if the account has a
 store under it). A new page waits 2.5 s for slot 0 first, so a Friendica
-navigation doesn't create extra devices. All slots busy: "Czat jest już
-otwarty w kilku innych kartach" until one frees. Multiple chats at once are
+navigation doesn't create extra devices. Multiple chats at once are
 intended -- don't replace this with a single-tab lock (user decision).
+
+All slots busy (`client/src/slotSharing.js`, 2026-12): the chat on screen asks
+over BroadcastChannel `lnc-chat-slots:<mxid>`, and the one out of view the
+longest reloads to `#paused=<roomId>`, freeing its slot; it starts again in
+that conversation once in view. Never while it has a draft, something being
+sent or not sent, or the recovery dialog open (`isBusy` in `App.jsx`). Only
+if none can step aside for 3 s is there a message, with "Użyj czatu tutaj".
 
 - A slot whose crypto store is missing gets a new device ID. Replaced
   devices go on `larpnet_chat_retired:<mxid>` and are never used again

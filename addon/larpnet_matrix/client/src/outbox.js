@@ -32,15 +32,25 @@ const warnBeforeLeaving = (e) => {
   e.returnValue = '';
 };
 
-function enqueue(roomId, task) {
+/** Counts the promise as something leaving the page would lose. */
+export function trackUnfinished(promise) {
   if (unfinished++ === 0) {
     window.addEventListener('beforeunload', warnBeforeLeaving);
   }
-  const result = (tails.get(roomId) || Promise.resolve()).then(task).finally(() => {
+  return promise.finally(() => {
     if (--unfinished === 0) {
       window.removeEventListener('beforeunload', warnBeforeLeaving);
     }
   });
+}
+
+/** Anything still being sent, or failed and waiting for "Ponów"? */
+export function hasUnsent(client) {
+  return unfinished > 0 || client.getRooms().some((room) => room.getLiveTimeline().getEvents().some(isNotSent));
+}
+
+function enqueue(roomId, task) {
+  const result = trackUnfinished((tails.get(roomId) || Promise.resolve()).then(task));
   tails.set(roomId, result.catch(() => {}));
   return result;
 }

@@ -7,7 +7,7 @@ import { getUploadLimitBytes, uploadEncryptedAttachment } from './mediaAttachmen
 import { isChatActive, onChatActivityChange, markRoomRead, setRoomAtBottom } from './notifications.js';
 import { ImageMessage, FileMessage } from './AttachmentMessage.jsx';
 import { ensureFreshOutboundSession } from './sessionFreshness.js';
-import { discard, isBeingSent, isNotSent, onOutboxChange, resend, sendInOrder, waitingMessages } from './outbox.js';
+import { discard, isBeingSent, isNotSent, onOutboxChange, resend, sendInOrder, trackUnfinished, waitingMessages } from './outbox.js';
 import { mentionCandidates, mentionLinks, mentionsUser, splitMentions } from './mentions.js';
 
 // Quick reactions, same set and order as the apps (iOS 1.67 / Android 0.42.0).
@@ -342,7 +342,7 @@ export function Conversation({ client, roomId, contacts, serverName, linkTarget,
   // server (and its media store) only ever sees ciphertext, same guarantee
   // as message text in an encrypted room.
   const sendFile = async (file) => {
-    const encryptedFile = await uploadEncryptedAttachment(client, file);
+    const encryptedFile = await trackUnfinished(uploadEncryptedAttachment(client, file));
     const isImage = file.type.startsWith('image/');
     const content = {
       msgtype: isImage ? 'm.image' : 'm.file',

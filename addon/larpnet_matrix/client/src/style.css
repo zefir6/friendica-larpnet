@@ -191,6 +191,11 @@ body {
   color: var(--lnc-text-secondary);
 }
 
+.lnc-status-waiting {
+  flex-direction: column;
+  gap: 12px;
+}
+
 .lnc-status-error {
   color: var(--lnc-danger);
 }
