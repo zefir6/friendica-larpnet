@@ -431,10 +431,11 @@ function larpnet_scheme_nav_bg(string $scheme, string $scheme_accent): ?string
 		return null;
 	}
 
-	$nav_bg = null;
+	$nav_bg       = null;
+	$topbar_color = null;
 	include $file;
 
-	return $nav_bg;
+	return $topbar_color ?? $nav_bg;
 }
 
 function larpnet_app_banner_head(string &$b): void

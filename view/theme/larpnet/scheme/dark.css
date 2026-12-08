@@ -284,7 +284,7 @@ input[type="submit"],
 @media (min-width: 768px) {
 	.wall-item-container .wall-item-links,
 	.wall-item-container .wall-item-actions button > a {
-		opacity: 0.3;
+		opacity: 0.75;
 		-webkit-transition: all 0.25s ease-in-out;
 		-moz-transition: all 0.25s ease-in-out;
 		-o-transition: all 0.25s ease-in-out;
@@ -397,37 +397,39 @@ figure.img-allocated-height {
  * boxes inside a card (event box, inputs, quotes) sink below it.
  */
 :root {
-	/* The page sinks below the old background so cards have room to rise. */
-	--ln-page: color-mix(in srgb, $background_color 72%, #08060a 28%);
-	--ln-surface: color-mix(in srgb, $background_color 92%, #fff 8%);
-	--ln-surface-raised: color-mix(in srgb, $background_color 85%, #fff 15%);
+	--ln-page: $background_color;
+	--ln-surface: $nav_bg;
+	--ln-surface-raised: color-mix(in srgb, $nav_bg 94%, #fff 6%);
+	/* Buttons: the light scheme's purple. The top bar: one step deeper. */
+	--ln-brand: $menu_background_hover_color;
+	--ln-brand-hover: color-mix(in srgb, $menu_background_hover_color 85%, #fff 15%);
 	--ln-surface-hover: rgba(255, 255, 255, 0.05);
 	--ln-inset: rgba(0, 0, 0, 0.22);
-	--ln-inset-soft: rgba(0, 0, 0, 0.14);
 	--ln-edge: rgba(255, 255, 255, 0.07);
 	--ln-edge-strong: rgba(255, 255, 255, 0.12);
-	--ln-shadow: 0 1px 2px rgba(0, 0, 0, 0.35), 0 4px 14px rgba(0, 0, 0, 0.22);
+	--ln-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
 	--ln-shadow-raised: 0 8px 28px rgba(0, 0, 0, 0.45), 0 2px 6px rgba(0, 0, 0, 0.3);
-	--ln-text-muted: rgba(228, 228, 228, 0.62);
+	--ln-text-muted: #a5a0aa;
 }
 
 body {
 	background-color: var(--ln-page);
 }
 
-/* Top bars: one step above the page, separated from it by an edge + shadow. */
+/* Top bars: purple over a plain one, as in the light scheme. */
 #topbar-first {
-	background-color: var(--ln-surface);
-	border-bottom: 1px solid var(--ln-edge);
-	box-shadow: 0 2px 12px rgba(0, 0, 0, 0.3);
+	background-color: $topbar_color;
 }
 #topbar-second {
-	background-color: var(--ln-page);
+	background-color: var(--ln-surface);
 	border-color: var(--ln-edge);
 	box-shadow: none;
 }
 #topbar-second ul.tabs li {
 	border-color: var(--ln-edge);
+}
+#topbar-second ul.tabs li.active {
+	border-bottom-color: $link_color;
 }
 
 /* Cards. */
@@ -488,13 +490,20 @@ aside .widget li.selected,
 .panel article.media {
 	background-color: transparent;
 }
+/* An outline, no fill: an event post's whole description sits in here. */
 .vevent,
-.event-wrapper {
-	/* Softer: an event post's whole description sits in here. */
-	background-color: var(--ln-inset-soft);
-	border-color: var(--ln-edge);
-	box-shadow: none;
+.vevent:hover {
+	box-shadow: 0 0 0 1px var(--ln-edge-strong) inset;
 	border-radius: 8px;
+}
+.event-wrapper .vevent {
+	box-shadow: none;
+}
+/* White text on it: the link colour is too light here. */
+.event-card .event-date-wrapper .event-card-short-month,
+#events-calendar .fc-basic-view .fc-day-top.fc-today .fc-day-number,
+#item-delete-selected {
+	background: var(--ln-brand);
 }
 blockquote,
 pre,
@@ -559,6 +568,23 @@ hr {
 .account .dropdown-menu li {
 	border-color: var(--ln-edge);
 }
+.nav-pills .dropdown-menu li.divider,
+.nav-tabs .dropdown-menu li.divider,
+.account .dropdown-menu li.divider,
+.contact-photo-wrapper .dropdown-menu li.divider {
+	background-color: var(--ln-edge-strong);
+}
+.modal .nav-tabs,
+.modal .nav-tabs > li.active > a,
+.modal .nav-tabs > li.active > a:focus,
+.modal .nav-tabs > li.active > a:hover {
+	border-color: var(--ln-edge-strong);
+}
+.modal .nav-tabs > li.active > a,
+.modal .nav-tabs > li.active > a:focus,
+.modal .nav-tabs > li.active > a:hover {
+	border-bottom-color: $link_color;
+}
 .dropdown-menu > li > a:focus,
 .dropdown-menu > li > a:hover,
 .nav > li > a:focus,
@@ -591,11 +617,6 @@ input[type="range"],
 #topbar-first #nav-search-input-field {
 	box-shadow: none;
 }
-#jotOpen {
-	background-color: var(--ln-surface);
-	border: 1px solid var(--ln-edge);
-	box-shadow: var(--ln-shadow);
-}
 
 /* Buttons: a faint fill and edge rather than a grey glow. */
 .btn {
@@ -616,14 +637,30 @@ input[type="range"],
 	background-color: transparent;
 	border-color: transparent;
 }
-.btn.btn-primary {
-	background-color: color-mix(in srgb, $link_color 22%, transparent);
-	border-color: $link_color;
+.btn.btn-primary,
+#jotOpen,
+.contact-wrapper .contact-action-link.contact-chat-link,
+.contact-wrapper .contact-action-link.contact-chat-link:focus {
+	background: var(--ln-brand);
+	border: 1px solid transparent;
 	color: #fff;
 }
 .btn.btn-primary:hover,
-.btn.btn-primary:focus {
-	background-color: color-mix(in srgb, $link_color 35%, transparent);
+.btn.btn-primary:focus,
+#jotOpen:hover,
+#jotOpen:focus,
+.contact-wrapper .contact-action-link.contact-chat-link:hover {
+	background: var(--ln-brand-hover);
+	color: #fff;
+}
+/* On the purple bar: a dark well, as the white one in the light scheme. */
+#topbar-first #nav-search-input-field {
+	background-color: rgba(0, 0, 0, 0.28);
+	border-color: transparent;
+	color: #fff;
+}
+#topbar-first #nav-search-input-field::placeholder {
+	color: rgba(255, 255, 255, 0.7);
 }
 
 /* Active tab and pagination: the card colour, so the tab joins its card. */
