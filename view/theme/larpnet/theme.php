@@ -468,8 +468,8 @@ function larpnet_app_banner_head(string &$b): void
 		'android' => [
 			'url'        => LARPNET_ANDROID_APP_URL,
 			'package'    => 'pl.larpnet.android',
-			'text'       => $l10n->t('Join the Android app test on Google Play'),
-			'button'     => $l10n->t('Join'),
+			'text'       => $l10n->t('Open this page in the app, or get it from Google Play'),
+			'button'     => $l10n->t('Get'),
 			'openText'   => $l10n->t('Open this page in the Larpnet app'),
 			'openButton' => $l10n->t('Open app'),
 		],

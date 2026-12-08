@@ -3447,3 +3447,6 @@ $a->strings['Nothing here yet'] = 'Na razie nic tu nie ma';
 $a->strings['Posts of the people you follow show up here. Follow people on the Larpnet stream or the People page.'] = 'Tu pojawiają się wpisy osób, które obserwujesz. Znajdź kogoś do obserwowania w strumieniu Larpnet albo na stronie Ludzie.';
 $a->strings['Go to the Larpnet stream'] = 'Przejdź do strumienia Larpnet';
 $a->strings['Find people'] = 'Znajdź ludzi';
+// larpnet: the app banner on Android, now that the app is public on Google Play
+$a->strings['Open this page in the app, or get it from Google Play'] = 'Otwórz tę stronę w aplikacji albo pobierz ją z Google Play';
+$a->strings['Get'] = 'Pobierz';
