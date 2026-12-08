@@ -785,8 +785,15 @@ Same features as the apps (iOS 1.67 / Android 0.42.0):
 - **Membership log** (2026-12): group rooms (not m.direct DMs, unless they gained a third
   person) show who joins, leaves, is invited, removed or blocked as centred notices
   between messages, from `matrix.js` `membershipNotice()`. Name/photo changes (join ->
-  join) are skipped. Present tense with a colon ("Ania zaprasza: Kuba") so Polish needs
+  join) are skipped. Present tense with a colon ("Ania dodaje: Kuba") so Polish needs
   neither gendered verb forms nor declined names.
+- **Added, not invited** (2026-12): Synapse's `auto_accept_invites` (homeserver.yaml,
+  `only_from_local_users: true`, see larpnet-config CLAUDE.md) joins a Larpnet user the
+  moment they are invited, even if they have never opened chat, and writes `m.direct` for
+  DMs. The clients' own auto-join stays as the fallback (invites older than the setting,
+  a server without it). People on other servers still get a real invite, so the log says
+  "zaprasza" / "odrzuca zaproszenie" only for them. The push for being added is still the
+  `invite` event, but by the time an app fetches it the room is already joined.
 - **Reactions overlap the bubble** (2026-12): `.lnc-reactions` is pulled up 9px over the
   bubble's bottom edge, inset 10px from its outer corner, pills with a ring in the page
   colour, Messenger-style.

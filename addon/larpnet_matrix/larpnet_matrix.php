@@ -1920,7 +1920,7 @@ function larpnet_matrix_push_deliver_web(string $topic, array $notification): vo
 	$room   = trim((string) ($notification['room_name'] ?? ''));
 	$title  = ($room !== '' && $room !== $sender) ? "$sender ($room)" : $sender;
 	$invite = ($notification['type'] ?? '') === 'm.room.member';
-	$body   = $invite ? 'Zaprasza Cię do rozmowy' : 'Nowa wiadomość';
+	$body   = $invite ? 'Dodaje Cię do rozmowy' : 'Nowa wiadomość';
 
 	$click = rtrim((string) DI::baseUrl(), '/') . '/larpnet_matrix?full=1'
 		. '&room=' . rawurlencode($roomId) . '&event=' . rawurlencode($eventId);

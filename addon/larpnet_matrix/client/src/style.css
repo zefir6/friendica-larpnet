@@ -741,6 +741,19 @@ a.lnc-room-info-panel-person:hover .lnc-room-info-panel-title {
   gap: 18px;
 }
 
+/* In the overlay (small chat window) the body scrolls under the fixed header;
+   .lnc-picker clips whatever doesn't fit. The panel variant scrolls as a whole. */
+.lnc-picker > .lnc-room-info-body {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.lnc-picker > .lnc-room-info-body > * {
+  flex-shrink: 0;
+}
+
 .lnc-info-section {
   display: flex;
   flex-direction: column;
