@@ -60,7 +60,10 @@ class BaseProfile extends BaseModule
 			],
 		];
 
-		if (!$is_owner) {
+		if ($is_owner) {
+			// larpnet: a shortcut to the first of the media pages
+			$tabs[] = self::getMediaTabs($current, $baseProfileUrl)[0];
+		} else {
 			array_push($tabs, ...self::getMediaTabs($current, $baseProfileUrl));
 
 			$owner = User::getByNickname($nickname, ['uid']);
