@@ -227,6 +227,15 @@
 											<li class="divider"><hr></li>
 										{{/if}}
 									{{/if}}
+									{{if $nav.larpnet_profile}}
+										<li>
+											<a role="menuitem" id="nav-menu-profile-link" href="{{$nav.larpnet_profile.0}}" title="{{$nav.larpnet_profile.3}}">
+												<i class="ri ri-user-3-line ri-fw" aria-hidden="true"></i>
+												{{$nav.larpnet_profile.1}}
+											</a>
+										</li>
+										<li class="divider"><hr></li>
+									{{/if}}
 									{{if $nav.usermenu}}
 										<li class="dropdown-header">Skróty</li>
 									{{/if}}
@@ -416,6 +425,14 @@
 									style="max-width:15px; max-height:15px; min-width:15px; min-height:15px; width:15px; height:15px;">&nbsp;
 								{{$userinfo.name}}{{if $nav.remote}} ({{$nav.remote}}){{/if}}
 							</li>
+							{{if $nav.larpnet_profile}}
+								<li class="list-group-item">
+									<a role="menuitem" href="{{$nav.larpnet_profile.0}}" title="{{$nav.larpnet_profile.3}}">
+										<i class="ri ri-user-3-line" aria-hidden="true"></i>&nbsp;
+										{{$nav.larpnet_profile.1}}
+									</a>
+								</li>
+							{{/if}}
 							{{if $nav.usermenu}}
 								<li class="dropdown-header">Skróty</li>
 							{{/if}}
