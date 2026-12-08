@@ -178,7 +178,7 @@
 
 	{{* own js files *}}
 	<script type="text/javascript" src="view/theme/larpnet/js/theme.js?v={{$VERSION}}-{{$smarty.const.LARPNET_BUILD}}.1"></script>
-	<script type="text/javascript" src="view/theme/larpnet/js/nav-ajax.js?v=1"></script>
+	<script type="text/javascript" src="view/theme/larpnet/js/nav-ajax.js?v={{$VERSION}}-{{$smarty.const.LARPNET_BUILD}}"></script>
 	<script type="text/javascript" src="view/theme/larpnet/js/modal.js?v={{$VERSION}}-{{$smarty.const.LARPNET_BUILD}}"></script>
 	{{if ! $block_public}}
 		<script type="text/javascript" src="view/theme/larpnet/js/hovercard.js?v={{$VERSION}}-{{$smarty.const.LARPNET_BUILD}}"></script>
