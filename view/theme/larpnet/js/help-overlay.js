@@ -96,6 +96,10 @@
 			&& a.top < b.bottom + margin && a.bottom > b.top - margin;
 	}
 
+	function distance(a, b) {
+		return Math.hypot(a.left + a.right - b.left - b.right, a.top + a.bottom - b.top - b.bottom) / 2;
+	}
+
 	function side(line, x, y) {
 		return (line[2] - line[0]) * (y - line[1]) - (line[3] - line[1]) * (x - line[0]);
 	}
@@ -209,7 +213,7 @@
 				const target = Array.from(root.querySelectorAll(item[0])).find(isShown);
 				const anchor = target && visibleBox(target, top);
 				if (anchor) {
-					found.push({ target: target, anchor: anchor, title: item[1], description: item[2], place: null });
+					found.push({ target: target, anchor: anchor, title: item[1], description: item[2], full: !!group.full, place: null });
 				}
 			});
 		});
@@ -351,9 +355,40 @@
 		}
 	}
 
+	// Labels to shrink next.
+	function findMisfits(lastAttempt) {
+		const misfits = new Set();
+		const canShrink = (entry) => !entry.full && !entry.compact;
+		entries.forEach(function (entry, i) {
+			if (!entry.place) {
+				if (canShrink(entry) || (lastAttempt && !entry.compact)) {
+					misfits.add(entry);
+				} else if (!entry.compact) {
+					// Make room: shrink what is around it.
+					entries.filter(canShrink)
+						.sort((a, b) => distance(a.anchor, entry.anchor) - distance(b.anchor, entry.anchor))
+						.slice(0, 4).forEach((other) => misfits.add(other));
+					misfits.add(entry);
+				}
+				return;
+			}
+			entries.slice(0, i).forEach(function (other) {
+				if (other.place && conflict(entry.place, other.place) >= COST_ARROW_OVER_LABEL) {
+					const shrinks = [entry, other].find(canShrink);
+					if (shrinks) {
+						misfits.add(shrinks);
+					}
+				}
+			});
+		});
+		return Array.from(misfits);
+	}
+
 	/**
 	 * Finds a place for every label. One that fits nowhere without an arrow
 	 * running over a label shrinks to its title; pointing at it shows the rest.
+	 * The main ones (entry.full) keep their text: others shrink instead, and an
+	 * arrow may pass under a label. Only without any place do they shrink too.
 	 */
 	function arrange() {
 		if (!entries.length) {
@@ -373,17 +408,15 @@
 		improve(TIME_LIMIT);
 
 		for (let attempt = 0; attempt < 3; attempt++) {
-			const misfits = entries.filter(function (entry, i) {
-				return !entry.compact && (!entry.place || entries.some(function (other, j) {
-					return j < i && other.place && conflict(entry.place, other.place) >= COST_ARROW_OVER_LABEL;
-				}));
-			});
+			const misfits = findMisfits(attempt === 2);
 			if (!misfits.length) {
 				break;
 			}
 			misfits.forEach(function (entry) {
-				entry.compact = true;
-				entry.label.classList.add("is-compact");
+				if (!entry.full || attempt === 2) {
+					entry.compact = true;
+					entry.label.classList.add("is-compact");
+				}
 				prepare(entry);
 			});
 			misfits.forEach(settleFully);

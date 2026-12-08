@@ -25,6 +25,8 @@ function larpnet_help_groups(): array
 
 	return [
 		[
+			// Never shortened to their names while other labels can be.
+			'full'  => true,
 			'items' => [
 				['#mobile-left-menu', $l10n->t('Side menu'), $l10n->t('Filters and tools of this page')],
 				['#topbar-first a.nav-menu[href="community"]', $l10n->t('Larpnet'), $l10n->t('Public posts by people on Larpnet')],
