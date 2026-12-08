@@ -692,3 +692,19 @@ div.login-form,
 .mod-login .login-panel-content {
 	background-color: color-mix(in srgb, var(--ln-surface) 85%, transparent);
 }
+
+/* The "allow this app" page (style.css, .larpnet-oauth-card). */
+.larpnet-oauth-card {
+	background: var(--ln-surface);
+	color: #eee;
+	box-shadow: var(--ln-shadow);
+}
+.larpnet-oauth-who,
+.larpnet-oauth-who > div + div {
+	border-color: var(--ln-edge-strong);
+}
+/* Stays green: the generic dark button style above would hide it again. */
+body .larpnet-oauth-card button.larpnet-oauth-allow {
+	background: #218739 !important;
+	color: #fff !important;
+}

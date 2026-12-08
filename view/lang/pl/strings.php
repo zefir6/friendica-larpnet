@@ -3525,3 +3525,11 @@ $a->strings['Tick posts to delete them together'] = 'Zaznacz wpisy, żeby usuną
 $a->strings['Private and group conversations'] = 'Rozmowy prywatne i grupowe';
 $a->strings['To the start of the page'] = 'Na początek strony';
 $a->strings['Scroll to see labels for the rest of the page'] = 'Przewiń, żeby zobaczyć opisy reszty strony';
+// larpnet: connecting an app (src/Module/OAuth/Acknowledge.php)
+$a->strings['Last step: connect the app'] = 'Ostatni krok: połącz aplikację';
+$a->strings['App'] = 'Aplikacja';
+$a->strings['Your account'] = 'Twoje konto';
+$a->strings['Allow and continue'] = 'Zezwól i przejdź dalej';
+$a->strings['You will go back to the app, signed in.'] = 'Wrócisz do aplikacji i od razu będziesz na swoim koncie.';
+$a->strings['The app will be able to read your posts and contacts and to post as you.'] = 'Aplikacja będzie mogła czytać Twoje wpisy i kontakty oraz publikować w Twoim imieniu.';
+$a->strings['Not signing in to an app right now? Just close this page.'] = 'Nie logujesz się teraz do aplikacji? Po prostu zamknij tę stronę.';

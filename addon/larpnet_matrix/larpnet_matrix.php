@@ -1346,10 +1346,18 @@ const LARPNET_MATRIX_ASSET_TYPES = [
  */
 function larpnet_matrix_serve_asset(array $segments): void
 {
+	// "v-<hash>/app.js": see larpnet_matrix_client_version(). An outdated hash
+	// (a page opened just before a deploy) still gets the current file, but
+	// must not keep it under the old address.
+	$isVersioned = false;
+	if (preg_match('/^v-[0-9a-f]+$/', $segments[0] ?? '')) {
+		$isVersioned = array_shift($segments) === larpnet_matrix_client_version();
+	}
+
 	// Note: '..' (and '.') match the character class below on their own --
 	// they must be rejected explicitly, not just by restricting characters.
 	$safe = array_filter($segments, fn ($s) => $s !== '' && $s !== '.' && $s !== '..' && preg_match('/^[a-zA-Z0-9._-]+$/', $s));
-	if (count($safe) !== count($segments)) {
+	if (!$segments || count($safe) !== count($segments)) {
 		http_response_code(404);
 		exit;
 	}
@@ -1368,9 +1376,36 @@ function larpnet_matrix_serve_asset(array $segments): void
 	}
 
 	header('Content-Type: ' . LARPNET_MATRIX_ASSET_TYPES[$ext]);
-	header('Cache-Control: no-cache');
-	echo file_get_contents($path);
+	if ($isVersioned) {
+		// The PHP session adds its own "don't cache" headers.
+		header_remove('Pragma');
+		header_remove('Expires');
+		header('Cache-Control: private, max-age=31536000, immutable');
+	} else {
+		header('Cache-Control: no-cache');
+	}
+	readfile($path);
 	exit;
+}
+
+/**
+ * Path segment for the client's files that changes with their content, so
+ * browsers can keep them: app.js and the crypto module are over 2 MB
+ * compressed and used to be downloaded again for every chat start. A path
+ * segment rather than a query, because the crypto module's address is
+ * computed relative to app.js (client/build.mjs).
+ */
+function larpnet_matrix_client_version(): string
+{
+	static $version = null;
+	if ($version === null) {
+		$hashes = '';
+		foreach (['app.js', 'app.css', 'pkg/matrix_sdk_crypto_wasm_bg.wasm'] as $file) {
+			$hashes .= @hash_file('xxh3', __DIR__ . '/client/dist/' . $file) ?: '-';
+		}
+		$version = 'v-' . substr(hash('sha256', $hashes), 0, 16);
+	}
+	return $version;
 }
 
 /**
@@ -1485,7 +1520,7 @@ function larpnet_matrix_content(): string
 		// Chat message sound: the settings picker uses it, and in the full
 		// page it is also what plays the sound on a chat push.
 		. '<script src="view/theme/larpnet/js/chat-sound.js?lv=' . (int) @filemtime(__DIR__ . '/../../view/theme/larpnet/js/chat-sound.js') . '"></script>'
-		. '<script type="module" src="larpnet_matrix/app.js"></script>';
+		. '<script type="module" src="larpnet_matrix/' . larpnet_matrix_client_version() . '/app.js"></script>';
 
 	// Both modes are a raw standalone document, never wrapped in Friendica's
 	// own page chrome (nav bar, sidebar): the corner-bubble iframe (see
@@ -1503,7 +1538,7 @@ function larpnet_matrix_content(): string
 		. '<title>' . ($full ? 'Czat | Larpnet' : 'Czat') . '</title>'
 		. '<link rel="stylesheet" href="view/theme/larpnet/font/open_sans/open-sans.css">'
 		. '<link rel="stylesheet" href="view/asset/remixicon/fonts/remixicon.css">'
-		. '<link rel="stylesheet" href="larpnet_matrix/app.css">';
+		. '<link rel="stylesheet" href="larpnet_matrix/' . larpnet_matrix_client_version() . '/app.css">';
 	if ($full) {
 		$head .= '<link rel="icon" href="' . htmlspecialchars((string) (DI::config()->get('system', 'shortcut_icon') ?: 'view/theme/larpnet/img/larpnet-192.png')) . '">'
 			. '<link rel="manifest" href="friendica.webmanifest">'

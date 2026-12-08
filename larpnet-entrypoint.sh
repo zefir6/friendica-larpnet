@@ -72,6 +72,7 @@ if [ -f /var/www/html/index.php ]; then
     src/Object/Api/Mastodon/Status.php \
     static/routes.config.php \
     view/lang/pl/strings.php \
+    src/Module/OAuth/Acknowledge.php \
     src/Security/Authentication.php \
     src/Module/Conversation/Timeline.php \
     src/Module/Conversation/Community.php \

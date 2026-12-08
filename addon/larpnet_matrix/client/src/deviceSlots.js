@@ -25,10 +25,15 @@
  * could start an encrypted session with that device.
  */
 const SLOT_COUNT = 3;
-// How long a new page waits for slot 0 before taking another slot: a
+// How long a new page waits for slot 0 before taking another slot. A
 // Friendica navigation reloads the chat iframe, and the old page's lock is
-// only released once it has unloaded.
+// only released once it has unloaded: then it is worth waiting. Otherwise
+// slot 0 belongs to a chat in another tab and waiting only delays this one.
 const HANDOVER_WAIT_MS = 2500;
+const OTHER_TAB_WAIT_MS = 250;
+// sessionStorage (so this tab only): when a chat here was last unloaded.
+const UNLOADED_KEY = 'lnc_chat_unloaded';
+const UNLOADED_RECENTLY_MS = 10000;
 const LEGACY_DEVICE_ID_KEY = 'larpnet_chat_device_id';
 const DEVICES_KEY_PREFIX = 'larpnet_chat_devices:';
 const RETIRED_KEY_PREFIX = 'larpnet_chat_retired:';
@@ -70,6 +75,16 @@ export function cryptoStorePrefix(userId, deviceId) {
   return `${userId}::${deviceId}`;
 }
 
+/** Name of the device's local copy of conversations (matrix.js's openSyncStore()). */
+export function syncStoreName(userId, deviceId) {
+  return `larpnet-sync:${userId}::${deviceId}`;
+}
+
+export function deleteSyncStore(userId, deviceId) {
+  // The SDK puts its own prefix before the name it is given.
+  return deleteDatabase('matrix-js-sdk:' + syncStoreName(userId, deviceId));
+}
+
 // True/false when the browser can list databases, null when it can't
 // (then the caller keeps the existing device ID, i.e. the old behaviour).
 async function cryptoStoreExists(userId, deviceId) {
@@ -103,6 +118,23 @@ function requestLock(name, options) {
   });
 }
 
+function handoverWait() {
+  try {
+    const unloaded = Number(sessionStorage.getItem(UNLOADED_KEY) || 0);
+    return Date.now() - unloaded < UNLOADED_RECENTLY_MS ? HANDOVER_WAIT_MS : OTHER_TAB_WAIT_MS;
+  } catch (e) {
+    return HANDOVER_WAIT_MS;
+  }
+}
+
+window.addEventListener('pagehide', () => {
+  try {
+    sessionStorage.setItem(UNLOADED_KEY, String(Date.now()));
+  } catch (e) {
+    /* storage unavailable: handoverWait() then always waits */
+  }
+});
+
 function lockName(userId, slot) {
   return `lnc-chat-slot:${userId}:${slot}`;
 }
@@ -116,7 +148,7 @@ async function acquireSlot(userId, onWaiting) {
     return { slot: 0, release };
   }
   const abort = new AbortController();
-  const timer = setTimeout(() => abort.abort(), HANDOVER_WAIT_MS);
+  const timer = setTimeout(() => abort.abort(), handoverWait());
   release = await requestLock(lockName(userId, 0), { signal: abort.signal });
   clearTimeout(timer);
   if (release) {
@@ -131,6 +163,15 @@ async function acquireSlot(userId, onWaiting) {
 
   // Every slot is in use: wait for whichever frees up first.
   onWaiting?.();
+  // A chat that only runs in the background somewhere gives way
+  // (view/theme/larpnet/js/matrix-chat-widget.js).
+  try {
+    const channel = new BroadcastChannel('lnc-chat-slots');
+    channel.postMessage('need-slot');
+    channel.close();
+  } catch (e) {
+    /* not supported: wait for a chat to be closed */
+  }
   const waiting = new AbortController();
   return new Promise((resolve) => {
     let won = false;
@@ -251,7 +292,9 @@ export async function cleanUpRetiredDevices(userId, logout) {
     }
     const prefix = cryptoStorePrefix(userId, deviceId);
     const deleted =
-      (await deleteDatabase(prefix + '::matrix-sdk-crypto')) && (await deleteDatabase(prefix + '::matrix-sdk-crypto-meta'));
+      (await deleteDatabase(prefix + '::matrix-sdk-crypto')) &&
+      (await deleteDatabase(prefix + '::matrix-sdk-crypto-meta')) &&
+      (await deleteSyncStore(userId, deviceId));
     if (deleted) {
       done.push(deviceId);
       storageSet(RETIRED_KEY_PREFIX + userId + ':done', JSON.stringify(done));

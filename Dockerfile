@@ -323,6 +323,7 @@ COPY src/Module/Api/Mastodon/Timelines/PublicTimeline.php    /usr/src/friendica/
 COPY src/Object/Api/Mastodon/Status.php                      /usr/src/friendica/src/Object/Api/Mastodon/Status.php
 COPY static/routes.config.php                                /usr/src/friendica/static/routes.config.php
 COPY view/lang/pl/strings.php                                /usr/src/friendica/view/lang/pl/strings.php
+COPY src/Module/OAuth/Acknowledge.php                /usr/src/friendica/src/Module/OAuth/Acknowledge.php
 COPY src/Security/Authentication.php                         /usr/src/friendica/src/Security/Authentication.php
 COPY src/Module/Conversation/Timeline.php                    /usr/src/friendica/src/Module/Conversation/Timeline.php
 COPY src/Module/Conversation/Community.php                   /usr/src/friendica/src/Module/Conversation/Community.php

@@ -891,3 +891,27 @@ before their join was "Nie można odszyfrować" (toperz and borsuk on prod,
 - Rooms are E2EE, so Synapse can't see `m.mentions`: server push for a
   mention follows the room's normal rules (a muted room stays silent). The
   apps' notification clients evaluate the rules on the decrypted event.
+
+## Fast start: cached files, local copy, background start (2026-12)
+
+"Logowanie do czatu…" took 2+ s on a fast line, though the login itself was
+already reused. Measured on test: 2.3 MB of client files downloaded on every
+start, a full initial `/sync`, and up to 2.5 s waiting for slot 0 whenever
+another tab had a chat open.
+
+- **Files**: served under `larpnet_matrix/v-<hash of their content>/` and
+  cached for good (`larpnet_matrix_client_version()`). A path segment, not a
+  query: the crypto wasm's URL is relative to `app.js`.
+- **Local copy**: `IndexedDBStore` per device (`matrix.js` `openSyncStore()`),
+  saved after the first live sync. `loginAndStart()` returns as soon as that
+  copy can be shown; `live` resolves once the server has caught us up.
+  **Anything that joins, merges or creates rooms must await `live`**, or it
+  acts on an outdated room list (duplicate DMs). The bubble's badge also
+  waits for it. A saved position the server rejects (400) drops the copy.
+- **Slots**: the 2.5 s wait for slot 0 only applies right after a chat in the
+  same tab was unloaded (sessionStorage `lnc_chat_unloaded`), else 250 ms.
+- **Background start** (`matrix-chat-widget.js`): for accounts that opened the
+  chat in the last 14 days, on screens from 768 px, one per browser (Web Lock
+  `lnc-chat-background`), in the visible tab. It stops after 20 s hidden, or
+  when a chat waiting for a slot asks (BroadcastChannel `lnc-chat-slots`).
+  Hovering over the bubble also starts it.
