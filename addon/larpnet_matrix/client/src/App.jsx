@@ -197,6 +197,8 @@ export function App({ config }) {
         }
         c.on('Room', bump);
         c.on('Room.timeline', bump);
+        // Own messages: sending -> sent / not sent.
+        c.on('Room.localEchoUpdated', bump);
         c.on('Room.name', bump);
         c.on('RoomMember.membership', bump);
         c.on('sync', bump);
