@@ -765,7 +765,7 @@ nav.navbar .nav > li > button:focus {
 #topbar-first .nav-menu-label {
 	margin-left: 6px;
 }
-/* larpnet: icon-only entries (calendar, contacts, global); the label slides
+/* larpnet: icon-only entries (calendar, media, contacts, global); the label slides
  * out on hover or keyboard focus. Touch screens keep just the icon. */
 #topbar-first .nav-expand {
 	white-space: nowrap;
@@ -789,6 +789,53 @@ nav.navbar .nav > li > button:focus {
 		max-width: 140px;
 		margin-left: 6px;
 		opacity: 1;
+	}
+}
+/* One row that never wraps: while a label is open, the search field gives way.
+ * An icon that wrapped lost the hover, came back, and so flickered. */
+@media (min-width: 768px) {
+	#topbar-first .topbar-nav {
+		flex: 1 0 auto;
+	}
+	#topbar-first .navbar-left,
+	#topbar-first .topbar-actions > .nav {
+		display: flex;
+		flex-wrap: nowrap;
+	}
+	#topbar-first .navbar-left > li,
+	#topbar-first .topbar-actions > .nav > li {
+		flex: none;
+	}
+	#topbar-first .topbar-actions {
+		flex: 0 1 auto;
+		min-width: 0;
+	}
+	#topbar-first .topbar-actions > .nav > #search-box {
+		flex: 0 1 215px;
+		min-width: 90px;
+	}
+	#search-box .form-group-search,
+	#search-box #nav-search-input-field {
+		width: 100%;
+	}
+	#search-box #nav-search-input-field {
+		padding-right: 42px;
+		text-overflow: ellipsis;
+	}
+	#topbar-first .user-title strong {
+		display: inline-block;
+		max-width: 180px;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+		vertical-align: bottom;
+	}
+}
+/* Tablets: a little more room for an open label. */
+@media (min-width: 768px) and (max-width: 1007px) {
+	#topbar-first .nav-segment .nav-expand {
+		padding-right: 8px;
+		padding-left: 8px;
 	}
 }
 @media (prefers-reduced-motion: reduce) {
@@ -1503,6 +1550,10 @@ aside .vcard .icon {
 	font-size: 12px;
 	color: $font_color_darker;
 }
+.profile-edit-row {
+	text-align: center;
+	margin: 10px 0;
+}
 .profile-copy-link-row {
 	text-align: center;
 	margin: -4px 0 10px;
@@ -2142,6 +2193,19 @@ aside .panel-body {
 #profile-edit-links .preferences a {
 	/* Standard btn padding */
 	padding: 8px 16px
+}
+/* Two buttons beside the title do not fit on a phone: a row above it. */
+@media (max-width: 480px) {
+	#profile-page {
+		display: flex;
+		flex-direction: column;
+	}
+	#profile-page > #profile-edit-links {
+		order: -1;
+	}
+	#profile-page > #profile-edit-links .preferences {
+		position: static;
+	}
 }
 .shared_header {
 	margin-left: 0px;

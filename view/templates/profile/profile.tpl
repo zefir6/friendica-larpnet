@@ -17,7 +17,12 @@
 	<div id="profile-edit-links">
 		<ul class="nav nav-pills preferences">
 			<li>
-				<a class="btn btn-primary" type="button" id="profile-viewas-link" href="{{$viewas_link.url}}">
+				<a class="btn btn-primary" id="profile-edit-link" href="{{$edit_link.url}}">
+					<i class="ri ri-pencil-line" aria-hidden="true"></i>&nbsp;{{$edit_link.label}}
+				</a>
+			</li>
+			<li>
+				<a class="btn btn-default" type="button" id="profile-viewas-link" href="{{$viewas_link.url}}">
 					<i class="ri ri-eye-line" aria-hidden="true"></i>&nbsp;{{$viewas_link.label}}
 				</a>
 			</li>

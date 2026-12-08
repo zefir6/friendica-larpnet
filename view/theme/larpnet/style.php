@@ -165,6 +165,7 @@ $contentbg_transp = $contentbg_transp / 100;
 
 $options = [
 	'$nav_bg'                      => $nav_bg,
+	'$topbar_color'                => $topbar_color ?? $nav_bg, // scheme/dark.css only
 	'$nav_icon_color'              => $nav_icon_color,
 	'$nav_icon_hover_color'        => $nav_icon_hover_color,
 	'$link_color'                  => $link_color,

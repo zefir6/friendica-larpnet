@@ -13,6 +13,7 @@ use Friendica\Database\DBA;
 use Friendica\DI;
 use Friendica\Model\Attach;
 use Friendica\Model\User;
+use Friendica\Module\BaseProfile;
 use Friendica\Module\BaseSettings;
 use Friendica\Util\Strings;
 
@@ -90,7 +91,10 @@ class Attachments extends BaseSettings
 		}
 
 		$tpl = Renderer::getMarkupTemplate('settings/attachments.tpl');
-		return Renderer::replaceMacros($tpl, [
+		// larpnet: one of the pages behind the top bar's media entry
+		$tabs = BaseProfile::getTabsHTML('files', true, DI::userSession()->getLocalUserNickname(), false);
+
+		return $tabs . Renderer::replaceMacros($tpl, [
 			'$form_security_token' => self::getFormSecurityToken('settings_attachments'),
 			'$title'               => $this->t('Files'),
 			'$name'                => $this->t('Filename'),

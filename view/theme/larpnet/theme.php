@@ -131,12 +131,16 @@ function larpnet_nav_labels(array &$nav_info): void
 	if (!empty($nav_info['nav']['directory'])) {
 		$nav_info['nav']['directory'][4] = DI::l10n()->t(LARPNET_NAV_LABEL_DIRECTORY);
 	}
-	// Wall: your profile with your posts, first in the user menu.
-	if (DI::userSession()->getLocalUserId() && isset($nav_info['nav']['usermenu'])) {
-		array_unshift($nav_info['nav']['usermenu'], [
-			'profile/' . DI::userSession()->getLocalUserNickname(), DI::l10n()->t('Wall'), '',
-			DI::l10n()->t('Your profile and your posts'), 'ri-layout-masonry-line',
-		]);
+	// Your photos, posts with media and files (tabs: Module\BaseProfile).
+	if (DI::userSession()->getLocalUserId()) {
+		$nav_info['nav']['larpnet_media'] = ['profile/' . DI::userSession()->getLocalUserNickname() . '/photos', DI::l10n()->t('My media')];
+	}
+	// Your profile with your posts, right under your name in the user menu.
+	if (DI::userSession()->getLocalUserId()) {
+		$nav_info['nav']['larpnet_profile'] = [
+			'profile/' . DI::userSession()->getLocalUserNickname(), DI::l10n()->t('My profile'), '',
+			DI::l10n()->t('Your profile and your posts'),
+		];
 	}
 	// Posts you hid, with "Show again" (src/Module/LarpnetHiddenPosts.php).
 	if (DI::userSession()->getLocalUserId() && isset($nav_info['nav']['usermenu'])) {
@@ -431,10 +435,11 @@ function larpnet_scheme_nav_bg(string $scheme, string $scheme_accent): ?string
 		return null;
 	}
 
-	$nav_bg = null;
+	$nav_bg       = null;
+	$topbar_color = null;
 	include $file;
 
-	return $nav_bg;
+	return $topbar_color ?? $nav_bg;
 }
 
 function larpnet_app_banner_head(string &$b): void

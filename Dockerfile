@@ -305,6 +305,7 @@ COPY src/Module/Profile/Contacts.php               /usr/src/friendica/src/Module
 COPY src/Content/Widget/ContactBlock.php          /usr/src/friendica/src/Content/Widget/ContactBlock.php
 COPY src/Module/Contact.php                       /usr/src/friendica/src/Module/Contact.php
 COPY src/Module/BaseProfile.php                   /usr/src/friendica/src/Module/BaseProfile.php
+COPY src/Module/Settings/Attachments.php          /usr/src/friendica/src/Module/Settings/Attachments.php
 COPY src/Content/Conversation/PostTemplateBuilder.php /usr/src/friendica/src/Content/Conversation/PostTemplateBuilder.php
 COPY src/Module/Item/Compose.php                  /usr/src/friendica/src/Module/Item/Compose.php
 COPY src/Module/Item/Display.php                  /usr/src/friendica/src/Module/Item/Display.php
@@ -370,5 +371,6 @@ COPY src/Module/Api/Mastodon/LarpnetRegistration.php        /usr/src/friendica/s
 COPY src/Module/LarpnetRegisterVerify.php                   /usr/src/friendica/src/Module/LarpnetRegisterVerify.php
 COPY view/templates/larpnet_register_verify.tpl             /usr/src/friendica/view/templates/larpnet_register_verify.tpl
 COPY src/Module/Admin/Site.php                               /usr/src/friendica/src/Module/Admin/Site.php
+COPY view/templates/profile/profile.tpl                      /usr/src/friendica/view/templates/profile/profile.tpl
 COPY view/templates/item/compose.tpl                         /usr/src/friendica/view/templates/item/compose.tpl
 COPY view/templates/content/question.tpl                     /usr/src/friendica/view/templates/content/question.tpl

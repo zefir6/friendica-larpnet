@@ -514,6 +514,7 @@ class Profile
 			'$network_url'                 => $network_url,
 			'$network_icon'                => $network_icon,
 			'$profile_url'                 => $profile_url,
+			'$edit_profile'                => DI::l10n()->t('Edit profile'),
 			'$copy_link'                   => DI::l10n()->t('Copy profile link'),
 			'$copy_link_done'              => DI::l10n()->t('Copied'),
 		]);

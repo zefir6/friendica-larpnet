@@ -24,7 +24,13 @@
  * the server holding one-time keys signed by the old identity, so nobody
  * could start an encrypted session with that device.
  */
+import { isChatInView } from './notifications.js';
+import { askForSlot, whenInView } from './slotSharing.js';
+
 const SLOT_COUNT = 3;
+// Waiting for another chat's slot: how often to ask, and when to tell the user.
+const ASK_AGAIN_MS = 1500;
+const TELL_USER_MS = 3000;
 // How long a new page waits for slot 0 before taking another slot. A
 // Friendica navigation reloads the chat iframe, and the old page's lock is
 // only released once it has unloaded: then it is worth waiting. Otherwise
@@ -161,17 +167,14 @@ async function acquireSlot(userId, onWaiting) {
     }
   }
 
-  // Every slot is in use: wait for whichever frees up first.
-  onWaiting?.();
-  // A chat that only runs in the background somewhere gives way
-  // (view/theme/larpnet/js/matrix-chat-widget.js).
-  try {
-    const channel = new BroadcastChannel('lnc-chat-slots');
-    channel.postMessage('need-slot');
-    channel.close();
-  } catch (e) {
-    /* not supported: wait for a chat to be closed */
-  }
+  // Every slot is in use. Only a chat on screen queues for one: it can have
+  // the slot of a chat that isn't (slotSharing.js). Asked again now and then,
+  // as that one may be busy sending, or hidden only later.
+  await whenInView();
+  const ask = () => isChatInView() && askForSlot(userId);
+  ask();
+  const asking = setInterval(ask, ASK_AGAIN_MS);
+  const telling = setTimeout(() => onWaiting?.(() => askForSlot(userId, true)), TELL_USER_MS);
   const waiting = new AbortController();
   return new Promise((resolve) => {
     let won = false;
@@ -186,6 +189,8 @@ async function acquireSlot(userId, onWaiting) {
         }
         won = true;
         waiting.abort();
+        clearInterval(asking);
+        clearTimeout(telling);
         resolve({ slot, release: rel });
       });
     }
@@ -195,8 +200,8 @@ async function acquireSlot(userId, onWaiting) {
 /**
  * Claims a free device slot for `userId` in this browser and returns its
  * device ID. Keep the returned `release` for as long as the client runs
- * (the page unloading releases it anyway). `onWaiting` is called if every
- * slot is busy and this chat has to wait for one.
+ * (the page unloading releases it anyway). `onWaiting(takeOver)` is called if
+ * no chat out of view gives up its slot; takeOver() asks the others too.
  */
 export async function claimDevice(userId, onWaiting) {
   const { slot, release } = await acquireSlot(userId, onWaiting);

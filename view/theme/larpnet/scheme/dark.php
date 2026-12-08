@@ -17,27 +17,27 @@ require_once 'view/theme/larpnet/php/PHPColors/Color.php';
 
 $accentColor = new Color($scheme_accent);
 
-$menu_background_hover_color = '#' . $accentColor->darken(20);
-switch ($scheme_accent) {
-	default:
-		$link_color = '#' . $accentColor->lighten(25);
-}
-$nav_icon_color       = '#' . $accentColor->lighten(40);
-$nav_icon_hover_color = '#' . $accentColor->darken(20);
+// larpnet: as in the light scheme, surfaces are neutral and the accent is kept
+// for the top bar, buttons and links. The greys only lean towards the accent's
+// hue, a little cooler (purple's own looks brown this dark); upstream's darkened accent made the whole page one muddy colour.
+$accentHsl = $accentColor->getHsl();
+$grey      = fn (float $saturation, float $lightness): string => '#' . Color::hslToHex([
+	'H' => fmod($accentHsl['H'] + 330, 360),
+	'S' => $saturation,
+	'L' => $lightness,
+]);
 
-switch ($scheme_accent) {
-	case LARPNET_SCHEME_ACCENT_GREEN:
-	case LARPNET_SCHEME_ACCENT_RED:
-		$nav_bg           = '#' . $accentColor->darken(27);
-		$background_color = '#' . $accentColor->darken(29);
-		break;
-	default:
-		$nav_bg           = '#' . $accentColor->darken(30);
-		$background_color = '#' . $accentColor->darken(33);
-}
+$background_color = $grey(0.10, 0.07); // the page
+$nav_bg           = $grey(0.08, 0.12); // cards; the top bar has its own colour:
+$topbar_color     = '#' . $accentColor->darken(17);
+
+$menu_background_hover_color = '#' . $accentColor->darken(10); // the light scheme's top bar
+$link_color                  = '#' . $accentColor->lighten(22);
+$nav_icon_color              = '#ffffff';
+$nav_icon_hover_color        = $menu_background_hover_color;
 
 $contentbg_transp   = 4;
-$font_color         = '#e4e4e4';
-$font_color_darker  = '#dcdcdc';
-$font_color_lighter = '#555555';
+$font_color         = '#e4e2e6';
+$font_color_darker  = '#f1eff2';
+$font_color_lighter = '#8d8892';
 $background_image   = '';

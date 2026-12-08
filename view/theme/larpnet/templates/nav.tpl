@@ -93,14 +93,22 @@
 							</li>
 						{{/if}}
 
-						{{* larpnet: calendar, contacts and global are icons that grow their label on hover or
+						{{* larpnet: calendar, media, contacts and global are icons that grow their label on hover or
 						keyboard focus (.nav-expand in style.css). With all labels always on, the row was
 						too wide for the bar and its last entry wrapped out of sight. *}}
 						{{if $nav.calendar}}
 							<li class="nav-segment hidden-xs">
 								<a accesskey="e" id="nav-calendar-link" href="{{$nav.calendar.0}}"
-									aria-label="{{$nav.calendar.1}}" class="nav-menu nav-expand"><span class="nav-icon"><i
+									aria-label="{{$nav.calendar.1}}" class="nav-menu nav-expand {{$sel.calendar}}"><span class="nav-icon"><i
 										class="ri ri-lg ri-calendar-2-line ri-fw" aria-hidden="true"></i></span><span class="nav-menu-label">{{$nav.calendar.1}}</span></a>
+							</li>
+						{{/if}}
+
+						{{if $nav.larpnet_media}}
+							<li class="nav-segment hidden-xs">
+								<a id="nav-media-link" href="{{$nav.larpnet_media.0}}"
+									aria-label="{{$nav.larpnet_media.1}}" class="nav-menu nav-expand {{$sel.larpnet_media}}"><span class="nav-icon"><i
+										class="ri ri-lg ri-image-line ri-fw" aria-hidden="true"></i></span><span class="nav-menu-label">{{$nav.larpnet_media.1}}</span></a>
 							</li>
 						{{/if}}
 
@@ -218,6 +226,15 @@
 											<li id="nav-sitename" role="menuitem">{{$nav.sitename}}</li>
 											<li class="divider"><hr></li>
 										{{/if}}
+									{{/if}}
+									{{if $nav.larpnet_profile}}
+										<li>
+											<a role="menuitem" id="nav-menu-profile-link" href="{{$nav.larpnet_profile.0}}" title="{{$nav.larpnet_profile.3}}">
+												<i class="ri ri-user-3-line ri-fw" aria-hidden="true"></i>
+												{{$nav.larpnet_profile.1}}
+											</a>
+										</li>
+										<li class="divider"><hr></li>
 									{{/if}}
 									{{if $nav.usermenu}}
 										<li class="dropdown-header">Skróty</li>
@@ -408,6 +425,14 @@
 									style="max-width:15px; max-height:15px; min-width:15px; min-height:15px; width:15px; height:15px;">&nbsp;
 								{{$userinfo.name}}{{if $nav.remote}} ({{$nav.remote}}){{/if}}
 							</li>
+							{{if $nav.larpnet_profile}}
+								<li class="list-group-item">
+									<a role="menuitem" href="{{$nav.larpnet_profile.0}}" title="{{$nav.larpnet_profile.3}}">
+										<i class="ri ri-user-3-line" aria-hidden="true"></i>&nbsp;
+										{{$nav.larpnet_profile.1}}
+									</a>
+								</li>
+							{{/if}}
 							{{if $nav.usermenu}}
 								<li class="dropdown-header">Skróty</li>
 							{{/if}}

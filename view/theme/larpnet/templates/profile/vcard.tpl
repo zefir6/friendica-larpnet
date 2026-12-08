@@ -41,6 +41,15 @@
 			{{if $account_type}}<div class="account-type">({{$account_type}})</div>{{/if}}
 		</div>
 
+		{{* Set only on your own card, and not while you view it as somebody else *}}
+		{{if $change_profile_picture_text}}
+			<div class="profile-edit-row">
+				<a id="profile-card-edit-link" class="btn btn-default btn-sm" href="settings/profile">
+					<i class="ri ri-pencil-line" aria-hidden="true"></i> {{$edit_profile}}
+				</a>
+			</div>
+		{{/if}}
+
 		{{* Moved up here (was at the very bottom of the card) so the friend
 		    count is one of the first things seen on a profile -- Facebook
 		    surfaces this prominently near the top, this card used to bury

@@ -9,6 +9,7 @@ namespace Friendica\Module;
 
 use Friendica\BaseModule;
 use Friendica\Content\Feature;
+use Friendica\Content\Nav;
 use Friendica\Core\Renderer;
 use Friendica\DI;
 use Friendica\Event\ArrayFilterEvent;
@@ -29,6 +30,17 @@ class BaseProfile extends BaseModule
 	{
 		$baseProfileUrl = DI::baseUrl() . '/profile/' . $nickname;
 
+		// larpnet: on your own pages, media, calendar and contacts are separate
+		// top-bar entries, not parts of your profile. A visitor still finds all
+		// of somebody's pages in these tabs.
+		if ($is_owner && in_array($current, ['photos', 'media', 'files'])) {
+			return self::getOwnMediaTabsHTML($current, $baseProfileUrl);
+		}
+		if ($is_owner && in_array($current, ['calendar', 'contacts'])) {
+			Nav::setSelected($current);
+			return '';
+		}
+
 		$tabs = [
 			[
 				'label'     => DI::l10n()->t('Profile'),
@@ -46,35 +58,14 @@ class BaseProfile extends BaseModule
 				'id'        => 'status-tab',
 				'accesskey' => 'm',
 			],
-			[
-				'label'     => DI::l10n()->t('Photos'),
-				'url'       => $baseProfileUrl . '/photos',
-				'sel'       => $current == 'photos' ? 'active' : '',
-				'title'     => DI::l10n()->t('Photo Albums'),
-				'id'        => 'photo-tab',
-				'accesskey' => 'h',
-			],
-			[
-				'label'     => DI::l10n()->t('Media posts'),
-				'url'       => $baseProfileUrl . '/media',
-				'sel'       => $current == 'media' ? 'active' : '',
-				'title'     => DI::l10n()->t('Posts containing media'),
-				'id'        => 'media-tab',
-				'accesskey' => 'd',
-			],
 		];
 
-		// the calendar link for the full-featured events calendar
 		if ($is_owner) {
-			$tabs[] = [
-				'label'     => DI::l10n()->t('Calendar'),
-				'url'       => DI::baseUrl() . '/calendar',
-				'sel'       => $current == 'calendar' ? 'active' : '',
-				'title'     => DI::l10n()->t('Calendar'),
-				'id'        => 'calendar-tab',
-				'accesskey' => 'c',
-			];
+			// larpnet: a shortcut to the first of the media pages
+			$tabs[] = self::getMediaTabs($current, $baseProfileUrl)[0];
 		} else {
+			array_push($tabs, ...self::getMediaTabs($current, $baseProfileUrl));
+
 			$owner = User::getByNickname($nickname, ['uid']);
 			if (DI::userSession()->isAuthenticated() || $owner && Feature::isEnabled($owner['uid'], Feature::PUBLIC_CALENDAR)) {
 				$tabs[] = [
@@ -115,7 +106,7 @@ class BaseProfile extends BaseModule
 			];
 		}
 
-		if (!$hide_friends) {
+		if (!$is_owner && !$hide_friends) {
 			$tabs[] = [
 				'label'     => DI::l10n()->t('Contacts'),
 				'url'       => $baseProfileUrl . '/contacts',
@@ -128,7 +119,7 @@ class BaseProfile extends BaseModule
 
 		if (DI::session()->get('new_member') && $is_owner) {
 			$tabs[] = [
-				'label' => DI::l10n()->t('Tips for New Members'),
+				'label' => DI::l10n()->t('Tips'),
 				'url'   => DI::baseUrl() . '/newmember',
 				'sel'   => false,
 				'title' => DI::l10n()->t('Tips for New Members'),
@@ -147,5 +138,44 @@ class BaseProfile extends BaseModule
 		$tpl = Renderer::getMarkupTemplate('common_tabs.tpl');
 
 		return Renderer::replaceMacros($tpl, ['$tabs' => $hook_data['tabs'], '$more' => DI::l10n()->t('More')]);
+	}
+
+	private static function getMediaTabs(string $current, string $baseProfileUrl): array
+	{
+		return [
+			[
+				'label'     => DI::l10n()->t('Photos'),
+				'url'       => $baseProfileUrl . '/photos',
+				'sel'       => $current == 'photos' ? 'active' : '',
+				'title'     => DI::l10n()->t('Photo Albums'),
+				'id'        => 'photo-tab',
+				'accesskey' => 'h',
+			],
+			[
+				'label'     => DI::l10n()->t('Media posts'),
+				'url'       => $baseProfileUrl . '/media',
+				'sel'       => $current == 'media' ? 'active' : '',
+				'title'     => DI::l10n()->t('Posts containing media'),
+				'id'        => 'media-tab',
+				'accesskey' => 'd',
+			],
+		];
+	}
+
+	/** larpnet: the tabs behind the top bar's media entry */
+	private static function getOwnMediaTabsHTML(string $current, string $baseProfileUrl): string
+	{
+		Nav::setSelected('larpnet_media');
+
+		$tabs   = self::getMediaTabs($current, $baseProfileUrl);
+		$tabs[] = [
+			'label' => DI::l10n()->t('Files'),
+			'url'   => DI::baseUrl() . '/settings/attachments',
+			'sel'   => $current == 'files' ? 'active' : '',
+			'title' => DI::l10n()->t('My uploaded files'),
+			'id'    => 'files-tab',
+		];
+
+		return Renderer::replaceMacros(Renderer::getMarkupTemplate('common_tabs.tpl'), ['$tabs' => $tabs, '$more' => DI::l10n()->t('More')]);
 	}
 }

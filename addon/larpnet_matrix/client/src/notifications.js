@@ -107,6 +107,11 @@ export function isChatActive() {
   return isPanelOpen() && document.visibilityState === 'visible' && tabHasFocus();
 }
 
+/** On screen, whether or not the user is in this window right now. */
+export function isChatInView() {
+  return isPanelOpen() && document.visibilityState === 'visible';
+}
+
 // Read from the widget's own DOM (same origin) rather than kept from its
 // 'larpnet-chat-panel' messages: the one sent on the iframe's load event
 // can arrive before this module has registered its listener, and the chat
