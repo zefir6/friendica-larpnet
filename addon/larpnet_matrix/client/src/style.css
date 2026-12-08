@@ -1312,6 +1312,34 @@ a.lnc-room-info-member-link:hover .lnc-room-info-member-name {
   color: #ffffff;
 }
 
+.lnc-message-mine .lnc-message-body {
+  transition: opacity 0.2s;
+}
+
+/* Only a send that takes noticeably long looks unfinished. */
+.lnc-message-sending .lnc-message-body {
+  opacity: 0.55;
+  transition-delay: 1s;
+}
+
+.lnc-message-not-sent {
+  margin-top: 2px;
+  color: var(--lnc-danger);
+  font-size: 0.8em;
+}
+
+.lnc-message-not-sent button {
+  margin-left: 6px;
+  padding: 4px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
 .lnc-composer-wrap {
   position: relative;
   flex: 0 0 auto;

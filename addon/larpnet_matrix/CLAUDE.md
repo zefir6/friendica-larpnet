@@ -915,3 +915,11 @@ another tab had a chat open.
   `lnc-chat-background`), in the visible tab. It stops after 20 s hidden, or
   when a chat waiting for a slot asks (BroadcastChannel `lnc-chat-slots`).
   Hovering over the bubble also starts it.
+
+## Sending doesn't block the message box (2026-12)
+
+All messages go through `client/src/outbox.js` `sendInOrder()`: shown at once
+as a stand-in event, then device check (`sessionFreshness.js`), encryption and
+request in the background, one at a time per room. Don't call
+`client.sendMessage()` directly: it would skip the check or overtake the queue.
+A failed message stays in the timeline as "Nie wysłano" with Ponów/Usuń.
