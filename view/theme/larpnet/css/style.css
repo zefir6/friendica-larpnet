@@ -4942,32 +4942,95 @@ img.intro-photo,
 	color: var(--primary, #833c89);
 	box-shadow: 0 1px 6px rgba(0, 0, 0, 0.15);
 }
-/* larpnet: the apps' "allow this app" page (oauth_authorize.tpl). */
-.larpnet-oauth-card {
-	max-width: 420px;
-	margin: 40px auto;
-	border-radius: 12px;
-	box-shadow: 0 2px 16px rgba(0, 0, 0, 0.12);
+/* larpnet: the "allow this app" page (oauth_authorize.tpl): one question, so
+ * without the site's bars, and on phones the whole screen. */
+body.mod-oauth #topbar-first,
+body.mod-oauth #topbar-second,
+body.mod-oauth > header,
+body.mod-oauth #back-to-top {
+	display: none !important;
 }
-.larpnet-oauth-card .panel-body {
-	padding: 28px 24px;
+body.mod-oauth {
+	padding-top: 0 !important;
+}
+.larpnet-oauth-card {
+	max-width: 440px;
+	margin: 8vh auto 24px;
+	padding: 32px 24px;
+	border-radius: 16px;
+	background: #fff;
+	color: #333;
+	box-shadow: 0 2px 16px rgba(0, 0, 0, 0.12);
+	text-align: center;
 }
 .larpnet-oauth-icon {
 	width: 72px;
 	height: 72px;
 	border-radius: 16px;
-	margin-bottom: 12px;
 }
-.larpnet-oauth-card h2 {
-	margin-top: 0;
-	font-size: 22px;
+.larpnet-oauth-card h1 {
+	margin: 16px 0;
+	color: inherit;
+	font-size: 24px;
+	font-weight: 700;
 }
-.larpnet-oauth-app {
-	font-size: 17px;
+.larpnet-oauth-who {
+	margin: 0 0 20px;
+	border: 1px solid rgba(0, 0, 0, 0.12);
+	border-radius: 10px;
+	font-size: 16px;
+	text-align: left;
 }
-.larpnet-oauth-card .btn-lg {
-	margin-top: 16px;
-	border-radius: 999px;
+.larpnet-oauth-who > div {
+	display: flex;
+	justify-content: space-between;
+	gap: 16px;
+	padding: 10px 14px;
+}
+.larpnet-oauth-who > div + div {
+	border-top: 1px solid rgba(0, 0, 0, 0.12);
+}
+.larpnet-oauth-who dt {
+	flex: none;
+	font-weight: 400;
+}
+.larpnet-oauth-who dd {
+	min-width: 0;
+	font-weight: 700;
+	overflow-wrap: anywhere;
+	text-align: right;
+}
+.larpnet-oauth-card button.larpnet-oauth-allow {
+	width: 100%;
+	min-height: 60px;
+	padding: 12px 16px;
+	border: 0;
+	border-radius: 14px;
+	background: #218739;
+	color: #fff;
+	font-size: 20px;
+	font-weight: 700;
+	box-shadow: 0 3px 10px rgba(0, 0, 0, 0.25);
+}
+.larpnet-oauth-card button.larpnet-oauth-allow:hover,
+.larpnet-oauth-card button.larpnet-oauth-allow:focus {
+	background: #1a6d2e;
+}
+.larpnet-oauth-after {
+	margin: 12px 0 24px;
+	font-size: 16px;
+}
+.larpnet-oauth-note {
+	margin: 0;
+	font-size: 14px;
+	opacity: 0.75;
+}
+@media (max-width: 767px) {
+	.larpnet-oauth-card {
+		max-width: none;
+		margin: 12px 0;
+		padding: 24px 18px;
+	}
 }
 /* larpnet: likes are hearts (tester feedback 2026-12); a liked post's heart is filled red. */
 .button-likes.active .ri-heart-line::before {

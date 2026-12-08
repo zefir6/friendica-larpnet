@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, useCallback } from 'preact/hooks';
 import {
   loginAndStart,
   dmTargetMxid,
+  knownDirectRoomId,
   findOrCreateDirectRoom,
   createGroupRoom,
   roomAvatarMxc,
@@ -62,6 +63,8 @@ export function App({ config }) {
   const [recoveryKeyCache, setRecoveryKeyCache] = useState(null);
   const [status, setStatus] = useState('loading'); // loading | waiting-slot | ready | error
   const [error, setError] = useState(null);
+  // False while showing the local copy from the last visit.
+  const [isLive, setIsLive] = useState(false);
   const [selectedRoomId, setSelectedRoomId] = useState(null);
   // null | 'new_chat' | 'add_member' -- which purpose the ContactPicker
   // overlay is open for, so the same picker component can drive either
@@ -186,7 +189,7 @@ export function App({ config }) {
     let cancelled = false;
     (async () => {
       try {
-        const { client: c, recoveryKeyCache: rkc } = await loginAndStart(config, {
+        const { client: c, recoveryKeyCache: rkc, live } = await loginAndStart(config, {
           onWaiting: () => !cancelled && setStatus('waiting-slot'),
         });
         if (cancelled) {
@@ -219,6 +222,36 @@ export function App({ config }) {
         setClient(c);
         setRecoveryKeyCache(rkc);
         setStatus('ready');
+
+        // ?room= from a chat notification's click URL. Only a room this
+        // account is actually in; anything else just shows the list.
+        // ?dm= opens at once too if we already know the conversation.
+        const openRequestedRoom = () => {
+          if (config.room && c.getRoom(config.room)?.getMyMembership() === 'join') {
+            setSelectedRoomId(config.room);
+            setRoomListCollapsed(singlePane);
+            return true;
+          }
+          return false;
+        };
+        const roomOpened = openRequestedRoom();
+        const targetMxid = dmTargetMxid(config);
+        const knownDmRoomId = targetMxid ? knownDirectRoomId(c, targetMxid) : null;
+        if (knownDmRoomId) {
+          setSelectedRoomId(knownDmRoomId);
+          setRoomListCollapsed(singlePane);
+        }
+
+        // Up to here this may be the local copy from the last visit. What
+        // follows joins, merges and creates rooms: only once it's current.
+        await live;
+        if (cancelled) {
+          return;
+        }
+        setIsLive(true);
+        if (!roomOpened) {
+          openRequestedRoom();
+        }
 
         // Before consolidation: a pending invite only becomes a real (joined)
         // room once accepted, and consolidation should see it as one.
@@ -273,17 +306,10 @@ export function App({ config }) {
           window.parent.postMessage({ type: 'larpnet-chat-ready' }, location.origin);
         }
 
-        // ?room= from a chat notification's click URL. Only a room this
-        // account is actually in; anything else just shows the list.
-        if (config.room && c.getRoom(config.room)?.getMyMembership() === 'join') {
-          setSelectedRoomId(config.room);
-          setRoomListCollapsed(singlePane);
-        }
-
-        const targetMxid = dmTargetMxid(config);
         if (targetMxid) {
           const roomId = await findOrCreateDirectRoom(c, targetMxid);
-          if (!cancelled) {
+          // Already open since the start: leave the user where they are now.
+          if (!cancelled && roomId !== knownDmRoomId) {
             setSelectedRoomId(roomId);
             // Same rule as selectRoom() below -- full page keeps the list
             // docked. (singlePane is this first render's value; the mount
@@ -317,7 +343,7 @@ export function App({ config }) {
   // roomBeingRead()), and counts again once the panel closes, the tab
   // loses focus or the user scrolls up.
   const reading = roomBeingRead();
-  const unreadTotal = client ? unreadRoomCount(client.getRooms().filter((r) => r.roomId !== reading)) : null;
+  const unreadTotal = client && isLive ? unreadRoomCount(client.getRooms().filter((r) => r.roomId !== reading)) : null;
   useEffect(() => onChatActivityChange(bump), [bump]);
   useEffect(() => {
     if (unreadTotal !== null) {
@@ -326,7 +352,7 @@ export function App({ config }) {
   }, [unreadTotal]);
 
   if (status === 'loading') {
-    return <div class="lnc-status">Logowanie do czatu…</div>;
+    return <div class="lnc-status">Otwieranie czatu…</div>;
   }
   if (status === 'waiting-slot') {
     return (
