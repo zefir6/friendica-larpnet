@@ -754,10 +754,16 @@ export function isDirectRoom(client, roomId) {
   return Object.values(direct).some((ids) => Array.isArray(ids) && ids.includes(roomId));
 }
 
-// One line for an m.room.member event in the conversation log ("Ania zaprasza
-// Kubę"), or null when nothing about membership changed (a new name or photo
+// One line for an m.room.member event in the conversation log ("Ania dodaje:
+// Kuba"), or null when nothing about membership changed (a new name or photo
 // is also an m.room.member join). Present tense, so no he/she verb forms.
 // `nameOf(userId)` resolves display names.
+//
+// People on the same server are added, not invited: the homeserver accepts the
+// invite for them at once (Synapse `auto_accept_invites`, with
+// autoJoinLocalInvites() above as the fallback). So an invite between them
+// reads "dodaje" and the join that follows says nothing new. Someone from
+// another server still gets a real invite they can decline.
 export function membershipNotice(ev, nameOf) {
   if (ev.getType() !== 'm.room.member') {
     return null;
@@ -767,19 +773,24 @@ export function membershipNotice(ev, nameOf) {
   const target = nameOf(ev.getStateKey());
   const actor = nameOf(ev.getSender());
   const self = ev.getSender() === ev.getStateKey();
+  const serverOf = (mxid) => (mxid || '').slice((mxid || '').indexOf(':') + 1);
+  // Who sent the invite this event answers; Synapse puts it in `unsigned`.
+  const inviter = now === 'invite' ? ev.getSender() : ev.getUnsigned()?.prev_sender || ev.getSender();
+  const added = serverOf(inviter) === serverOf(ev.getStateKey());
+  const wasInvited = before === 'invite' && !added;
   if (now === before && now !== 'invite') {
     return null;
   }
   switch (now) {
     case 'invite':
-      return before === 'invite' ? null : actor + ' zaprasza: ' + target;
+      return before === 'invite' ? null : actor + (added ? ' dodaje: ' : ' zaprasza: ') + target;
     case 'join':
-      return target + ' dołącza do rozmowy';
+      return before === 'invite' && added ? null : target + ' dołącza do rozmowy';
     case 'leave':
       if (self) {
-        return before === 'invite' ? target + ' odrzuca zaproszenie' : target + ' opuszcza rozmowę';
+        return wasInvited ? target + ' odrzuca zaproszenie' : target + ' opuszcza rozmowę';
       }
-      return before === 'invite' ? actor + ' cofa zaproszenie: ' + target : actor + ' usuwa z rozmowy: ' + target;
+      return wasInvited ? actor + ' cofa zaproszenie: ' + target : actor + ' usuwa z rozmowy: ' + target;
     case 'ban':
       return actor + ' blokuje: ' + target;
     default:
