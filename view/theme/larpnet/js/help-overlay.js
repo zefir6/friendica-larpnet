@@ -3,14 +3,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 /**
- * Help overlay: numbers every known part of the current page and describes
- * each one in a list, with an arrow from the highlighted description to its
- * element. Opened by any [data-larpnet-help] button (nav.tpl),
- * closed by the same button, the X, Esc or a click on the dimmed page.
+ * Help overlay: labels floating all over the current page, each with a
+ * straight arrow to the element it describes. Opened by any
+ * [data-larpnet-help] button (nav.tpl), closed by "Close", Esc or a click on
+ * the dimmed page.
  *
  * Texts and selectors come from window.LarpnetHelp (php/help.php). Nothing is
- * changed in the page itself: the marks are boxes drawn in the overlay over
- * the elements' positions, and follow them on scroll and resize.
+ * changed in the page itself. The labels describe what is on the screen; after
+ * scrolling or resizing they are laid out again.
  */
 (function () {
 	"use strict";
@@ -20,13 +20,28 @@
 		return;
 	}
 
+	const MARGIN = 6; // free space around labels and the screen's edge
+	const MIN_ARROW = 22;
+	const GRID = 8;
+	const MAX_PLACES = 2500; // per label, nearest first
+	const TIME_LIMIT = 300; // ms of looking for a better layout
+	const START_TOLERANCE = 500;
+	const SAMPLE = 20; // the search tries one in so many places at a time
+	// What a label's place costs, next to the arrow's length in pixels.
+	const COST_ARROW_OVER_LABEL = 1500;
+	const COST_ARROWS_CROSS = 500;
+	const COST_ARROW_OVER_TARGET = 300;
+	const COST_NO_PLACE = 5000;
+
 	let overlay = null;
-	let panel = null;
-	let arrow = null;
-	let entries = []; // {target, mark, item, fixed}
+	let layer = null; // marks, arrows and labels of the current layout
+	let bar = null;
+	let entries = []; // {target, anchor, title, description, mark, label, arrow, size, places, place}
 	let active = null;
 	let opener = null;
-	let frame = 0;
+	let relayoutTimer = 0;
+
+	// --- DOM helpers ------------------------------------------------------
 
 	function el(tag, className, text) {
 		const node = document.createElement(tag);
@@ -47,35 +62,11 @@
 		return node;
 	}
 
-	function clamp(value, min, max) {
-		return Math.max(min, Math.min(max, value));
-	}
-
 	function isShown(node) {
 		const rect = node.getBoundingClientRect();
 		// Off-canvas menus sit beside the screen, at full size.
 		return rect.width > 2 && rect.height > 2 && rect.right > 0 && rect.left < window.innerWidth
 			&& getComputedStyle(node).visibility !== "hidden";
-	}
-
-	function firstShown(root, selector) {
-		return Array.from(root.querySelectorAll(selector)).find(isShown) || null;
-	}
-
-	function topbarBottom() {
-		return ["topbar-first", "topbar-second"].reduce(function (bottom, id) {
-			const bar = document.getElementById(id);
-			return bar && isShown(bar) ? Math.max(bottom, bar.getBoundingClientRect().bottom) : bottom;
-		}, 0);
-	}
-
-	// The post to explain: the first one whose buttons are still below the top bars.
-	function findPost(selector) {
-		const top = topbarBottom();
-		return Array.from(document.querySelectorAll(selector)).find(function (post) {
-			const actions = firstShown(post, ".wall-item-actions");
-			return actions && actions.getBoundingClientRect().top > top;
-		}) || null;
 	}
 
 	function isFixed(node) {
@@ -87,264 +78,411 @@
 		return false;
 	}
 
-	// Number the elements the way they are read: row by row, left to right.
-	function byPosition(a, b) {
-		const rectA = a.target.getBoundingClientRect();
-		const rectB = b.target.getBoundingClientRect();
-		const row = function (rect) {
-			return Math.floor((rect.top + rect.bottom) / 2 / 50);
+	function topbarBottom() {
+		return ["topbar-first", "topbar-second"].reduce(function (bottom, id) {
+			const node = document.getElementById(id);
+			return node && isShown(node) ? Math.max(bottom, node.getBoundingClientRect().bottom) : bottom;
+		}, 0);
+	}
+
+	// --- Geometry: boxes are {left, top, right, bottom}, lines [x1, y1, x2, y2]
+
+	function boxAt(x, y, size) {
+		return { left: x, top: y, right: x + size.width, bottom: y + size.height };
+	}
+
+	function boxesOverlap(a, b, margin) {
+		return a.left < b.right + margin && a.right > b.left - margin
+			&& a.top < b.bottom + margin && a.bottom > b.top - margin;
+	}
+
+	function side(line, x, y) {
+		return (line[2] - line[0]) * (y - line[1]) - (line[3] - line[1]) * (x - line[0]);
+	}
+
+	function linesCross(a, b) {
+		return side(a, b[0], b[1]) * side(a, b[2], b[3]) < 0
+			&& side(b, a[0], a[1]) * side(b, a[2], a[3]) < 0;
+	}
+
+	// Does the line run through the box? Runs millions of times per layout.
+	function lineHitsBox(line, box) {
+		const x1 = line[0];
+		const y1 = line[1];
+		const x2 = line[2];
+		const y2 = line[3];
+		if ((x1 <= box.left && x2 <= box.left) || (x1 >= box.right && x2 >= box.right)
+			|| (y1 <= box.top && y2 <= box.top) || (y1 >= box.bottom && y2 >= box.bottom)) {
+			return false;
+		}
+		// Not beside the box: it misses only with all four corners on one side.
+		const a = side(line, box.left, box.top);
+		const b = side(line, box.right, box.top);
+		const c = side(line, box.left, box.bottom);
+		const d = side(line, box.right, box.bottom);
+		return !((a > 0 && b > 0 && c > 0 && d > 0) || (a < 0 && b < 0 && c < 0 && d < 0));
+	}
+
+	// How far along the line (0..1) it leaves a box that its start is in.
+	function exitPoint(x1, y1, x2, y2, box) {
+		const dx = x2 - x1;
+		const dy = y2 - y1;
+		const tx = dx > 0 ? (box.right - x1) / dx : dx < 0 ? (box.left - x1) / dx : Infinity;
+		const ty = dy > 0 ? (box.bottom - y1) / dy : dy < 0 ? (box.top - y1) / dy : Infinity;
+		return Math.min(tx, ty);
+	}
+
+	// Ends of the arrow along one axis: the same where label and element face
+	// each other, otherwise the two nearest. Kept off the corners, and on small
+	// elements in the middle.
+	function arrowEnds(labelFrom, labelTo, anchorFrom, anchorTo) {
+		const l = Math.min(12, (labelTo - labelFrom) / 2);
+		const a = Math.min(24, (anchorTo - anchorFrom) / 2);
+		const from = Math.max(labelFrom + l, anchorFrom + a);
+		const to = Math.min(labelTo - l, anchorTo - a);
+		if (from <= to) {
+			return [(from + to) / 2, (from + to) / 2];
+		}
+		return labelTo - l < anchorFrom + a ? [labelTo - l, anchorFrom + a] : [labelFrom + l, anchorTo - a];
+	}
+
+	/** The straight line from the label's edge to the element's edge. */
+	function arrowLine(label, anchor) {
+		const x = arrowEnds(label.left, label.right, anchor.left, anchor.right);
+		const y = arrowEnds(label.top, label.bottom, anchor.top, anchor.bottom);
+		const dx = x[1] - x[0];
+		const dy = y[1] - y[0];
+		const from = exitPoint(x[0], y[0], x[1], y[1], label);
+		const to = 1 - exitPoint(x[1], y[1], x[0], y[0], anchor);
+		if (!(to > from)) {
+			return null;
+		}
+		return [x[0] + dx * from, y[0] + dy * from, x[0] + dx * to, y[0] + dy * to];
+	}
+
+	// --- What to describe -------------------------------------------------
+
+	/**
+	 * The box an element takes on the screen, or null when it is out of view.
+	 * Of a big element (a box in the side column, a whole list) only its top left
+	 * corner, where the heading is, counts: labels may float over the rest of it.
+	 */
+	function visibleBox(node, top) {
+		const rect = node.getBoundingClientRect();
+		const box = {
+			left: Math.max(rect.left, 0),
+			top: Math.max(rect.top, isFixed(node) ? 0 : top),
+			right: Math.min(rect.right, window.innerWidth),
+			bottom: Math.min(rect.bottom, window.innerHeight),
 		};
-		return row(rectA) - row(rectB) || rectA.left - rectB.left || rectA.top - rectB.top;
+		if (box.right - box.left < 8 || box.bottom - box.top < Math.min(14, rect.height)) {
+			return null;
+		}
+		if (rect.width > 200 && !node.closest("#topbar-first")) {
+			box.right = Math.min(box.right, box.left + 175);
+			box.bottom = Math.min(box.bottom, box.top + 47);
+		}
+		return box;
 	}
 
-	function pageIsDark() {
-		const rgb = (getComputedStyle(document.body).color.match(/[\d.]+/g) || []).map(Number);
-		return rgb.length >= 3 && (rgb[0] + rgb[1] + rgb[2]) / 3 > 140;
+	// The post to explain: the first one whose buttons are on the screen.
+	function findPost(selector, top) {
+		return Array.from(document.querySelectorAll(selector)).find(function (post) {
+			const actions = Array.from(post.querySelectorAll(".wall-item-actions")).find(isShown);
+			if (!actions) {
+				return false;
+			}
+			const rect = actions.getBoundingClientRect();
+			return rect.top > top && rect.bottom < window.innerHeight;
+		}) || null;
 	}
 
-	function buildArrow() {
-		const svg = svgEl("svg", { id: "larpnet-help-arrow", "aria-hidden": "true" });
-		const marker = svgEl("marker", {
-			id: "larpnet-help-arrowhead", viewBox: "0 0 10 10", refX: 8, refY: 5,
-			markerWidth: 14, markerHeight: 14, markerUnits: "userSpaceOnUse", orient: "auto",
+	function collect() {
+		const top = topbarBottom();
+		const found = [];
+		cfg.groups.forEach(function (group) {
+			const root = group.within ? findPost(group.within, top) : document;
+			if (!root) {
+				return;
+			}
+			group.items.forEach(function (item) {
+				const target = Array.from(root.querySelectorAll(item[0])).find(isShown);
+				const anchor = target && visibleBox(target, top);
+				if (anchor) {
+					found.push({ target: target, anchor: anchor, title: item[1], description: item[2], place: null });
+				}
+			});
 		});
-		marker.appendChild(svgEl("path", { d: "M0 0 L10 5 L0 10 z" }));
-		svg.appendChild(marker);
-		// A dark line under the bright one keeps it readable on any page.
-		svg.appendChild(svgEl("path", { class: "larpnet-help-arrow-edge" }));
-		svg.appendChild(svgEl("path", { class: "larpnet-help-arrow-line", "marker-end": "url(#larpnet-help-arrowhead)" }));
-		return svg;
+		return found;
+	}
+
+	// --- Layout -----------------------------------------------------------
+
+	/** Every place for one label that is clear of the elements, cheapest first. */
+	function listPlaces(entry, obstacles) {
+		const maxX = window.innerWidth - entry.size.width - MARGIN;
+		const maxY = window.innerHeight - entry.size.height - MARGIN;
+		const places = [];
+		for (let y = MARGIN; y <= maxY; y += GRID) {
+			for (let x = MARGIN; x <= maxX; x += GRID) {
+				const box = boxAt(x, y, entry.size);
+				if (obstacles.some((obstacle) => boxesOverlap(box, obstacle, MARGIN))) {
+					continue;
+				}
+				const line = arrowLine(box, entry.anchor);
+				const length = line ? Math.hypot(line[2] - line[0], line[3] - line[1]) : 0;
+				if (length >= MIN_ARROW) {
+					places.push({ box: box, line: line, cost: length });
+				}
+			}
+		}
+		places.forEach(function (place) {
+			obstacles.forEach(function (obstacle) {
+				if (obstacle !== entry.anchor && lineHitsBox(place.line, obstacle)) {
+					place.cost += COST_ARROW_OVER_TARGET;
+				}
+			});
+		});
+		return places.sort((a, b) => a.cost - b.cost).slice(0, MAX_PLACES);
+	}
+
+	// What two labels cost each other; Infinity when they overlap.
+	function conflict(a, b) {
+		if (boxesOverlap(a.box, b.box, MARGIN)) {
+			return Infinity;
+		}
+		return (lineHitsBox(a.line, b.box) || lineHitsBox(b.line, a.box) ? COST_ARROW_OVER_LABEL : 0)
+			+ (linesCross(a.line, b.line) ? COST_ARROWS_CROSS : 0);
 	}
 
 	/**
-	 * Where the arrow runs: start on the panel's edge, end beside the mark, and
-	 * the direction (unit vector) in which it leaves and arrives. Null when the
-	 * element is off screen or under the panel.
+	 * Puts the label in its cheapest place, with the others where they are.
+	 * Looks at every step-th place only, from the given one on.
 	 */
-	function arrowRoute(entry) {
-		if (entry.mark.hidden) {
-			return null;
-		}
-		const gap = 5;
-		const box = entry.mark.getBoundingClientRect();
-		const badge = entry.mark.firstChild.getBoundingClientRect();
-		const from = panel.getBoundingClientRect();
-		const centerX = (box.left + box.right) / 2;
-		const centerY = (box.top + box.bottom) / 2;
-		const below = Math.max(box.bottom, badge.bottom) + gap;
-		if (box.bottom <= 0 || box.top >= window.innerHeight) {
-			return null;
-		}
-
-		// Straight above or below the panel (always so for the phones' sheet).
-		if (box.right > from.left && box.left < from.right) {
-			const x = clamp(centerX, from.left + 16, from.right - 16);
-			if (below < from.top) {
-				return { start: [x, from.top], out: [0, -1], end: [centerX, below], into: [0, -1] };
+	function settle(entry, first, step) {
+		const placed = entries.filter((other) => other !== entry && other.place).map((other) => other.place);
+		let bestCost = Infinity;
+		entry.place = null;
+		for (let at = first; at < entry.places.length; at += step) {
+			const place = entry.places[at];
+			if (place.cost >= bestCost) {
+				break;
 			}
-			if (box.top - gap > from.bottom) {
-				return { start: [x, from.bottom], out: [0, 1], end: [centerX, box.top - gap], into: [0, 1] };
+			let cost = place.cost;
+			for (let i = 0; i < placed.length && cost < bestCost; i++) {
+				cost += conflict(place, placed[i]);
 			}
-			return null;
+			if (cost < bestCost) {
+				bestCost = cost;
+				entry.place = place;
+			}
 		}
-
-		// Beside it: leave next to the description, or the list's edge when it is scrolled away.
-		const list = panel.querySelector(".larpnet-help-list").getBoundingClientRect();
-		const item = entry.item.getBoundingClientRect();
-		const y = clamp((item.top + item.bottom) / 2, list.top + 10, list.bottom - 10);
-		const toLeft = box.right <= from.left;
-		const route = { start: [toLeft ? from.left : from.right, y], out: [toLeft ? -1 : 1, 0] };
-		const isWide = box.width > 150 && !entry.fixed;
-		if (!isWide && y > below + 30) {
-			route.end = [centerX, below];
-			route.into = [0, -1];
-		} else if (!isWide && y < box.top - 30) {
-			route.end = [centerX, box.top - gap];
-			route.into = [0, 1];
-		} else {
-			route.end = [toLeft ? box.right + gap : box.left - gap, centerY];
-			route.into = route.out;
-		}
-		return route;
 	}
 
-	function drawArrow() {
-		const route = active && arrowRoute(active);
-		arrow.classList.toggle("is-shown", !!route);
-		if (!route) {
+	function settleFully(entry) {
+		settle(entry, 0, 1);
+	}
+
+	// What the given labels cost, with each other and with all the rest.
+	function costOf(group) {
+		let cost = 0;
+		group.forEach(function (entry, i) {
+			if (!entry.place) {
+				cost += COST_NO_PLACE;
+				return;
+			}
+			cost += entry.place.cost;
+			entries.forEach(function (other) {
+				const at = group.indexOf(other);
+				if (other.place && other !== entry && (at === -1 || at > i)) {
+					cost += conflict(entry.place, other.place);
+				}
+			});
+		});
+		return cost;
+	}
+
+	/**
+	 * Simulated annealing: moves a label to one of its better places, lets the
+	 * labels it disturbs settle again, and keeps the result if the whole got
+	 * better -- or, early on, not much worse, so as not to get stuck.
+	 */
+	function improve(timeLimit) {
+		const start = performance.now();
+		let seed = 1; // not Math.random(): the same page should look much the same each time
+		function random() {
+			seed = (seed * 16807) % 2147483647;
+			return seed / 2147483647;
+		}
+		for (;;) {
+			const progress = (performance.now() - start) / timeLimit;
+			if (progress >= 1) {
+				break;
+			}
+			const tolerance = START_TOLERANCE * Math.pow(1 - progress, 2);
+			const entry = entries[Math.floor(random() * entries.length)];
+			const place = entry.places[Math.floor(Math.pow(random(), 3) * entry.places.length)];
+			if (!place) {
+				continue;
+			}
+			const group = [entry].concat(entries.filter(function (other) {
+				return other !== entry && (!other.place || conflict(place, other.place) > 0);
+			}));
+			if (group.length > 7) {
+				continue;
+			}
+			const placesBefore = group.map((member) => member.place);
+			const costBefore = costOf(group);
+			group.forEach(function (member) {
+				member.place = null;
+			});
+			entry.place = place;
+			group.slice(1).sort(() => random() - 0.5).forEach(function (member) {
+				settle(member, Math.floor(random() * SAMPLE), SAMPLE);
+			});
+			if (costOf(group) > costBefore + tolerance * random()) {
+				group.forEach(function (member, i) {
+					member.place = placesBefore[i];
+				});
+			}
+		}
+		for (let round = 0; round < 3; round++) {
+			entries.forEach(settleFully);
+		}
+	}
+
+	/**
+	 * Finds a place for every label. One that fits nowhere without an arrow
+	 * running over a label shrinks to its title; pointing at it shows the rest.
+	 */
+	function arrange() {
+		if (!entries.length) {
 			return;
 		}
-		const start = route.start;
-		const end = route.end;
-		const bend = Math.min(160, Math.hypot(end[0] - start[0], end[1] - start[1]) / 2);
-		const d = "M" + start.join(" ")
-			+ " C" + (start[0] + route.out[0] * bend) + " " + (start[1] + route.out[1] * bend)
-			+ " " + (end[0] - route.into[0] * bend) + " " + (end[1] - route.into[1] * bend)
-			+ " " + end.join(" ");
-		arrow.querySelectorAll(":scope > path").forEach(function (path) {
-			path.setAttribute("d", d);
-		});
-	}
-
-	function place() {
-		frame = 0;
-		if (!overlay) {
-			return;
+		const obstacles = entries.map((entry) => entry.anchor);
+		// A plain box: reading a DOMRect's sides this often takes a second.
+		const barRect = bar.getBoundingClientRect();
+		obstacles.push({ left: barRect.left, top: barRect.top, right: barRect.right, bottom: barRect.bottom });
+		function prepare(entry) {
+			entry.size = { width: entry.label.offsetWidth, height: entry.label.offsetHeight };
+			entry.places = listPlaces(entry, obstacles);
+			entry.place = null;
 		}
-		const top = topbarBottom();
-		entries.forEach(function (entry) {
-			const rect = entry.target.getBoundingClientRect();
-			const covered = !entry.fixed && rect.top < top;
-			const clippedTop = covered ? top : rect.top;
-			const height = rect.bottom - clippedTop;
-			entry.mark.hidden = rect.width <= 2 || height < 8;
-			entry.mark.style.left = rect.left + "px";
-			entry.mark.style.top = clippedTop + "px";
-			entry.mark.style.width = rect.width + "px";
-			entry.mark.style.height = height + "px";
-			entry.mark.classList.toggle("is-large", rect.height > 70);
-			entry.mark.classList.toggle("is-small", rect.height < 34);
-		});
-		drawArrow();
-	}
+		entries.forEach(prepare);
+		entries.forEach(settleFully);
+		improve(TIME_LIMIT);
 
-	function schedulePlace() {
-		if (!frame) {
-			frame = requestAnimationFrame(place);
+		for (let attempt = 0; attempt < 3; attempt++) {
+			const misfits = entries.filter(function (entry, i) {
+				return !entry.compact && (!entry.place || entries.some(function (other, j) {
+					return j < i && other.place && conflict(entry.place, other.place) >= COST_ARROW_OVER_LABEL;
+				}));
+			});
+			if (!misfits.length) {
+				break;
+			}
+			misfits.forEach(function (entry) {
+				entry.compact = true;
+				entry.label.classList.add("is-compact");
+				prepare(entry);
+			});
+			misfits.forEach(settleFully);
+			improve(TIME_LIMIT / 3);
 		}
 	}
+
+	// --- Drawing ----------------------------------------------------------
 
 	function activate(entry) {
 		if (active === entry) {
 			return;
 		}
-		[[active, false], [entry, true]].forEach(function (pair) {
-			if (pair[0]) {
-				pair[0].mark.classList.toggle("is-active", pair[1]);
-				pair[0].item.classList.toggle("is-active", pair[1]);
-			}
-		});
 		active = entry;
-		schedulePlace();
-	}
-
-	// Bring the element into the part of the page the panel leaves free.
-	function reveal(entry) {
-		if (entry.fixed) {
-			return;
-		}
-		const rect = entry.target.getBoundingClientRect();
-		const top = topbarBottom() + 16;
-		const panelRect = panel.getBoundingClientRect();
-		const isSheet = panelRect.width >= window.innerWidth;
-		const bottom = (isSheet ? panelRect.top : window.innerHeight) - 24;
-		if (rect.top < top || rect.bottom > bottom) {
-			const offset = rect.height > bottom - top ? top : top + (bottom - top - rect.height) / 2;
-			window.scrollBy({ top: rect.top - offset, behavior: "smooth" });
-		}
-	}
-
-	// On narrower desktops the panel covers the end of the post column: when the
-	// clicked entry's element is under it, the panel moves to the other side.
-	function uncover(entry) {
-		const rect = entry.target.getBoundingClientRect();
-		const panelRect = panel.getBoundingClientRect();
-		const isSheet = panelRect.width >= window.innerWidth;
-		if (!isSheet && rect.right > panelRect.left && rect.left < panelRect.right
-			&& rect.width < panelRect.width) {
-			panel.classList.toggle("is-left");
-			schedulePlace();
-		}
-	}
-
-	function addEntry(target, title, description, list) {
-		const number = String(entries.length + 1);
-
-		const mark = el("button", "larpnet-help-mark");
-		mark.type = "button";
-		mark.tabIndex = -1; // the list is the keyboard's way through
-		mark.setAttribute("aria-hidden", "true");
-		mark.appendChild(el("span", "larpnet-help-number", number));
-
-		const item = el("button", "larpnet-help-item");
-		item.type = "button";
-		const text = el("span");
-		text.appendChild(el("strong", "", title));
-		text.appendChild(el("span", "", description));
-		item.appendChild(el("span", "larpnet-help-number", number));
-		item.appendChild(text);
-
-		const entry = { target: target, mark: mark, item: item, fixed: isFixed(target) };
-
-		function showItem() {
-			activate(entry);
-			item.scrollIntoView({ block: "nearest" });
-		}
-		mark.addEventListener("mouseenter", showItem);
-		mark.addEventListener("click", showItem);
-		item.addEventListener("mouseenter", function () {
-			activate(entry);
+		entries.forEach(function (other) {
+			[other.mark, other.label, other.arrow].forEach(function (node) {
+				node.classList.toggle("is-active", other === entry);
+			});
 		});
-		item.addEventListener("focus", function () {
-			activate(entry);
-		});
-		item.addEventListener("click", function () {
-			activate(entry);
-			reveal(entry);
-			if (!entry.fixed) {
-				uncover(entry);
-			}
-		});
-
-		entries.push(entry);
-		overlay.appendChild(mark);
-		list.appendChild(item);
+		if (entry && entry.compact && entry.place) {
+			// Opened up, it may reach over the screen's edge: keep it inside.
+			const box = entry.place.box;
+			entry.label.style.left = Math.max(MARGIN, Math.min(box.left, window.innerWidth - entry.label.offsetWidth - MARGIN)) + "px";
+			entry.label.style.top = Math.max(MARGIN, Math.min(box.top, window.innerHeight - entry.label.offsetHeight - MARGIN)) + "px";
+		}
 	}
 
-	function buildPanel() {
-		panel = el("div");
-		panel.id = "larpnet-help-panel";
-		panel.tabIndex = -1;
-		panel.setAttribute("role", "dialog");
-		panel.setAttribute("aria-modal", "true");
-		panel.setAttribute("aria-labelledby", "larpnet-help-title");
+	function draw() {
+		active = null;
+		layer.replaceChildren();
+		entries = collect();
 
-		const header = el("div", "larpnet-help-header");
-		const heading = el("div", "larpnet-help-heading");
-		const title = el("h2", "", cfg.title);
-		title.id = "larpnet-help-title";
-		heading.appendChild(title);
-		heading.appendChild(el("p", "", cfg.intro));
-		const closeBtn = el("button", "larpnet-help-close");
-		closeBtn.type = "button";
-		closeBtn.setAttribute("aria-label", cfg.close);
-		closeBtn.appendChild(el("i", "ri ri-close-line"));
-		closeBtn.addEventListener("click", close);
-		header.appendChild(heading);
-		header.appendChild(closeBtn);
-		panel.appendChild(header);
+		const svg = svgEl("svg", { class: "larpnet-help-arrows", "aria-hidden": "true" });
+		const marker = svgEl("marker", {
+			id: "larpnet-help-arrowhead", viewBox: "0 0 10 10", refX: 9, refY: 5,
+			markerWidth: 11, markerHeight: 11, markerUnits: "userSpaceOnUse", orient: "auto",
+		});
+		marker.appendChild(svgEl("path", { d: "M0 0 L10 5 L0 10 z" }));
+		svg.appendChild(marker);
 
-		const list = el("div", "larpnet-help-list");
-		cfg.groups.forEach(function (group) {
-			const root = group.within ? findPost(group.within) : document;
-			if (!root) {
+		entries.forEach(function (entry) {
+			entry.mark = el("div", "larpnet-help-mark");
+			entry.mark.style.left = entry.anchor.left + "px";
+			entry.mark.style.top = entry.anchor.top + "px";
+			entry.mark.style.width = entry.anchor.right - entry.anchor.left + "px";
+			entry.mark.style.height = entry.anchor.bottom - entry.anchor.top + "px";
+
+			entry.label = el("div", "larpnet-help-label");
+			entry.label.tabIndex = 0;
+			entry.label.appendChild(el("strong", "", entry.title));
+			entry.label.appendChild(el("span", "", entry.description));
+
+			entry.arrow = svgEl("g", {});
+			svg.appendChild(entry.arrow);
+			layer.appendChild(entry.mark);
+		});
+		layer.appendChild(svg);
+		entries.forEach(function (entry) {
+			layer.appendChild(entry.label);
+		});
+		arrange();
+
+		entries.forEach(function (entry) {
+			if (!entry.place) {
+				entry.label.hidden = true;
 				return;
 			}
-			const found = group.items.map(function (item) {
-				return { target: firstShown(root, item[0]), title: item[1], description: item[2] };
-			}).filter(function (item) {
-				return item.target;
-			}).sort(byPosition);
-			if (found.length) {
-				list.appendChild(el("h3", "", group.title));
-				found.forEach(function (item) {
-					addEntry(item.target, item.title, item.description, list);
-				});
-			}
+			const line = entry.place.line;
+			const points = { x1: line[0], y1: line[1], x2: line[2], y2: line[3] };
+			// A dark line under the bright one keeps it readable on any page.
+			entry.arrow.appendChild(svgEl("line", Object.assign({ class: "larpnet-help-arrow-edge" }, points)));
+			entry.arrow.appendChild(svgEl("line", Object.assign({
+				class: "larpnet-help-arrow-line", "marker-end": "url(#larpnet-help-arrowhead)",
+			}, points)));
+			entry.label.style.left = entry.place.box.left + "px";
+			entry.label.style.top = entry.place.box.top + "px";
+
+			[entry.mark, entry.label].forEach(function (node) {
+				node.addEventListener("mouseenter", () => activate(entry));
+				node.addEventListener("mouseleave", () => activate(null));
+				node.addEventListener("click", () => activate(entry));
+			});
+			entry.label.addEventListener("focus", () => activate(entry));
 		});
-		panel.appendChild(list);
-		overlay.appendChild(panel);
+		layer.classList.remove("is-moving");
 	}
+
+	// While the page moves the labels would point at nothing: hide them and lay
+	// them out again once it rests.
+	function relayout() {
+		if (!overlay) {
+			return;
+		}
+		layer.classList.add("is-moving");
+		clearTimeout(relayoutTimer);
+		relayoutTimer = setTimeout(draw, 180);
+	}
+
+	// --- Opening and closing ----------------------------------------------
 
 	function onKeydown(e) {
 		if (e.key === "Escape") {
@@ -356,58 +494,60 @@
 		if (e.key !== "Tab") {
 			return;
 		}
-		// Keep the focus in the panel while it is open.
-		const buttons = panel.querySelectorAll("button");
-		const first = buttons[0];
-		const last = buttons[buttons.length - 1];
-		if (!panel.contains(document.activeElement)) {
-			e.preventDefault();
-			first.focus();
-		} else if (e.shiftKey && (document.activeElement === first || document.activeElement === panel)) {
-			e.preventDefault();
-			last.focus();
-		} else if (!e.shiftKey && document.activeElement === last) {
-			e.preventDefault();
-			first.focus();
-		}
+		// Keep the focus in the overlay while it is open.
+		const stops = Array.from(overlay.querySelectorAll("button, .larpnet-help-label:not([hidden])"));
+		const at = stops.indexOf(document.activeElement);
+		e.preventDefault();
+		stops[(at + (e.shiftKey ? -1 : 1) + stops.length) % stops.length].focus({ preventScroll: true });
 	}
 
 	function open(button) {
 		opener = button;
 		overlay = el("div");
 		overlay.id = "larpnet-help";
-		overlay.classList.toggle("is-dark", pageIsDark());
+		overlay.setAttribute("role", "dialog");
+		overlay.setAttribute("aria-modal", "true");
+		overlay.setAttribute("aria-label", cfg.title);
+
+		layer = el("div", "larpnet-help-layer");
+		bar = el("div", "larpnet-help-bar");
+		if (document.documentElement.scrollHeight > window.innerHeight + 40) {
+			bar.appendChild(el("span", "", cfg.hint));
+		}
+		const closeButton = el("button", "", cfg.close);
+		closeButton.type = "button";
+		closeButton.addEventListener("click", close);
+		bar.appendChild(closeButton);
+
+		overlay.appendChild(layer);
+		overlay.appendChild(bar);
 		overlay.addEventListener("click", function (e) {
-			if (e.target === overlay) {
+			if (e.target === overlay || e.target === layer) {
 				close();
 			}
 		});
-		buildPanel();
-		arrow = buildArrow();
-		overlay.appendChild(arrow);
-		activate(entries[0] || null);
 		document.body.appendChild(overlay);
-		place();
-		// A label in the top bar may still be sliding in or out.
-		setTimeout(schedulePlace, 300);
-		panel.focus({ preventScroll: true });
+		// The layout takes a moment: let the dimmed page show first.
+		relayoutTimer = setTimeout(draw, 30);
+		closeButton.focus({ preventScroll: true });
 
 		document.addEventListener("keydown", onKeydown, true);
-		window.addEventListener("scroll", schedulePlace, { passive: true, capture: true });
-		window.addEventListener("resize", schedulePlace);
+		window.addEventListener("scroll", relayout, { passive: true, capture: true });
+		window.addEventListener("resize", relayout);
 	}
 
 	function close() {
 		if (!overlay) {
 			return;
 		}
+		clearTimeout(relayoutTimer);
 		document.removeEventListener("keydown", onKeydown, true);
-		window.removeEventListener("scroll", schedulePlace, { capture: true });
-		window.removeEventListener("resize", schedulePlace);
+		window.removeEventListener("scroll", relayout, { capture: true });
+		window.removeEventListener("resize", relayout);
 		overlay.remove();
 		overlay = null;
-		panel = null;
-		arrow = null;
+		layer = null;
+		bar = null;
 		entries = [];
 		active = null;
 		if (opener && isShown(opener)) {
@@ -426,13 +566,14 @@
 			close();
 			return;
 		}
-		// On phones the button is inside the right-hand menu, which covers the page.
+		// On phones the button is inside the right-hand menu, which covers the
+		// page; on desktops a label in the top bar may still be sliding shut.
 		const wasInMenu = document.body.classList.contains("offcanvas-right-active");
 		document.body.classList.remove("offcanvas-right-active");
 		setTimeout(function () {
 			if (!overlay) {
 				open(button);
 			}
-		}, wasInMenu ? 350 : 0);
+		}, wasInMenu ? 350 : 220);
 	});
 })();
