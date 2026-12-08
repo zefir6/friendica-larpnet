@@ -4,7 +4,8 @@
 
 /**
  * Help overlay: numbers every known part of the current page and describes
- * each one in a list. Opened by any [data-larpnet-help] button (nav.tpl),
+ * each one in a list, with an arrow from the highlighted description to its
+ * element. Opened by any [data-larpnet-help] button (nav.tpl),
  * closed by the same button, the X, Esc or a click on the dimmed page.
  *
  * Texts and selectors come from window.LarpnetHelp (php/help.php). Nothing is
@@ -21,6 +22,7 @@
 
 	let overlay = null;
 	let panel = null;
+	let arrow = null;
 	let entries = []; // {target, mark, item, fixed}
 	let active = null;
 	let opener = null;
@@ -35,6 +37,18 @@
 			node.textContent = text;
 		}
 		return node;
+	}
+
+	function svgEl(tag, attributes) {
+		const node = document.createElementNS("http://www.w3.org/2000/svg", tag);
+		Object.keys(attributes).forEach(function (name) {
+			node.setAttribute(name, attributes[name]);
+		});
+		return node;
+	}
+
+	function clamp(value, min, max) {
+		return Math.max(min, Math.min(max, value));
 	}
 
 	function isShown(node) {
@@ -88,6 +102,90 @@
 		return rgb.length >= 3 && (rgb[0] + rgb[1] + rgb[2]) / 3 > 140;
 	}
 
+	function buildArrow() {
+		const svg = svgEl("svg", { id: "larpnet-help-arrow", "aria-hidden": "true" });
+		const marker = svgEl("marker", {
+			id: "larpnet-help-arrowhead", viewBox: "0 0 10 10", refX: 8, refY: 5,
+			markerWidth: 14, markerHeight: 14, markerUnits: "userSpaceOnUse", orient: "auto",
+		});
+		marker.appendChild(svgEl("path", { d: "M0 0 L10 5 L0 10 z" }));
+		svg.appendChild(marker);
+		// A dark line under the bright one keeps it readable on any page.
+		svg.appendChild(svgEl("path", { class: "larpnet-help-arrow-edge" }));
+		svg.appendChild(svgEl("path", { class: "larpnet-help-arrow-line", "marker-end": "url(#larpnet-help-arrowhead)" }));
+		return svg;
+	}
+
+	/**
+	 * Where the arrow runs: start on the panel's edge, end beside the mark, and
+	 * the direction (unit vector) in which it leaves and arrives. Null when the
+	 * element is off screen or under the panel.
+	 */
+	function arrowRoute(entry) {
+		if (entry.mark.hidden) {
+			return null;
+		}
+		const gap = 5;
+		const box = entry.mark.getBoundingClientRect();
+		const badge = entry.mark.firstChild.getBoundingClientRect();
+		const from = panel.getBoundingClientRect();
+		const centerX = (box.left + box.right) / 2;
+		const centerY = (box.top + box.bottom) / 2;
+		const below = Math.max(box.bottom, badge.bottom) + gap;
+		if (box.bottom <= 0 || box.top >= window.innerHeight) {
+			return null;
+		}
+
+		// Straight above or below the panel (always so for the phones' sheet).
+		if (box.right > from.left && box.left < from.right) {
+			const x = clamp(centerX, from.left + 16, from.right - 16);
+			if (below < from.top) {
+				return { start: [x, from.top], out: [0, -1], end: [centerX, below], into: [0, -1] };
+			}
+			if (box.top - gap > from.bottom) {
+				return { start: [x, from.bottom], out: [0, 1], end: [centerX, box.top - gap], into: [0, 1] };
+			}
+			return null;
+		}
+
+		// Beside it: leave next to the description, or the list's edge when it is scrolled away.
+		const list = panel.querySelector(".larpnet-help-list").getBoundingClientRect();
+		const item = entry.item.getBoundingClientRect();
+		const y = clamp((item.top + item.bottom) / 2, list.top + 10, list.bottom - 10);
+		const toLeft = box.right <= from.left;
+		const route = { start: [toLeft ? from.left : from.right, y], out: [toLeft ? -1 : 1, 0] };
+		const isWide = box.width > 150 && !entry.fixed;
+		if (!isWide && y > below + 30) {
+			route.end = [centerX, below];
+			route.into = [0, -1];
+		} else if (!isWide && y < box.top - 30) {
+			route.end = [centerX, box.top - gap];
+			route.into = [0, 1];
+		} else {
+			route.end = [toLeft ? box.right + gap : box.left - gap, centerY];
+			route.into = route.out;
+		}
+		return route;
+	}
+
+	function drawArrow() {
+		const route = active && arrowRoute(active);
+		arrow.classList.toggle("is-shown", !!route);
+		if (!route) {
+			return;
+		}
+		const start = route.start;
+		const end = route.end;
+		const bend = Math.min(160, Math.hypot(end[0] - start[0], end[1] - start[1]) / 2);
+		const d = "M" + start.join(" ")
+			+ " C" + (start[0] + route.out[0] * bend) + " " + (start[1] + route.out[1] * bend)
+			+ " " + (end[0] - route.into[0] * bend) + " " + (end[1] - route.into[1] * bend)
+			+ " " + end.join(" ");
+		arrow.querySelectorAll(":scope > path").forEach(function (path) {
+			path.setAttribute("d", d);
+		});
+	}
+
 	function place() {
 		frame = 0;
 		if (!overlay) {
@@ -107,6 +205,7 @@
 			entry.mark.classList.toggle("is-large", rect.height > 70);
 			entry.mark.classList.toggle("is-small", rect.height < 34);
 		});
+		drawArrow();
 	}
 
 	function schedulePlace() {
@@ -126,6 +225,7 @@
 			}
 		});
 		active = entry;
+		schedulePlace();
 	}
 
 	// Bring the element into the part of the page the panel leaves free.
@@ -153,6 +253,7 @@
 		if (!isSheet && rect.right > panelRect.left && rect.left < panelRect.right
 			&& rect.width < panelRect.width) {
 			panel.classList.toggle("is-left");
+			schedulePlace();
 		}
 	}
 
@@ -282,6 +383,9 @@
 			}
 		});
 		buildPanel();
+		arrow = buildArrow();
+		overlay.appendChild(arrow);
+		activate(entries[0] || null);
 		document.body.appendChild(overlay);
 		place();
 		// A label in the top bar may still be sliding in or out.
@@ -303,6 +407,7 @@
 		overlay.remove();
 		overlay = null;
 		panel = null;
+		arrow = null;
 		entries = [];
 		active = null;
 		if (opener && isShown(opener)) {
