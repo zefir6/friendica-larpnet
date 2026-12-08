@@ -150,4 +150,12 @@ export default [
 			sourceType: "module",
 		},
 	},
+	{
+		// Cloudflare Workers
+		files: ["cloudflare/**/*.js"],
+		languageOptions: {
+			sourceType: "module",
+			globals: globals.serviceworker,
+		},
+	},
 ];
