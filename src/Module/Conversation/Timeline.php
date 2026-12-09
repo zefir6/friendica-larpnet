@@ -642,7 +642,7 @@ class Timeline extends BaseModule
 
 		$items = [];
 		if ($this->selectedTab == Community::LOCAL && $this->larpnetSubview === LarpnetSubview::ALL) {
-			$result = $this->selectLarpnetAllThreads($params['order']['received'] ?? true);
+			$result = $this->selectLarpnetAllThreads($params['order']['received']);
 		} elseif ($this->selectedTab == Community::LOCAL) {
 			$result = Post::selectOriginThread(['uri-id', 'received', 'author-id', 'author-gsid'], $condition, $params);
 		} else {

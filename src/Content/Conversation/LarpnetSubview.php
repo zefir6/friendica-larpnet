@@ -119,7 +119,7 @@ class LarpnetSubview
 
 	private static function splitTags(?string $tags): array
 	{
-		return array_values(array_filter(array_map(fn ($tag) => trim($tag, " \t#"), explode(',', mb_strtolower((string) $tags)))));
+		return array_values(array_filter(array_map(fn ($tag): string => trim($tag, " \t#"), explode(',', mb_strtolower((string) $tags)))));
 	}
 
 	private static function placeholders(array $values): string
