@@ -16,6 +16,7 @@ use Friendica\Content\Conversation\Entity\Channel as ChannelEntity;
 use Friendica\Content\Conversation\Entity\Community;
 use Friendica\Content\Conversation\Entity\UserDefinedChannel as EntityUserDefinedChannel;
 use Friendica\Content\Conversation\Factory\Activity as ActivityFactory;
+use Friendica\Content\Conversation\LarpnetSubview;
 use Friendica\Content\Conversation\Repository\UserDefinedChannel;
 use Friendica\Core\Cache\Capability\ICanCache;
 use Friendica\Core\Config\Capability\IManageConfigValues;
@@ -70,6 +71,10 @@ class Timeline extends BaseModule
 	protected $order;
 	/** @var string */
 	protected $network;
+	/** @var string larpnet: subview of the Larpnet tab, see LarpnetSubview */
+	protected $larpnetSubview = '';
+	/** @var EntityUserDefinedChannel|null larpnet: the channel of a custom subview */
+	protected $larpnetSubviewChannel = null;
 
 	/** @var Mode $mode */
 	protected $mode;
@@ -630,8 +635,15 @@ class Timeline extends BaseModule
 			}
 		}
 
+		// larpnet: subviews of the Larpnet tab (LarpnetSubview)
+		if ($this->selectedTab == Community::LOCAL && $this->larpnetSubviewChannel) {
+			$condition = DBA::mergeConditions($condition, LarpnetSubview::getCondition($this->larpnetSubviewChannel, $this->session->getLocalUserId()));
+		}
+
 		$items = [];
-		if ($this->selectedTab == Community::LOCAL) {
+		if ($this->selectedTab == Community::LOCAL && $this->larpnetSubview === LarpnetSubview::ALL) {
+			$result = $this->selectLarpnetAllThreads($params['order']['received'] ?? true);
+		} elseif ($this->selectedTab == Community::LOCAL) {
 			$result = Post::selectOriginThread(['uri-id', 'received', 'author-id', 'author-gsid'], $condition, $params);
 		} else {
 			$result = Post::selectThreadForUser($this->session->getLocalUserId() ?: 0, ['uri-id', 'received', 'author-id', 'author-gsid'], $condition, $params);
@@ -660,6 +672,53 @@ class Timeline extends BaseModule
 		}
 
 		return $items;
+	}
+
+	/**
+	 * larpnet: the "all" subview of the Larpnet tab -- every public thread with a post or a
+	 * reply written on Larpnet, also when the thread started outside Larpnet. Ordered by the
+	 * newest Larpnet post in the thread, paged like the other community queries.
+	 *
+	 * @param bool $descending
+	 * @return bool|object
+	 */
+	private function selectLarpnetAllThreads(bool $descending)
+	{
+		$uid   = (int) $this->session->getLocalUserId();
+		$where = ["`post-user`.`origin` AND NOT `post-user`.`deleted` AND `post-user`.`private` = ? AND `post-user`.`gravity` IN (?, ?)", Item::PUBLIC, Item::GRAVITY_PARENT, Item::GRAVITY_COMMENT];
+		$outer = [];
+
+		// The thread start must still be there and not deleted
+		$where = DBA::mergeConditions($where, ["EXISTS(SELECT `uri-id` FROM `post` WHERE `post`.`uri-id` = `post-user`.`parent-uri-id` AND NOT `post`.`deleted`)"]);
+
+		if ($uid) {
+			$where = DBA::mergeConditions($where, ["NOT `post-user`.`parent-uri-id` IN (SELECT `uri-id` FROM `post-user` WHERE `uid` = ? AND `hidden`)", $uid]);
+		}
+		if (!is_null($this->accountType)) {
+			$where = DBA::mergeConditions($where, ["`post-user`.`author-id` IN (SELECT `id` FROM `contact` WHERE `contact-type` = ?)", $this->accountType]);
+		}
+
+		if (!empty($this->itemUriId)) {
+			$where = DBA::mergeConditions($where, ['parent-uri-id' => $this->itemUriId]);
+		} else {
+			if (isset($this->maxId)) {
+				$outer = DBA::mergeConditions($outer, ["`received` < ?", $this->maxId]);
+			}
+			if (isset($this->minId)) {
+				$outer = DBA::mergeConditions($outer, ["`received` > ?", $this->minId]);
+			}
+		}
+
+		$sql = "SELECT * FROM (SELECT `post-user`.`parent-uri-id` AS `uri-id`, MAX(`post-user`.`received`) AS `received`,
+				MIN(`post-user`.`author-id`) AS `author-id`, 0 AS `author-gsid`
+			FROM `post-user` INNER JOIN `post-origin` ON `post-origin`.`id` = `post-user`.`id`
+			WHERE " . array_shift($where) . "
+			GROUP BY `post-user`.`parent-uri-id`) AS `threads`"
+			. ($outer ? " WHERE " . array_shift($outer) : '') . "
+			ORDER BY `received` " . ($descending ? 'DESC' : 'ASC') . "
+			LIMIT ?";
+
+		return $this->database->p($sql, ...array_merge($where, $outer, [(int) $this->itemsPerPage]));
 	}
 
 	/**

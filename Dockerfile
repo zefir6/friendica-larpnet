@@ -307,6 +307,8 @@ COPY src/Module/Contact.php                       /usr/src/friendica/src/Module/
 COPY src/Module/BaseProfile.php                   /usr/src/friendica/src/Module/BaseProfile.php
 COPY src/Module/Settings/Attachments.php          /usr/src/friendica/src/Module/Settings/Attachments.php
 COPY src/Content/Conversation/PostTemplateBuilder.php /usr/src/friendica/src/Content/Conversation/PostTemplateBuilder.php
+COPY src/Content/Conversation/ConversationRenderer.php /usr/src/friendica/src/Content/Conversation/ConversationRenderer.php
+COPY src/Content/Conversation/LarpnetSubview.php /usr/src/friendica/src/Content/Conversation/LarpnetSubview.php
 COPY src/Module/Item/Compose.php                  /usr/src/friendica/src/Module/Item/Compose.php
 COPY src/Module/Item/Display.php                  /usr/src/friendica/src/Module/Item/Display.php
 COPY src/Module/Post/Share.php                    /usr/src/friendica/src/Module/Post/Share.php

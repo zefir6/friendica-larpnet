@@ -3536,3 +3536,7 @@ $a->strings['Not signing in to an app right now? Just close this page.'] = 'Nie 
 $a->strings['My media'] = 'Media';
 $a->strings['Your photos, posts with media and files'] = 'Twoje zdjęcia, wpisy z multimediami i pliki';
 $a->strings['Tips'] = 'Wskazówki';
+$a->strings['Posts started on Larpnet'] = 'Wpisy rozpoczęte na Larpnecie';
+$a->strings['Also replies by Larpnet people to posts from outside Larpnet'] = 'Także odpowiedzi osób z Larpnetu na wpisy spoza Larpnetu';
+$a->strings['Your own view: your channel, applied to posts started on Larpnet'] = 'Twój własny widok: Twój kanał zastosowany do wpisów rozpoczętych na Larpnecie';
+$a->strings['Add your own view: make a channel (tags, words, people, media), it shows up here with the posts started on Larpnet'] = 'Dodaj własny widok: utwórz kanał (tagi, słowa, osoby, media), pojawi się tutaj z wpisami rozpoczętymi na Larpnecie';
