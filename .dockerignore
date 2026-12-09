@@ -1,4 +1,5 @@
 scripts/
+cloudflare/
 .git/
 .github/
 .docker/

@@ -18,6 +18,7 @@ use Friendica\Content\Conversation\StatusEditor;
 use Friendica\Content\Conversation\Entity\Community as CommunityEntity;
 use Friendica\Content\Conversation\Factory\Community as CommunityFactory;
 use Friendica\Content\Conversation\Factory\Activity as ActivityFactory;
+use Friendica\Content\Conversation\LarpnetSubview;
 use Friendica\Content\Conversation\Repository\UserDefinedChannel;
 use Friendica\Content\Feature;
 use Friendica\Content\Nav;
@@ -95,6 +96,8 @@ class Community extends Timeline
 				$tabs    = $this->getTabArray($this->community->getTimelines($this->session->isAuthenticated()), 'community');
 				$tab_tpl = Renderer::getMarkupTemplate('common_tabs.tpl');
 				$o .= Renderer::replaceMacros($tab_tpl, ['$tabs' => $tabs, '$more' => $this->l10n->t('More')]);
+			} elseif ($this->selectedTab == CommunityEntity::LOCAL) {
+				$o .= $this->getLarpnetSubviewTabs();
 			}
 
 			Nav::setSelected($this->selectedTab == CommunityEntity::GLOBAL ? 'global_community' : 'community');
@@ -205,5 +208,68 @@ class Community extends Timeline
 
 		$this->maxId = $request['last_received']  ?? $this->maxId;
 		$this->minId = $request['first_received'] ?? $this->minId;
+
+		// larpnet: subview of the Larpnet tab (LarpnetSubview)
+		$subview = (string) ($request['subview'] ?? '');
+		$uid     = (int) $this->session->getLocalUserId();
+		if ($this->selectedTab == CommunityEntity::LOCAL && $subview === LarpnetSubview::ALL) {
+			$this->larpnetSubview = LarpnetSubview::ALL;
+		} elseif ($this->selectedTab == CommunityEntity::LOCAL && $uid && ctype_digit($subview) && $this->channelRepository->existsById((int) $subview, $uid)) {
+			$this->larpnetSubview        = $subview;
+			$this->larpnetSubviewChannel = $this->channelRepository->selectById((int) $subview, $uid);
+		}
+	}
+
+	/**
+	 * larpnet: the subview row of the Larpnet tab -- "Larpnet" (posts started here), "All"
+	 * (also replies to posts from outside) and the viewer's own channels, plus a link to make one.
+	 */
+	private function getLarpnetSubviewTabs(): string
+	{
+		$query = function (string $subview): string {
+			$params = array_filter(['accounttype' => $this->accountTypeString, 'subview' => $subview]);
+			return 'community/local' . ($params ? '?' . http_build_query($params) : '');
+		};
+
+		$tabs   = [];
+		$tabs[] = [
+			'label' => $this->l10n->t('Larpnet'),
+			'url'   => $query(''),
+			'sel'   => $this->larpnetSubview === '' ? 'active' : '',
+			'title' => $this->l10n->t('Posts started on Larpnet'),
+			'id'    => 'larpnet-subview-larpnet-tab',
+		];
+		$tabs[] = [
+			'label' => $this->l10n->t('Everything'),
+			'url'   => $query(LarpnetSubview::ALL),
+			'sel'   => $this->larpnetSubview === LarpnetSubview::ALL ? 'active' : '',
+			'title' => $this->l10n->t('Also replies by Larpnet people to posts from outside Larpnet'),
+			'id'    => 'larpnet-subview-all-tab',
+		];
+
+		$uid = (int) $this->session->getLocalUserId();
+		if ($uid) {
+			foreach ($this->channelRepository->selectByUid($uid) as $channel) {
+				$tabs[] = [
+					'label' => $channel->label,
+					'url'   => $query((string) $channel->code),
+					'sel'   => $this->larpnetSubview === (string) $channel->code ? 'active' : '',
+					'title' => $channel->description ?: $this->l10n->t('Your own view: your channel, applied to posts started on Larpnet'),
+					'id'    => 'larpnet-subview-' . $channel->code . '-tab',
+				];
+			}
+			$tabs[] = [
+				'label' => '+',
+				'url'   => 'settings/channels',
+				'sel'   => '',
+				'title' => $this->l10n->t('Add your own view: make a channel (tags, words, people, media), it shows up here with the posts started on Larpnet'),
+				'id'    => 'larpnet-subview-add-tab',
+			];
+		}
+
+		return Renderer::replaceMacros(Renderer::getMarkupTemplate('common_tabs.tpl'), [
+			'$tabs' => $tabs,
+			'$more' => $this->l10n->t('More'),
+		]);
 	}
 }
