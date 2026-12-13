@@ -62,33 +62,18 @@ final readonly class ResetLinkSender
 		$l10n     = $user['language'] ? $this->l10n->withLang($user['language']) : $this->l10n;
 		$sitename = $this->config->get('config', 'sitename');
 
-		$preamble = Strings::deindent($l10n->t('
-			Dear %1$s,
-				A request was recently received at "%2$s" to reset your account
-			password. In order to confirm this request, please select the verification link
-			below or paste it into your web browser address bar.
-
-			If you did NOT request this change, please DO NOT follow the link
-			provided and ignore and/or delete this email, the request will expire shortly.
-
-			Your password will not be changed unless we can verify that you
-			issued this request.', $user['username'], $sitename));
-		$body = Strings::deindent($l10n->t('
-			Follow this link soon to verify your identity:
-
-			%1$s
-
-			You will then be able to choose a new password.
-
-			The login details are as follows:
-
-			URL: %2$s
-			Username: %3$s', $this->baseUrl . '/lostpass/' . $token, (string) $this->baseUrl, $user['nickname']));
+		// larpnet: a short text; the link is the email's button (view/templates/email/system/html.tpl)
+		$link     = $this->baseUrl . '/lostpass/' . $token;
+		$preamble = $l10n->t('Hello %1$s, we received a request to reset the password of your account at %2$s.', $user['username'], $sitename);
+		$body     = $l10n->t('Your username: %s', '[b]' . $user['nickname'] . '[/b]') . "\n\n"
+			. $l10n->t('The link is valid for one hour. If you did not ask for this, ignore this email: your password stays as it is.') . "\n\n"
+			. $l10n->t('If the button does not work, open this link:') . "\n" . $link;
 
 		// A failure must not change the response, as it would reveal the account
 		try {
 			$email = $this->emailer->newSystemMail()
 				->withMessage($l10n->t('Password reset requested at %s', $sitename), $preamble, $body)
+				->withAction($link, $l10n->t('Choose a new password'))
 				->forUser($user)
 				->withRecipient($user['email'])
 				->build();

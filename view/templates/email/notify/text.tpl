@@ -4,17 +4,17 @@
   *
   * SPDX-License-Identifier: AGPL-3.0-or-later
   *}}
-
 {{$preamble nofilter}}
-
 {{if $content_allowed}}
-{{$title nofilter}}
 
-{{$textversion nofilter}}
+{{if $title}}{{$title nofilter}}
 
 {{/if}}
+{{$textversion nofilter}}
+{{/if}}
+
 {{$tsitelink nofilter}}
 {{$titemlink nofilter}}
 
-{{$thanks nofilter}}
+--
 {{$site_admin nofilter}}

@@ -114,6 +114,15 @@ if [ -f /var/www/html/index.php ]; then
     src/Module/Admin/Site.php \
     view/templates/item/compose.tpl \
     view/templates/content/question.tpl \
+    view/templates/email/html.tpl \
+    view/templates/email/notify/html.tpl \
+    view/templates/email/notify/text.tpl \
+    view/templates/email/system/html.tpl \
+    view/templates/email/system/text.tpl \
+    src/Util/EMailer/MailBuilder.php \
+    src/Util/EMailer/NotifyMailBuilder.php \
+    src/Util/EMailer/SystemMailBuilder.php \
+    src/Security/PasswordReset/ResetLinkSender.php \
     addon/blockbot/blockbot.php \
     src/Util/LarpnetSeo.php \
     src/Module/LarpnetSitemap.php \

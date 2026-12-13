@@ -51,6 +51,13 @@ abstract class MailBuilder
 	/** @var int|null */
 	protected $recipientUid = null;
 
+	/** @var string larpnet: URL of the email's main button ('' = no button) */
+	protected $actionUrl = '';
+	/** @var string larpnet: label of the email's main button */
+	protected $actionLabel = '';
+	/** @var bool larpnet: link the recipient's email notification settings in the footer */
+	protected $linkNotificationSettings = false;
+
 	public function __construct(
 		L10n $l10n,
 		BaseURL $baseUrl,
@@ -114,6 +121,22 @@ abstract class MailBuilder
 		} catch (Exception $e) {
 			$this->logger->warning('cannot use language.', ['user' => $user, 'exception' => $e]);
 		}
+
+		return $this;
+	}
+
+	/**
+	 * larpnet: gives the email a main button (e.g. "Confirm email address")
+	 *
+	 * @param string $url   Where the button leads
+	 * @param string $label The button's text
+	 *
+	 * @return static
+	 */
+	public function withAction(string $url, string $label)
+	{
+		$this->actionUrl   = $url;
+		$this->actionLabel = $label;
 
 		return $this;
 	}
@@ -241,21 +264,33 @@ abstract class MailBuilder
 
 		$this->senderNoReply ??= $this->senderAddress;
 
-		$msgHtml = $this->getHtmlMessage();
+		$msgHtml  = $this->getHtmlMessage();
+		$msgPlain = $this->getPlaintextMessage();
 
 		if (!$raw) {
-			// load the template for private message notifications
+			// larpnet: the Larpnet look (view/templates/email/html.tpl)
+			$sitename = (string) $this->config->get('config', 'sitename');
+			$banner   = (string) $this->config->get('system', 'email_banner', '');
+			if ($banner === '' || $banner === self::DEFAULT_EMAIL_BANNER) {
+				$banner = $this->baseUrl . '/view/theme/larpnet/img/larpnet-192.png';
+			} elseif (!preg_match('#^https?://#', $banner)) {
+				$banner = $this->baseUrl . '/' . ltrim($banner, '/');
+			}
+
 			$tpl     = Renderer::getMarkupTemplate('email/html.tpl');
 			$msgHtml = Renderer::replaceMacros($tpl, [
-				'$title'       => $this->l10n->t('Friendica Notification'),
-				'$product'     => App::PLATFORM,
-				'$htmlversion' => $msgHtml,
-				'$sitename'    => $this->config->get('config', 'sitename'),
-				'$banner'      => $this->config->get(
-					'system',
-					'email_banner',
-					$this->baseUrl . DIRECTORY_SEPARATOR . self::DEFAULT_EMAIL_BANNER,
-				),
+				'$title'          => $this->getSubject(),
+				'$lang'           => $this->l10n->getCurrentLang(),
+				'$preheader'      => self::preheader($msgPlain),
+				'$product'        => App::PLATFORM,
+				'$htmlversion'    => $msgHtml,
+				'$sitename'       => $sitename,
+				'$siteurl'        => (string) $this->baseUrl,
+				'$sitehost'       => $this->baseUrl->getHost(),
+				'$banner'         => $banner,
+				'$footer'         => $this->l10n->t('You get this email because you have an account at %s.', $sitename),
+				'$settings_url'   => $this->linkNotificationSettings ? $this->baseUrl . '/settings/account/notification' : '',
+				'$settings_label' => $this->l10n->t('Email notification settings'),
 			]);
 		}
 
@@ -266,9 +301,19 @@ abstract class MailBuilder
 			$this->recipientAddress,
 			$this->getSubject(),
 			$msgHtml,
-			$this->getPlaintextMessage(),
+			$msgPlain,
 			$this->headers,
 			$this->recipientUid ?? null,
 		);
+	}
+
+	/**
+	 * larpnet: the preview line mail apps show next to the subject: the start of the text version
+	 */
+	private static function preheader(string $plain): string
+	{
+		$text = trim(preg_replace('/\s+/u', ' ', $plain));
+
+		return mb_strlen($text) > 150 ? rtrim(mb_substr($text, 0, 149)) . '…' : $text;
 	}
 }

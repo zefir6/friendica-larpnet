@@ -376,3 +376,12 @@ COPY src/Module/Admin/Site.php                               /usr/src/friendica/
 COPY view/templates/profile/profile.tpl                      /usr/src/friendica/view/templates/profile/profile.tpl
 COPY view/templates/item/compose.tpl                         /usr/src/friendica/view/templates/item/compose.tpl
 COPY view/templates/content/question.tpl                     /usr/src/friendica/view/templates/content/question.tpl
+COPY view/templates/email/html.tpl                            /usr/src/friendica/view/templates/email/html.tpl
+COPY view/templates/email/notify/html.tpl                     /usr/src/friendica/view/templates/email/notify/html.tpl
+COPY view/templates/email/notify/text.tpl                     /usr/src/friendica/view/templates/email/notify/text.tpl
+COPY view/templates/email/system/html.tpl                     /usr/src/friendica/view/templates/email/system/html.tpl
+COPY view/templates/email/system/text.tpl                     /usr/src/friendica/view/templates/email/system/text.tpl
+COPY src/Util/EMailer/MailBuilder.php                         /usr/src/friendica/src/Util/EMailer/MailBuilder.php
+COPY src/Util/EMailer/NotifyMailBuilder.php                   /usr/src/friendica/src/Util/EMailer/NotifyMailBuilder.php
+COPY src/Util/EMailer/SystemMailBuilder.php                   /usr/src/friendica/src/Util/EMailer/SystemMailBuilder.php
+COPY src/Security/PasswordReset/ResetLinkSender.php           /usr/src/friendica/src/Security/PasswordReset/ResetLinkSender.php
