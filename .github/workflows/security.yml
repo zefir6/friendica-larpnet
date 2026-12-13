@@ -112,8 +112,8 @@ jobs:
           set -euo pipefail
           running=$(docker run --rm --entrypoint php "$IMAGE" -r 'echo PHP_VERSION;')
           minor=$(echo "$running" | cut -d. -f1,2)
-          latest=$(curl -fsS "https://www.php.net/releases/?json&version=$minor" | jq -r .version)
-          state=$(curl -fsS "https://www.php.net/releases/states.php" | jq -r --arg m "$minor" '.[($m | split(".")[0])][$m].state // "unknown"')
+          latest=$(curl -fsS --connect-timeout 15 --retry 5 --retry-all-errors "https://www.php.net/releases/?json&version=$minor" | jq -r .version)
+          state=$(curl -fsS --connect-timeout 15 --retry 5 --retry-all-errors "https://www.php.net/releases/states.php" | jq -r --arg m "$minor" '.[($m | split(".")[0])][$m].state // "unknown"')
           echo "$IMAGE: PHP $running (latest $minor: $latest, branch state: $state)"
           {
             echo "### PHP in \`${{ matrix.tag }}\`"
