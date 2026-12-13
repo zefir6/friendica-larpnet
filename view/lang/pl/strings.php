@@ -2790,10 +2790,10 @@ $a->strings['Login failed because your account is blocked.'] = 'Logowanie nieuda
 $a->strings['Welcome %s'] = 'Witaj %s';
 $a->strings['Please upload a profile photo.'] = 'Proszę dodać zdjęcie profilowe.';
 $a->strings['OpenWebAuth: %1$s welcomes %2$s'] = 'OpenWebAuth: %1$s wita %2$s';
-$a->strings['Password reset requested at %s'] = 'Prośba o reset hasła na %s';
+$a->strings['Password reset requested at %s'] = 'Zmiana hasła w serwisie %s';
 $a->strings['Friendica Notification'] = 'Powiadomienia Friendica';
-$a->strings['%1$s, %2$s Administrator'] = '%1$s, %2$s Administrator';
-$a->strings['%s Administrator'] = '%s Administrator';
+$a->strings['%1$s, %2$s Administrator'] = '%1$s, zespół %2$s';
+$a->strings['%s Administrator'] = 'Zespół %s';
 $a->strings['thanks'] = 'dziękuję';
 $a->strings['YYYY-MM-DD or MM-DD'] = 'RRRR-MM-DD lub MM-DD';
 $a->strings['Time zone: <strong>%s</strong> <a href="%s">Change in Settings</a>'] = 'Strefa czasowa: <strong>%s</strong> <a href="%s">Zmień w ustawieniach</a>';
@@ -3540,3 +3540,12 @@ $a->strings['Posts started on Larpnet'] = 'Wpisy rozpoczęte na Larpnecie';
 $a->strings['Also replies by Larpnet people to posts from outside Larpnet'] = 'Także odpowiedzi osób z Larpnetu na wpisy spoza Larpnetu';
 $a->strings['Your own view: your channel, applied to posts started on Larpnet'] = 'Twój własny widok: Twój kanał zastosowany do wpisów rozpoczętych na Larpnecie';
 $a->strings['Add your own view: make a channel (tags, words, people, media), it shows up here with the posts started on Larpnet'] = 'Dodaj własny widok: utwórz kanał (tagi, słowa, osoby, media), pojawi się tutaj z wpisami rozpoczętymi na Larpnecie';
+// larpnet: emails (view/templates/email/)
+$a->strings['You get this email because you have an account at %s.'] = 'Dostajesz tę wiadomość, bo masz konto w serwisie %s.';
+$a->strings['Email notification settings'] = 'Ustawienia powiadomień e-mail';
+$a->strings['Open %s'] = 'Otwórz %s';
+$a->strings['Confirm email address'] = 'Potwierdź adres e-mail';
+$a->strings['If the button does not work, open this link:'] = 'Jeśli przycisk nie działa, otwórz ten link:';
+$a->strings['Choose a new password'] = 'Ustaw nowe hasło';
+$a->strings['Hello %1$s, we received a request to reset the password of your account at %2$s.'] = 'Cześć %1$s, ktoś poprosił o zmianę hasła do Twojego konta w serwisie %2$s.';
+$a->strings['The link is valid for one hour. If you did not ask for this, ignore this email: your password stays as it is.'] = 'Link jest ważny przez godzinę. Jeśli to nie Ty, zignoruj tę wiadomość: Twoje hasło się nie zmieni.';
