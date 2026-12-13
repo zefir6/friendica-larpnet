@@ -89,6 +89,8 @@ final readonly class ResetLinkSender
 		try {
 			$email = $this->emailer->newSystemMail()
 				->withMessage($l10n->t('Password reset requested at %s', $sitename), $preamble, $body)
+				// larpnet: the reset link as the email's button (view/templates/email/system/html.tpl)
+				->withAction($this->baseUrl . '/lostpass/' . $token, $l10n->t('Choose a new password'))
 				->forUser($user)
 				->withRecipient($user['email'])
 				->build();

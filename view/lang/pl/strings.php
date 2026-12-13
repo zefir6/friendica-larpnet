@@ -2792,8 +2792,8 @@ $a->strings['Please upload a profile photo.'] = 'Proszę dodać zdjęcie profilo
 $a->strings['OpenWebAuth: %1$s welcomes %2$s'] = 'OpenWebAuth: %1$s wita %2$s';
 $a->strings['Password reset requested at %s'] = 'Prośba o reset hasła na %s';
 $a->strings['Friendica Notification'] = 'Powiadomienia Friendica';
-$a->strings['%1$s, %2$s Administrator'] = '%1$s, %2$s Administrator';
-$a->strings['%s Administrator'] = '%s Administrator';
+$a->strings['%1$s, %2$s Administrator'] = '%1$s, zespół %2$s';
+$a->strings['%s Administrator'] = 'Zespół %s';
 $a->strings['thanks'] = 'dziękuję';
 $a->strings['YYYY-MM-DD or MM-DD'] = 'RRRR-MM-DD lub MM-DD';
 $a->strings['Time zone: <strong>%s</strong> <a href="%s">Change in Settings</a>'] = 'Strefa czasowa: <strong>%s</strong> <a href="%s">Zmień w ustawieniach</a>';
@@ -3536,3 +3536,10 @@ $a->strings['Not signing in to an app right now? Just close this page.'] = 'Nie 
 $a->strings['My media'] = 'Media';
 $a->strings['Your photos, posts with media and files'] = 'Twoje zdjęcia, wpisy z multimediami i pliki';
 $a->strings['Tips'] = 'Wskazówki';
+// larpnet: emails (view/templates/email/)
+$a->strings['You get this email because you have an account at %s.'] = 'Dostajesz tę wiadomość, bo masz konto w serwisie %s.';
+$a->strings['Email notification settings'] = 'Ustawienia powiadomień e-mail';
+$a->strings['Open %s'] = 'Otwórz %s';
+$a->strings['Confirm email address'] = 'Potwierdź adres e-mail';
+$a->strings['If the button does not work, open this link:'] = 'Jeśli przycisk nie działa, otwórz ten link:';
+$a->strings['Choose a new password'] = 'Ustaw nowe hasło';
