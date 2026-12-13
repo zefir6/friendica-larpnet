@@ -5,7 +5,11 @@
 name: CI tests
 
 on:
+  # larpnet: not every branch and tag. Feature branches are covered by their pull
+  # request, release-* tags by the larpnet push they point at; running all of them
+  # reported every failure two or three times.
   push:
+    branches: [larpnet, larpnet-test]
   pull_request:
   workflow_dispatch:
 
