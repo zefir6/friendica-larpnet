@@ -92,6 +92,9 @@ class SystemMailBuilder extends MailBuilder
 			'$thanks'      => $this->l10n->t('thanks'),
 			'$site_admin'  => $this->siteAdmin,
 			'$htmlversion' => BBCode::convertForUriId(0, $this->body, BBCode::EXTERNAL),
+			// larpnet: optional main button (MailBuilder::withAction())
+			'$action_url'   => $this->actionUrl,
+			'$action_label' => $this->actionLabel,
 		]);
 	}
 
@@ -105,10 +108,12 @@ class SystemMailBuilder extends MailBuilder
 		// load the template for private message notifications
 		$tpl = Renderer::getMarkupTemplate('email/system/text.tpl');
 		return Renderer::replaceMacros($tpl, [
-			'$preamble'    => $this->preamble,
-			'$thanks'      => $this->l10n->t('thanks'),
-			'$site_admin'  => $this->siteAdmin,
-			'$textversion' => BBCode::toPlaintext($this->body),
+			'$preamble'     => $this->preamble,
+			'$thanks'       => $this->l10n->t('thanks'),
+			'$site_admin'   => $this->siteAdmin,
+			'$textversion'  => BBCode::toPlaintext($this->body),
+			'$action_url'   => $this->actionUrl,
+			'$action_label' => $this->actionLabel,
 		]);
 	}
 }

@@ -453,14 +453,15 @@ final class LarpnetRegistration
 		$link     = DI::baseUrl() . '/register/verify/' . $token;
 
 		$preamble = $l10n->t('Hello %s, please confirm your email address to finish creating your account at %s.', $user['username'], $sitename);
-		$body     = $l10n->t('Open this link to confirm:') . "\n\n" . $link . "\n\n"
-			. $l10n->t('Or, in the Larpnet app, enter this code: %s', substr($code, 0, 3) . ' ' . substr($code, 3)) . "\n\n"
-			. $l10n->t('Your username: %s', $user['nickname']) . "\n\n"
-			. $l10n->t('The link and the code are valid for %d hours. If you did not create this account, ignore this message and it will be deleted.', self::TTL_HOURS);
+		$body     = $l10n->t('Or, in the Larpnet app, enter this code: %s', '[b]' . substr($code, 0, 3) . ' ' . substr($code, 3) . '[/b]') . "\n\n"
+			. $l10n->t('Your username: %s', '[b]' . $user['nickname'] . '[/b]') . "\n\n"
+			. $l10n->t('The link and the code are valid for %d hours. If you did not create this account, ignore this message and it will be deleted.', self::TTL_HOURS) . "\n\n"
+			. $l10n->t('If the button does not work, open this link:') . "\n" . $link;
 
 		$email = DI::emailer()
 			->newSystemMail()
 			->withMessage($l10n->t('Confirm your email address for %s', $sitename), $preamble, $body)
+			->withAction($link, $l10n->t('Confirm email address'))
 			->forUser($user)
 			->withRecipient($user['email'])
 			->build();

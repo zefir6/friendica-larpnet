@@ -49,6 +49,8 @@ if [ -f /var/www/html/index.php ]; then
     src/Module/BaseProfile.php \
     src/Module/Settings/Attachments.php \
     src/Content/Conversation/PostTemplateBuilder.php \
+    src/Content/Conversation/ConversationRenderer.php \
+    src/Content/Conversation/LarpnetSubview.php \
     src/Module/Item/Compose.php \
     src/Module/Item/Display.php \
     src/Module/Post/Share.php \
@@ -112,6 +114,15 @@ if [ -f /var/www/html/index.php ]; then
     src/Module/Admin/Site.php \
     view/templates/item/compose.tpl \
     view/templates/content/question.tpl \
+    view/templates/email/html.tpl \
+    view/templates/email/notify/html.tpl \
+    view/templates/email/notify/text.tpl \
+    view/templates/email/system/html.tpl \
+    view/templates/email/system/text.tpl \
+    src/Util/EMailer/MailBuilder.php \
+    src/Util/EMailer/NotifyMailBuilder.php \
+    src/Util/EMailer/SystemMailBuilder.php \
+    src/Security/PasswordReset/ResetLinkSender.php \
     addon/blockbot/blockbot.php \
     src/Util/LarpnetSeo.php \
     src/Module/LarpnetSitemap.php \

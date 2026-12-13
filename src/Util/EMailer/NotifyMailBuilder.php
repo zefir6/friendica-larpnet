@@ -150,6 +150,12 @@ class NotifyMailBuilder extends MailBuilder
 	{
 		$this->itemLink = $link;
 
+		// larpnet: the item link is the email's button, and notification emails link their settings
+		$this->linkNotificationSettings = true;
+		if ($link !== '' && $this->actionUrl === '') {
+			$this->withAction($link, $this->l10n->t('Open %s', (string) $this->config->get('config', 'sitename')));
+		}
+
 		return $this;
 	}
 
@@ -185,6 +191,8 @@ class NotifyMailBuilder extends MailBuilder
 			'$title'           => $this->title,
 			'$htmlversion'     => $htmlVersion,
 			'$content_allowed' => $this->contentAllowed,
+			'$action_url'      => $this->actionUrl,
+			'$action_label'    => $this->actionLabel,
 		]);
 
 	}

@@ -380,7 +380,7 @@ final readonly class ConversationRenderer
 		$paramsByMode = [
 			self::MODE_NETWORK   => ['contactid', 'search', 'star', 'order', 'bmark', 'liked', 'conv', 'nets', 'cmin', 'cmax', 'file', 'channel', 'no_sharer', 'accounttype'],
 			self::MODE_CHANNEL   => ['no_sharer', 'accounttype'],
-			self::MODE_COMMUNITY => ['no_sharer', 'accounttype'],
+			self::MODE_COMMUNITY => ['no_sharer', 'accounttype', 'subview'], // larpnet: subview of the Larpnet tab
 			self::MODE_CONTACTS  => [],
 			self::MODE_PROFILE   => [],
 			self::MODE_NOTES     => [],
