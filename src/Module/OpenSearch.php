@@ -68,8 +68,8 @@ class OpenSearch extends BaseModule
 		}
 
 		if (!empty($shortcut_icon)) {
+			$imagedata     = $this->getIconSize($shortcut_icon);
 			$shortcut_icon = Network::addBasePath($shortcut_icon, $this->baseUrl);
-			$imagedata     = getimagesize($shortcut_icon);
 		}
 
 		if (!empty($imagedata)) {
@@ -105,5 +105,30 @@ class OpenSearch extends BaseModule
 		]);
 
 		$this->earlyHttpExit($xml->saveXML(), Response::TYPE_XML, 'application/opensearchdescription+xml');
+	}
+
+	/**
+	 * Reads local icons from disk; only icons on other hosts are fetched over HTTP.
+	 */
+	private function getIconSize(string $icon): array|false
+	{
+		$icon = trim($icon);
+		$host = parse_url($icon, PHP_URL_HOST);
+
+		if (!empty($host) && $host !== $this->baseUrl->getHost()) {
+			$size = @getimagesize($icon);
+		} else {
+			$root = realpath($this->basePath);
+			$file = realpath($root . '/' . ltrim((string) parse_url($icon, PHP_URL_PATH), '/'));
+
+			$is_local = $root !== false && $file !== false && is_file($file) && str_starts_with($file, $root . '/');
+			$size     = $is_local ? @getimagesize($file) : false;
+		}
+
+		if ($size === false) {
+			$this->logger->notice('Shortcut icon is missing or not a readable image, using the default icon', ['icon' => $icon]);
+		}
+
+		return $size;
 	}
 }
