@@ -498,7 +498,7 @@ final class PostTemplateBuilder
 		$ignore_thread = false;
 		if ($threadLevel === 1 && $this->uid) {
 			$ignored = Post\ThreadUser::getIgnored($item['uri-id'] ?? 0, $this->uid);
-			if ($ignored || $item['mention']) {
+			if ($ignored || !empty($item['mention'])) {
 				$ignore_thread = [
 					'do'        => $this->l10n->t('Turn off related notifications'),
 					'undo'      => $this->l10n->t('Turn on related notifications'),

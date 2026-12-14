@@ -15,6 +15,7 @@ use Friendica\BaseModule;
 use Friendica\Core\Config\Capability\IManageConfigValues;
 use Friendica\Core\L10n;
 use Friendica\Util\BasePath;
+use Friendica\Util\Images;
 use Friendica\Util\Network;
 use Friendica\Util\Profiler;
 use Friendica\Util\XML;
@@ -68,8 +69,8 @@ class OpenSearch extends BaseModule
 		}
 
 		if (!empty($shortcut_icon)) {
+			$imagedata     = $this->getIconSize($shortcut_icon);
 			$shortcut_icon = Network::addBasePath($shortcut_icon, $this->baseUrl);
-			$imagedata     = getimagesize($shortcut_icon);
 		}
 
 		if (!empty($imagedata)) {
@@ -105,5 +106,35 @@ class OpenSearch extends BaseModule
 		]);
 
 		$this->earlyHttpExit($xml->saveXML(), Response::TYPE_XML, 'application/opensearchdescription+xml');
+	}
+
+	/**
+	 * Reads icons that are files of this installation from disk. Uploaded photos
+	 * and icons on other hosts go through the image info cache.
+	 */
+	private function getIconSize(string $icon): array
+	{
+		$icon = trim($icon);
+		$url  = Network::addBasePath($icon, $this->baseUrl);
+		$path = (string) parse_url($url, PHP_URL_PATH);
+		$size = false;
+
+		if (parse_url($url, PHP_URL_HOST) !== $this->baseUrl->getHost() || str_starts_with($path, '/photo/')) {
+			$size = Images::getInfoFromURLCached($url);
+		} else {
+			$root = realpath($this->basePath);
+			$file = realpath($root . '/' . ltrim($path, '/'));
+
+			if ($root !== false && $file !== false && is_file($file) && str_starts_with($file, $root . '/')) {
+				$size = @getimagesize($file);
+			}
+		}
+
+		if (empty($size)) {
+			$this->logger->notice('Shortcut icon is missing or not a readable image, using the default icon', ['icon' => $icon]);
+			return [];
+		}
+
+		return $size;
 	}
 }
