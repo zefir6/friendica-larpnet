@@ -15,6 +15,7 @@ use Friendica\BaseModule;
 use Friendica\Core\Config\Capability\IManageConfigValues;
 use Friendica\Core\L10n;
 use Friendica\Util\BasePath;
+use Friendica\Util\Images;
 use Friendica\Util\Network;
 use Friendica\Util\Profiler;
 use Friendica\Util\XML;
@@ -108,25 +109,30 @@ class OpenSearch extends BaseModule
 	}
 
 	/**
-	 * Reads local icons from disk; only icons on other hosts are fetched over HTTP.
+	 * Reads icons that are files of this installation from disk. Uploaded photos
+	 * and icons on other hosts go through the image info cache.
 	 */
-	private function getIconSize(string $icon): array|false
+	private function getIconSize(string $icon): array
 	{
 		$icon = trim($icon);
-		$host = parse_url($icon, PHP_URL_HOST);
+		$url  = Network::addBasePath($icon, $this->baseUrl);
+		$path = (string) parse_url($url, PHP_URL_PATH);
+		$size = false;
 
-		if (!empty($host) && $host !== $this->baseUrl->getHost()) {
-			$size = @getimagesize($icon);
+		if (parse_url($url, PHP_URL_HOST) !== $this->baseUrl->getHost() || str_starts_with($path, '/photo/')) {
+			$size = Images::getInfoFromURLCached($url);
 		} else {
 			$root = realpath($this->basePath);
-			$file = realpath($root . '/' . ltrim((string) parse_url($icon, PHP_URL_PATH), '/'));
+			$file = realpath($root . '/' . ltrim($path, '/'));
 
-			$is_local = $root !== false && $file !== false && is_file($file) && str_starts_with($file, $root . '/');
-			$size     = $is_local ? @getimagesize($file) : false;
+			if ($root !== false && $file !== false && is_file($file) && str_starts_with($file, $root . '/')) {
+				$size = @getimagesize($file);
+			}
 		}
 
-		if ($size === false) {
+		if (empty($size)) {
 			$this->logger->notice('Shortcut icon is missing or not a readable image, using the default icon', ['icon' => $icon]);
+			return [];
 		}
 
 		return $size;

@@ -315,6 +315,7 @@ function item_process(array $post, array $request, bool $preview, string $return
 		$post['writable']           = true;
 		$post['sensitive']          = false;
 		$post['post-reason']        = Item::PR_LOCAL;
+		$post['mention']            = false;
 		$post['owner-contact-type'] = Contact::TYPE_PERSON;
 		$post['owner-network']      = Protocol::DFRN;
 
