@@ -56,8 +56,10 @@ function blockbot_init_1()
 	}
 
 	// larpnet: Apple's and Google's app-link verifiers are bots by design;
-	// these two files are public metadata (see LarpnetAppLinks).
-	if (in_array(parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH), ['/.well-known/apple-app-site-association', '/.well-known/assetlinks.json'], true)) {
+	// these two files are public metadata (see LarpnetAppLinks). /opensearch is
+	// public metadata too, and Safari reads it with an agent that is listed as a
+	// generic HTTP library below (com.apple.Safari.SearchHelper).
+	if (in_array(parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH), ['/.well-known/apple-app-site-association', '/.well-known/assetlinks.json', '/opensearch'], true)) {
 		return;
 	}
 
