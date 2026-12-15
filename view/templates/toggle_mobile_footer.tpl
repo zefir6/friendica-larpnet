@@ -5,5 +5,5 @@
   * SPDX-License-Identifier: AGPL-3.0-or-later
   *}}
 
-<a id="toggle_mobile_link" href="{{$toggle_link}}">{{$toggle_text}}</a>
+<a id="toggle_mobile_link" href="{{$toggle_link}}" rel="nofollow">{{$toggle_text}}</a>
 
