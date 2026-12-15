@@ -5100,8 +5100,10 @@ body.mod-oauth {
 	color: #e0245e !important;
 }
 
-/* larpnet: photo uploads in the editors (js/dropzone-factory.js) */
-.dropzone.lp-dz {
+/* larpnet: photo uploads in the editors (js/dropzone-factory.js).
+   dropzone.min.frio.css comes after this file, hence the doubled class. */
+.dropzone.lp-dz.lp-dz,
+.dropzone.lp-dz.lp-dz.dz-clickable {
 	position: relative;
 	border: none;
 	padding: 0;
