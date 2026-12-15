@@ -14,6 +14,7 @@ use Friendica\Core\Session\Capability\IHandleSessions;
 use Friendica\Core\System;
 use Friendica\Network\HTTPException\BadRequestException;
 use Friendica\Util;
+use GuzzleHttp\Psr7\Exception\MalformedUriException;
 use GuzzleHttp\Psr7\Uri;
 use Psr\Log\LoggerInterface;
 
@@ -31,7 +32,11 @@ class ToggleMobile extends BaseModule
 	{
 		$address = $request['address'] ?? '' ?: $this->baseUrl;
 
-		$uri = new Uri($address);
+		try {
+			$uri = new Uri((string) $address);
+		} catch (MalformedUriException) {
+			throw new BadRequestException();
+		}
 
 		if (!$this->baseUrl->isLocalUri($uri)) {
 			throw new BadRequestException();
