@@ -311,28 +311,6 @@ class Page implements ArrayAccess
 	}
 
 	/**
-	 * Returns the complete URL of the current page, e.g.: http(s)://something.com/network
-	 *
-	 * Taken from http://webcheatsheet.com/php/get_current_page_url.php
-	 */
-	private function curPageURL(): string
-	{
-		$pageURL = 'http';
-		if (!empty($_SERVER["HTTPS"]) && ($_SERVER["HTTPS"] == "on")) {
-			$pageURL .= "s";
-		}
-
-		$pageURL .= "://";
-
-		if ($_SERVER["SERVER_PORT"] != "80" && $_SERVER["SERVER_PORT"] != "443") {
-			$pageURL .= $_SERVER["SERVER_NAME"] . ":" . $_SERVER["SERVER_PORT"] . $_SERVER["REQUEST_URI"];
-		} else {
-			$pageURL .= $_SERVER["SERVER_NAME"] . $_SERVER["REQUEST_URI"];
-		}
-		return $pageURL;
-	}
-
-	/**
 	 * Initializes Page->page['footer'].
 	 *
 	 * Includes:
@@ -341,12 +319,14 @@ class Page implements ArrayAccess
 	 * - Registered footer scripts (through App->registerFooterScript())
 	 * - footer.tpl template
 	 *
-	 * @param Mode $mode The Friendica runtime mode
-	 * @param L10n $l10n The l10n instance
+	 * @param BaseURL   $baseURL The Friendica Base URL
+	 * @param Arguments $args    The Friendica App arguments
+	 * @param Mode      $mode    The Friendica runtime mode
+	 * @param L10n      $l10n    The l10n instance
 	 *
 	 * @throws HTTPException\InternalServerErrorException
 	 */
-	private function initFooter(IHandleUserSessions $session, Mode $mode, L10n $l10n)
+	private function initFooter(IHandleUserSessions $session, BaseURL $baseURL, Arguments $args, Mode $mode, L10n $l10n)
 	{
 		// If you're just visiting, let javascript take you home
 		if (!empty($_SESSION['visitor_home'])) {
@@ -363,10 +343,12 @@ class Page implements ArrayAccess
 		 * Add a "toggle mobile" link if we're using a mobile device
 		 */
 		if ($mode->isMobile() || $mode->isTablet()) {
+			// larpnet: not built from SERVER_NAME/SERVER_PORT, behind a proxy these describe the web server container
+			$address = urlencode($baseURL . '/' . $args->getQueryString());
 			if (isset($_SESSION['show-mobile']) && !$_SESSION['show-mobile']) {
-				$link = 'toggle_mobile?address=' . urlencode($this->curPageURL());
+				$link = 'toggle_mobile?address=' . $address;
 			} else {
-				$link = 'toggle_mobile?off=1&address=' . urlencode($this->curPageURL());
+				$link = 'toggle_mobile?off=1&address=' . $address;
 			}
 			$this->page['footer'] .= Renderer::replaceMacros(Renderer::getMarkupTemplate("toggle_mobile_footer.tpl"), [
 				'$toggle_link' => $link,
@@ -508,7 +490,7 @@ class Page implements ArrayAccess
 		/* Build the page ending -- this is stuff that goes right before
 		 * the closing </body> tag
 		 */
-		$this->initFooter($session, $mode, $l10n);
+		$this->initFooter($session, $baseURL, $args, $mode, $l10n);
 
 		$profiler->set(microtime(true) - $timestamp, 'aftermath');
 
