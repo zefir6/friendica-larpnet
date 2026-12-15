@@ -114,9 +114,43 @@ class BaseURL extends Uri implements UriInterface
 		System::externalRedirect($redirectTo);
 	}
 
+	/**
+	 * Whether the URL points to this node: same host (ignoring "www." and letter case), http or https, the default or the
+	 * same port, and inside the base path.
+	 *
+	 * larpnet: this used to compare only how the normalised strings began, so "https://example.com.evil.net/" and
+	 * "https://example.com@evil.net/" counted as local.
+	 */
 	public function isLocalUrl(string $url): bool
 	{
-		return str_starts_with(Strings::normaliseLink($url), Strings::normaliseLink((string) $this));
+		// Browsers read a backslash as a slash and drop tabs and newlines, PHP's parse_url() doesn't:
+		// "https://evil.net\@example.com/" is example.com for parse_url() but evil.net for a browser.
+		if (preg_match('/[\\x00-\\x20\\x7f\\\\]/', $url)) {
+			return false;
+		}
+
+		$parts = parse_url($url);
+		if (empty($parts['host']) || !in_array(strtolower($parts['scheme'] ?? ''), ['http', 'https'], true)) {
+			return false;
+		}
+
+		if (isset($parts['user']) || isset($parts['pass'])) {
+			return false;
+		}
+
+		$normaliseHost = static fn (string $host): string => (string) preg_replace('/^www\\./', '', strtolower(rtrim($host, '.')));
+		if ($normaliseHost($parts['host']) !== $normaliseHost($this->getHost())) {
+			return false;
+		}
+
+		if (isset($parts['port']) && !in_array($parts['port'], [80, 443, $this->getPort()], true)) {
+			return false;
+		}
+
+		$basePath = rtrim($this->getPath(), '/');
+		$path     = $parts['path'] ?? '';
+
+		return $basePath === '' || $path === $basePath || str_starts_with($path, $basePath . '/');
 	}
 
 	public function isLocalUri(UriInterface $uri): bool
