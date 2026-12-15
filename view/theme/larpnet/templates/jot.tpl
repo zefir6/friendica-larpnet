@@ -131,6 +131,7 @@
 					{{/if}}
 
 					<ul id="profile-jot-submit-wrapper" class="jothidden nav nav-pills">
+						<li><button type="button" class="btn-link icon" id="jot-add-photo" style="cursor: pointer;" aria-label="{{$upload}}" title="{{$upload}}" onclick="dzFactory.pickPhotos('#jot-text-wrap');"><i class="ri ri-image-add-line" aria-hidden="true"></i></button></li>
 						{{if $poll_option_placeholders}}
 						<li><button type="button" class="btn-link icon" id="toggle-poll" style="cursor: pointer;" aria-label="{{$poll_title}}" title="{{$poll_title}}" onclick="togglePoll();"><i class="ri ri-bar-chart-2-line"></i></button></li>
 						{{/if}}
