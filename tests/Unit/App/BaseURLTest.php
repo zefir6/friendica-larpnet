@@ -211,4 +211,44 @@ class BaseURLTest extends TestCase
 
 		$baseUrl->redirect('https://friendica.other');
 	}
+
+	public static function provideIsLocalUrlTestData(): array
+	{
+		return [
+			'same site'                 => ['https://friendica.local', 'https://friendica.local/profile/test', true],
+			'site root'                 => ['https://friendica.local', 'https://friendica.local', true],
+			'http for https'            => ['https://friendica.local', 'http://friendica.local/network', true],
+			'www prefix'                => ['https://friendica.local', 'https://www.friendica.local/network', true],
+			'upper case host'           => ['https://friendica.local', 'https://FRIENDICA.local/network', true],
+			'default port'              => ['https://friendica.local', 'https://friendica.local:443/network', true],
+			'normalised link'           => ['https://friendica.local', 'http://friendica.local/profile/test', true],
+			'longer host name'          => ['https://friendica.local', 'https://friendica.local.evil.net/network', false],
+			'user info'                 => ['https://friendica.local', 'https://friendica.local@evil.net/network', false],
+			'user info with local host' => ['https://friendica.local', 'https://evil.net@friendica.local/network', false],
+			'backslash'                 => ['https://friendica.local', 'https://evil.net\\@friendica.local/network', false],
+			'tab'                       => ['https://friendica.local', "https://evil.net\t@friendica.local/", false],
+			'other port'                => ['https://friendica.local', 'https://friendica.local:8080/network', false],
+			'other scheme'              => ['https://friendica.local', 'javascript://friendica.local/%0aalert(1)', false],
+			'no host'                   => ['https://friendica.local', 'http://:8080/network', false],
+			'relative path'             => ['https://friendica.local', 'network', false],
+			'protocol relative'         => ['https://friendica.local', '//friendica.local/network', false],
+			'empty'                     => ['https://friendica.local', '', false],
+			'other site'                => ['https://friendica.local', 'https://evil.net/https://friendica.local', false],
+			'sub path'                  => ['https://friendica.local/sub', 'https://friendica.local/sub/network', true],
+			'sub path itself'           => ['https://friendica.local/sub', 'https://friendica.local/sub', true],
+			'longer sub path'           => ['https://friendica.local/sub', 'https://friendica.local/subway/network', false],
+			'outside sub path'          => ['https://friendica.local/sub', 'https://friendica.local/network', false],
+		];
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider('provideIsLocalUrlTestData')]
+	public function testIsLocalUrl(string $base, string $url, bool $expect): void
+	{
+		$config = self::createStub(IManageConfigValues::class);
+		$config->method('get')->willReturnCallback(fn (string $category, string $key): mixed => ($category === 'system' && $key === 'url') ? $base : null);
+
+		$baseUrl = new BaseURL($config, self::createStub(LoggerInterface::class));
+
+		self::assertSame($expect, $baseUrl->isLocalUrl($url));
+	}
 }
