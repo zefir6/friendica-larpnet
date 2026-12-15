@@ -5099,3 +5099,178 @@ body.mod-oauth {
 .button-likes.active {
 	color: #e0245e !important;
 }
+
+/* larpnet: photo uploads in the editors (js/dropzone-factory.js) */
+.dropzone.lp-dz {
+	position: relative;
+	border: none;
+	padding: 0;
+	margin-bottom: 0;
+	background: transparent;
+	overflow: visible;
+	cursor: default;
+}
+.dropzone.lp-dz .dz-message {
+	display: none;
+}
+.dropzone.lp-dz.dz-drag-hover::after {
+	content: "";
+	position: absolute;
+	inset: 0;
+	border: 2px dashed var(--ln-brand, $link_color);
+	border-radius: 8px;
+	background: color-mix(in srgb, var(--ln-brand, $link_color) 10%, transparent);
+	pointer-events: none;
+	z-index: 5;
+}
+.lp-upload-strip {
+	display: none;
+	gap: 10px;
+	padding: 10px 2px 4px;
+	overflow-x: auto;
+	scrollbar-width: thin;
+}
+.lp-upload-strip.lp-upload-strip-active {
+	display: flex;
+}
+.lp-upload {
+	position: relative;
+	flex: 0 0 auto;
+	width: 96px;
+}
+.lp-upload-thumb {
+	position: relative;
+	width: 96px;
+	height: 96px;
+	border-radius: 10px;
+	overflow: hidden;
+	background: var(--ln-inset, #f1eef3);
+	border: 1px solid var(--ln-edge, rgba(0, 0, 0, 0.08));
+	display: flex;
+	align-items: center;
+	justify-content: center;
+}
+.lp-upload-thumb img {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+	transition: filter 0.2s, opacity 0.2s;
+}
+.lp-upload-thumb img:not([src]) {
+	display: none;
+}
+.lp-upload-fileicon {
+	font-size: 32px;
+	color: var(--ln-text-muted, $font_color_lighter);
+}
+.lp-upload.lp-upload-image .lp-upload-fileicon {
+	display: none;
+}
+/* uploading: dim the picture, thin bar along the bottom */
+.lp-upload.dz-processing:not(.dz-complete) .lp-upload-thumb img {
+	opacity: 0.55;
+}
+.lp-upload-progress {
+	display: none;
+	position: absolute;
+	left: 8px;
+	right: 8px;
+	top: 82px;
+	height: 5px;
+	border-radius: 3px;
+	background: rgba(0, 0, 0, 0.35);
+	overflow: hidden;
+}
+.lp-upload.dz-processing:not(.dz-complete) .lp-upload-progress {
+	display: block;
+}
+.lp-upload-progress span {
+	display: block;
+	height: 100%;
+	width: 0;
+	background: #fff;
+	transition: width 0.2s linear;
+}
+.lp-upload-state {
+	display: none;
+	position: absolute;
+	left: 6px;
+	top: 6px;
+	width: 22px;
+	height: 22px;
+	border-radius: 50%;
+	color: #fff;
+	font-size: 15px;
+	line-height: 22px;
+	text-align: center;
+	box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+}
+.lp-upload-ok {
+	background: #2e9d5b;
+}
+.lp-upload-fail {
+	background: #c62f3c;
+}
+.lp-upload.dz-success .lp-upload-ok {
+	display: block;
+	animation: lp-upload-pop 0.25s ease-out;
+}
+.lp-upload.dz-error .lp-upload-fail {
+	display: block;
+}
+.lp-upload.dz-error .lp-upload-thumb {
+	border-color: #c62f3c;
+}
+.lp-upload.dz-error .lp-upload-thumb img {
+	filter: grayscale(1);
+	opacity: 0.5;
+}
+@keyframes lp-upload-pop {
+	from { transform: scale(0.4); opacity: 0; }
+	to { transform: scale(1); opacity: 1; }
+}
+.lp-upload-remove {
+	position: absolute;
+	right: 5px;
+	top: 5px;
+	width: 24px;
+	height: 24px;
+	padding: 0;
+	border: none;
+	border-radius: 50%;
+	background: rgba(0, 0, 0, 0.6);
+	color: #fff;
+	font-size: 16px;
+	line-height: 24px;
+	text-align: center;
+	cursor: pointer;
+	z-index: 2;
+}
+.lp-upload-remove:hover,
+.lp-upload-remove:focus-visible {
+	background: rgba(0, 0, 0, 0.85);
+}
+.lp-upload-name {
+	margin-top: 4px;
+	font-size: 11px;
+	line-height: 1.3;
+	color: var(--ln-text-muted, $font_color_lighter);
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+.lp-upload-error {
+	display: none;
+	font-size: 11px;
+	line-height: 1.3;
+	color: #c62f3c;
+	word-wrap: break-word;
+}
+.lp-upload.dz-error .lp-upload-error {
+	display: block;
+}
+.lp-upload.dz-error .lp-upload-name {
+	display: none;
+}

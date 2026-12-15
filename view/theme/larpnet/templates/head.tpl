@@ -185,7 +185,7 @@
 	{{/if}}
 	<script type="text/javascript" src="view/theme/larpnet/js/textedit.js?v={{$VERSION}}-{{$smarty.const.LARPNET_BUILD}}"></script>
 	<script type="text/javascript" src="vendor/enyo/dropzone/dist/min/dropzone.min.js?v={{$VERSION}}-{{$smarty.const.LARPNET_BUILD}}"></script>
-	<script type="text/javascript" src="view/js/dropzone-factory.js?v={{$VERSION}}-{{$smarty.const.LARPNET_BUILD}}"></script>
+	<script type="text/javascript" src="view/theme/larpnet/js/dropzone-factory.js?v={{$VERSION}}-{{$smarty.const.LARPNET_BUILD}}"></script>
 	<script type="text/javascript"> const dzFactory = new DzFactory({{$max_imagesize}});</script>
 	<script type="text/javascript" src="view/js/fancybox/jquery.fancybox.min.js?v={{$VERSION}}-{{$smarty.const.LARPNET_BUILD}}"></script>
 	<script type="text/javascript" src="view/js/fancybox/fancybox.config.js?v={{$VERSION}}-{{$smarty.const.LARPNET_BUILD}}"></script>
