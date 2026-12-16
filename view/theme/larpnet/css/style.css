@@ -5268,7 +5268,7 @@ body.mod-oauth {
 	font-size: 11px;
 	line-height: 1.3;
 	color: #c62f3c;
-	word-wrap: break-word;
+	overflow-wrap: anywhere;
 }
 .lp-upload.dz-error .lp-upload-error {
 	display: block;
