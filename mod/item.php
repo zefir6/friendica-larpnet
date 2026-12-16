@@ -264,6 +264,37 @@ function item_insert(int $uid, array $request, bool $preview, string $return_pat
 	// NOTREACHED
 }
 
+/**
+ * Larpnet: photos and files uploaded in the web editors are not put into the
+ * text box as BBCode; the larpnet theme's js/dropzone-factory.js sends each
+ * one's BBCode as `larpnet_media[]` next to the text, and it is added here,
+ * one per line after the text. Same as if it had been typed into the body.
+ *
+ * @param string $body  Text from the editor
+ * @param mixed  $media `larpnet_media` request value (array of BBCode strings)
+ */
+function item_larpnet_append_media(string $body, $media): string
+{
+	if (!is_array($media)) {
+		return $body;
+	}
+
+	$lines = [];
+	foreach ($media as $bbcode) {
+		if (is_string($bbcode) && trim($bbcode) !== '') {
+			$lines[] = trim($bbcode);
+		}
+	}
+
+	if (!$lines) {
+		return $body;
+	}
+
+	$body = rtrim($body);
+
+	return ($body === '' ? '' : $body . "\n") . implode("\n", $lines);
+}
+
 function item_process(array $post, array $request, bool $preview, string $return_path): array
 {
 	$post['self']            = true;
@@ -272,7 +303,7 @@ function item_process(array $post, array $request, bool $preview, string $return
 	$post['title']           = trim($request['title'] ?? '');
 	$post['content-warning'] = trim($request['summary'] ?? '');
 	$post['sensitive']       = !empty($request['sensitive'] ?? false);
-	$post['body']            = $request['body'] ?? '';
+	$post['body']            = item_larpnet_append_media($request['body'] ?? '', $request['larpnet_media'] ?? []);
 	$post['location']        = trim($request['location'] ?? '');
 	$post['coord']           = trim($request['coord'] ?? '');
 

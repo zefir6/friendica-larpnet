@@ -96,16 +96,21 @@
 		 **/
 
 		/* callback */
-		$('body').on('fbrowser.photo.main', function(e, filename, embedcode, id) {
+		$('body').on('fbrowser.photo.main', function(e, filename, embedcode, id, img) {
 			///@todo this part isn't ideal and need to be done in a better way
 			jotTextOpenUI(document.getElementById("profile-jot-text"));
 			jotActive();
-			addeditortext(embedcode);
+			// larpnet: a thumbnail under the text, like an upload (js/dropzone-factory.js)
+			if (!dzFactory.addExisting('#jot-text-wrap', embedcode, img, filename, true)) {
+				addeditortext(embedcode);
+			}
 		})
 		.on('fbrowser.attachment.main', function(e, filename, embedcode, id) {
 			jotTextOpenUI(document.getElementById("profile-jot-text"));
 			jotActive();
-			addeditortext(embedcode);
+			if (!dzFactory.addExisting('#jot-text-wrap', embedcode, null, filename, false)) {
+				addeditortext(embedcode);
+			}
 		})
 		// Asynchronous jot submission
 		.on('submit', '#profile-jot-form', function (e) {
