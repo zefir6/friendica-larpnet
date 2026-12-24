@@ -285,6 +285,7 @@ return [
 			'/larpnet/accounts/{id:\d+}/profile'                            => [Module\Api\Mastodon\LarpnetProfile::class,                   [R::GET         ]], // larpnet: profile details in the apps
 			'/larpnet/network[/{action:filters}]'                           => [Module\Api\Mastodon\LarpnetNetwork::class,                   [R::GET         ]], // larpnet: home tab filters in the apps
 			'/larpnet/subviews'                                             => [Module\Api\Mastodon\LarpnetSubviews::class,                  [R::GET         ]], // larpnet: Larpnet tab subviews in the apps
+			'/larpnet/sso'                                                  => [Module\Api\Mastodon\LarpnetSso::class,                       [R::GET         ]], // larpnet: Google / Apple sign-in on this server (public, for the apps' login hint)
 			'/lists'                                                        => [Module\Api\Mastodon\Lists::class,                        [R::GET, R::POST]],
 			'/lists/{id:\d+}'                                               => [Module\Api\Mastodon\Lists::class,                        [R::GET, R::PUT, R::DELETE]],
 			'/lists/{id:\d+}/accounts'                                      => [Module\Api\Mastodon\Lists\Accounts::class,               [R::GET, R::POST, R::DELETE]],

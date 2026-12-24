@@ -177,7 +177,8 @@ class Login extends BaseModule
 				'$register' => $reg,
 
 				// Larpnet: store links under the form (login.tpl).
-				'$larpnet_apps' => \Friendica\Content\LarpnetApps::links(),
+				// Not when an app opened the page to log in (its OAuth sheet): it is the app already.
+				'$larpnet_apps' => str_starts_with(ltrim((string) ($return_path ?? ''), '/'), 'oauth/') ? null : \Friendica\Content\LarpnetApps::links(),
 
 				'$lostpass' => DI::l10n()->t('Forgot your password?'),
 				'$lostlink' => DI::l10n()->t('Password Reset'),
