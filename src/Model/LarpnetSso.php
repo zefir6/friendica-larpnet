@@ -443,11 +443,10 @@ class LarpnetSso
 			DI::config()->set('larpnet', 'google_client_secret', $secret);
 		}
 
-		$pem = trim(str_replace(["\r\n", '\n'], "\n", (string) ($post['larpnet_sso_apple_private_key'] ?? '')));
-		if ($pem !== '') {
-			$key     = openssl_pkey_get_private($pem);
-			$details = $key ? openssl_pkey_get_details($key) : false;
-			if (!$details || ($details['type'] ?? null) !== OPENSSL_KEYTYPE_EC) {
+		$pasted = trim((string) ($post['larpnet_sso_apple_private_key'] ?? ''));
+		if ($pasted !== '') {
+			$pem = self::normalizePrivateKey($pasted);
+			if ($pem === null) {
 				$errors[] = $l10n->t('The Apple private key is not a valid .p8 key. It was not saved.');
 			} else {
 				DI::config()->set('larpnet', 'apple_private_key', $pem);
@@ -463,6 +462,35 @@ class LarpnetSso
 		}
 
 		return $errors;
+	}
+
+	/**
+	 * A clean PEM of an EC private key (Apple's .p8) from whatever was pasted: with or without the
+	 * BEGIN/END lines, with extra spaces, tabs, Windows/Mac line ends, literal "\n" or invisible
+	 * characters. Null if it is no EC private key.
+	 */
+	public static function normalizePrivateKey(string $pasted): ?string
+	{
+		$body = str_replace('\n', "\n", $pasted);
+		$body = (string) preg_replace('/-----(BEGIN|END)[^-]*-----/', '', $body);
+		$body = (string) preg_replace('~[^A-Za-z0-9+/=]~', '', $body);
+		if ($body === '' || base64_decode($body, true) === false) {
+			return null;
+		}
+
+		$pem     = "-----BEGIN PRIVATE KEY-----\n" . chunk_split($body, 64, "\n") . "-----END PRIVATE KEY-----\n";
+		$key     = openssl_pkey_get_private($pem);
+		$details = $key ? openssl_pkey_get_details($key) : false;
+		if (!$details || ($details['type'] ?? null) !== OPENSSL_KEYTYPE_EC) {
+			$reasons = [];
+			while ($error = openssl_error_string()) {
+				$reasons[] = $error;
+			}
+			DI::logger()->notice('larpnet sso: Apple private key not accepted', ['length' => strlen($body), 'openssl' => $reasons]);
+			return null;
+		}
+
+		return $pem;
 	}
 
 	/**
