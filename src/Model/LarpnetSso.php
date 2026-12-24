@@ -58,10 +58,33 @@ class LarpnetSso
 		return self::PROVIDERS[$provider]['name'] ?? $provider;
 	}
 
-	/** The admin's on/off switch (Admin > Site), on unless turned off. Keys stay saved while off. */
-	public static function isSwitchedOn(): bool
+	/**
+	 * The admin's checkbox for a provider (Admin > Site, `larpnet.<provider>_enabled`), on unless
+	 * turned off. Its keys stay saved while it is off.
+	 */
+	public static function isSwitchedOn(string $provider): bool
 	{
-		return (string) DI::config()->get('larpnet', 'sso_enabled', '1') !== '0';
+		return (string) DI::config()->get('larpnet', $provider . '_enabled', '1') !== '0';
+	}
+
+	/** @return string[] the labels of the admin fields a provider still lacks */
+	public static function missingFields(string $provider): array
+	{
+		$labels = [
+			'google_client_id'     => DI::l10n()->t('Client ID'),
+			'google_client_secret' => DI::l10n()->t('Client secret'),
+			'apple_client_id'      => DI::l10n()->t('Services ID'),
+			'apple_team_id'        => DI::l10n()->t('Team ID'),
+			'apple_key_id'         => DI::l10n()->t('Key ID'),
+			'apple_private_key'    => DI::l10n()->t('Private key (.p8)'),
+		];
+		$missing = [];
+		foreach (self::PROVIDERS[$provider]['keys'] ?? [] as $key) {
+			if (self::config($key) === '') {
+				$missing[] = $labels[$key];
+			}
+		}
+		return $missing;
 	}
 
 	public static function isConfigured(string $provider): bool
@@ -80,7 +103,7 @@ class LarpnetSso
 	/** Shown and usable: switched on and fully configured. */
 	public static function isEnabled(string $provider): bool
 	{
-		return self::isSwitchedOn() && self::isConfigured($provider);
+		return self::isSwitchedOn($provider) && self::isConfigured($provider);
 	}
 
 	/** @return string[] the configured providers, Google first */
@@ -364,32 +387,30 @@ class LarpnetSso
 			? $l10n->t('Saved. Leave empty to keep it, enter a new one to replace it.')
 			: $l10n->t('Not set.');
 		$state = fn (string $provider): string => match (true) {
-			!self::isConfigured($provider) => $l10n->t('Off: fill in every field below to show the button.'),
-			!self::isSwitchedOn()          => $l10n->t('Ready, but sign-in with Google and Apple is switched off above.'),
+			!self::isSwitchedOn($provider) => $l10n->t('Off.'),
+			!self::isConfigured($provider) => $l10n->t('Off: missing %s.', implode(', ', self::missingFields($provider))),
 			default                        => $l10n->t('On: the button is shown on the login and registration pages.'),
 		};
 
 		return [
 			'$larpnet_sso_title' => $l10n->t('Sign in with Google and Apple'),
-			'$larpnet_sso_intro' => $l10n->t('People can sign in and sign up on the website and in the phone apps with their Google or Apple account. A provider is off until all its fields are filled in.'),
-
-			'$larpnet_sso_enabled' => ['larpnet_sso_enabled', $l10n->t('Allow signing in with Google and Apple'), self::isSwitchedOn(), $l10n->t('Off: the buttons disappear and nobody can sign in or sign up with Google or Apple (people use their Larpnet password). The keys below stay saved, and connected accounts work again when you switch it back on.')],
+			'$larpnet_sso_intro' => $l10n->t('People can sign in and sign up on the website and in the phone apps with their Google or Apple account. Turned off, the button disappears and nobody can sign in with that provider (people use their Larpnet password); its keys stay saved, and connected accounts work again when you turn it back on.'),
 
 			'$larpnet_sso_google'       => 'Google',
 			'$larpnet_sso_google_state' => $state(self::GOOGLE),
 			'$larpnet_sso_google_help'  => $l10n->t('Google Cloud Console > APIs & Services > Credentials > OAuth client ID, type "Web application". Authorized redirect URI: %s', self::redirectUri(self::GOOGLE)),
+			'$google_enabled'           => ['larpnet_sso_google_enabled', $l10n->t('Enable sign-in with Google'), self::isSwitchedOn(self::GOOGLE), ''],
 			'$google_client_id'         => ['larpnet_sso_google_client_id', $l10n->t('Client ID'), self::config('google_client_id'), ''],
 			'$google_client_secret'     => ['larpnet_sso_google_client_secret', $l10n->t('Client secret'), '', $saved('google_client_secret'), '', 'autocomplete="new-password"'],
-			'$google_clear'             => ['larpnet_sso_google_clear', $l10n->t('Turn off and remove the Google settings'), false, ''],
 
 			'$larpnet_sso_apple'       => 'Apple',
 			'$larpnet_sso_apple_state' => $state(self::APPLE),
 			'$larpnet_sso_apple_help'  => $l10n->t('Apple Developer > Certificates, Identifiers & Profiles: a Services ID with Sign in with Apple, domain %s and return URL %s; and a key with Sign in with Apple (the .p8 file).', DI::baseUrl()->getHost(), self::redirectUri(self::APPLE)),
+			'$apple_enabled'           => ['larpnet_sso_apple_enabled', $l10n->t('Enable sign-in with Apple'), self::isSwitchedOn(self::APPLE), ''],
 			'$apple_client_id'         => ['larpnet_sso_apple_client_id', $l10n->t('Services ID'), self::config('apple_client_id'), $l10n->t('e.g. pl.larpnet.web')],
 			'$apple_team_id'           => ['larpnet_sso_apple_team_id', $l10n->t('Team ID'), self::config('apple_team_id'), ''],
 			'$apple_key_id'            => ['larpnet_sso_apple_key_id', $l10n->t('Key ID'), self::config('apple_key_id'), ''],
 			'$apple_private_key'       => ['larpnet_sso_apple_private_key', $l10n->t('Private key (.p8)'), '', $saved('apple_private_key') . ' ' . $l10n->t('Paste the whole file, from -----BEGIN PRIVATE KEY----- to -----END PRIVATE KEY-----.')],
-			'$apple_clear'             => ['larpnet_sso_apple_clear', $l10n->t('Turn off and remove the Apple settings'), false, ''],
 		];
 	}
 
@@ -406,8 +427,6 @@ class LarpnetSso
 
 		$l10n   = DI::l10n();
 		$errors = [];
-
-		DI::config()->set('larpnet', 'sso_enabled', empty($post['larpnet_sso_enabled']) ? '0' : '1');
 
 		foreach (self::ADMIN_PLAIN as $key) {
 			$value = trim((string) ($post['larpnet_sso_' . $key] ?? ''));
@@ -436,10 +455,10 @@ class LarpnetSso
 		}
 
 		foreach ([self::GOOGLE, self::APPLE] as $provider) {
-			if (!empty($post['larpnet_sso_' . $provider . '_clear'])) {
-				foreach (self::PROVIDERS[$provider]['keys'] as $key) {
-					DI::config()->delete('larpnet', $key);
-				}
+			$on = !empty($post['larpnet_sso_' . $provider . '_enabled']);
+			DI::config()->set('larpnet', $provider . '_enabled', $on ? '1' : '0');
+			if ($on && ($missing = self::missingFields($provider))) {
+				$errors[] = $l10n->t('%s stays off until these are filled in: %s.', self::name($provider), implode(', ', $missing));
 			}
 		}
 
