@@ -1546,6 +1546,17 @@ input.lnc-hidden-file-input {
 }
 
 /* @mentions in a message (mentions.js). */
+/* Web addresses in messages. */
+.lnc-link {
+  color: var(--lnc-accent);
+  text-decoration: underline;
+  overflow-wrap: anywhere;
+}
+
+.lnc-message-mine .lnc-link {
+  color: inherit;
+}
+
 .lnc-mention {
   font-weight: 600;
   color: var(--lnc-accent);
