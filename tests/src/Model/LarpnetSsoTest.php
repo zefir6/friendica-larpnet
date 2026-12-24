@@ -29,6 +29,36 @@ class LarpnetSsoTest extends TestCase
 		}
 	}
 
+	/** Apple's .p8 pasted in the admin form, however the browser/editor mangled it. */
+	public function testNormalizePrivateKey(): void
+	{
+		$key = openssl_pkey_new(['private_key_type' => OPENSSL_KEYTYPE_EC, 'curve_name' => 'prime256v1']);
+		openssl_pkey_export($key, $pem);
+		$this->assertStringContainsString('BEGIN PRIVATE KEY', $pem);
+
+		$body  = trim(preg_replace('/-----[^-]+-----/', '', $pem));
+		$lines = explode("\n", $body);
+
+		$pastes = [
+			'as is'          => $pem,
+			'no begin/end'   => $body,
+			'one line'       => implode('', $lines),
+			'CRLF'           => str_replace("\n", "\r\n", $pem),
+			'CR only'        => str_replace("\n", "\r", $pem),
+			'indented'       => "  " . str_replace("\n", "\n\t ", $pem),
+			'literal \\n'   => str_replace("\n", '\n', $pem),
+			'nbsp + zwsp'    => "\u{00A0}" . str_replace("\n", "\u{200B}\n", $pem) . "\u{00A0}",
+		];
+
+		foreach ($pastes as $name => $paste) {
+			$clean = LarpnetSso::normalizePrivateKey($paste);
+			$this->assertNotNull($clean, $name);
+			$this->assertSame(openssl_pkey_get_details($key)['key'], openssl_pkey_get_details(openssl_pkey_get_private($clean))['key'], $name);
+		}
+
+		$this->assertNull(LarpnetSso::normalizePrivateKey('-----BEGIN PRIVATE KEY-----'));
+	}
+
 	public function testDecodeIdToken(): void
 	{
 		$payload = rtrim(strtr(base64_encode(json_encode(['sub' => '123', 'email' => 'a@b.pl', 'email_verified' => 'true'])), '+/', '-_'), '=');
