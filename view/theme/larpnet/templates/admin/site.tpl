@@ -112,23 +112,22 @@
 					<div class="panel-body">
 						<input type="hidden" name="larpnet_sso_form" value="1">
 						<p>{{$larpnet_sso_intro}}</p>
-						{{include file="field_checkbox.tpl" field=$larpnet_sso_enabled}}
 
 						<h3>{{$larpnet_sso_google}}</h3>
 						<p><strong>{{$larpnet_sso_google_state}}</strong></p>
 						<p class="help-block">{{$larpnet_sso_google_help}}</p>
+						{{include file="field_checkbox.tpl" field=$google_enabled}}
 						{{include file="field_input.tpl" field=$google_client_id}}
 						{{include file="field_password.tpl" field=$google_client_secret}}
-						{{include file="field_checkbox.tpl" field=$google_clear}}
 
 						<h3>{{$larpnet_sso_apple}}</h3>
 						<p><strong>{{$larpnet_sso_apple_state}}</strong></p>
 						<p class="help-block">{{$larpnet_sso_apple_help}}</p>
+						{{include file="field_checkbox.tpl" field=$apple_enabled}}
 						{{include file="field_input.tpl" field=$apple_client_id}}
 						{{include file="field_input.tpl" field=$apple_team_id}}
 						{{include file="field_input.tpl" field=$apple_key_id}}
 						{{include file="field_textarea.tpl" field=$apple_private_key}}
-						{{include file="field_checkbox.tpl" field=$apple_clear}}
 					</div>
 					<div class="panel-footer">
 						<input type="submit" name="page_site" class="btn btn-primary" value="{{$submit}}"/>
