@@ -337,6 +337,97 @@ class LarpnetSso
 		return $nickname;
 	}
 
+	// -- Admin > Site > "Sign in with Google and Apple" (larpnet admin/site.tpl) -------
+
+	/** Plain settings, shown and edited as they are. */
+	private const ADMIN_PLAIN = ['google_client_id', 'apple_client_id', 'apple_team_id', 'apple_key_id'];
+
+	/**
+	 * The form fields (field_input / field_password / field_textarea / field_checkbox arrays).
+	 */
+	public static function adminFields(): array
+	{
+		$l10n  = DI::l10n();
+		$saved = fn (string $key): string => self::config($key) !== ''
+			? $l10n->t('Saved. Leave empty to keep it, enter a new one to replace it.')
+			: $l10n->t('Not set.');
+		$state = fn (string $provider): string => self::isEnabled($provider)
+			? $l10n->t('On: the button is shown on the login and registration pages.')
+			: $l10n->t('Off: fill in every field below to show the button.');
+
+		return [
+			'$larpnet_sso_title' => $l10n->t('Sign in with Google and Apple'),
+			'$larpnet_sso_intro' => $l10n->t('People can sign in and sign up on the website and in the phone apps with their Google or Apple account. A provider is off until all its fields are filled in.'),
+
+			'$larpnet_sso_google'       => 'Google',
+			'$larpnet_sso_google_state' => $state(self::GOOGLE),
+			'$larpnet_sso_google_help'  => $l10n->t('Google Cloud Console > APIs & Services > Credentials > OAuth client ID, type "Web application". Authorized redirect URI: %s', self::redirectUri(self::GOOGLE)),
+			'$google_client_id'         => ['larpnet_sso_google_client_id', $l10n->t('Client ID'), self::config('google_client_id'), ''],
+			'$google_client_secret'     => ['larpnet_sso_google_client_secret', $l10n->t('Client secret'), '', $saved('google_client_secret'), '', 'autocomplete="new-password"'],
+			'$google_clear'             => ['larpnet_sso_google_clear', $l10n->t('Turn off and remove the Google settings'), false, ''],
+
+			'$larpnet_sso_apple'       => 'Apple',
+			'$larpnet_sso_apple_state' => $state(self::APPLE),
+			'$larpnet_sso_apple_help'  => $l10n->t('Apple Developer > Certificates, Identifiers & Profiles: a Services ID with Sign in with Apple, domain %s and return URL %s; and a key with Sign in with Apple (the .p8 file).', DI::baseUrl()->getHost(), self::redirectUri(self::APPLE)),
+			'$apple_client_id'         => ['larpnet_sso_apple_client_id', $l10n->t('Services ID'), self::config('apple_client_id'), $l10n->t('e.g. pl.larpnet.web')],
+			'$apple_team_id'           => ['larpnet_sso_apple_team_id', $l10n->t('Team ID'), self::config('apple_team_id'), ''],
+			'$apple_key_id'            => ['larpnet_sso_apple_key_id', $l10n->t('Key ID'), self::config('apple_key_id'), ''],
+			'$apple_private_key'       => ['larpnet_sso_apple_private_key', $l10n->t('Private key (.p8)'), '', $saved('apple_private_key') . ' ' . $l10n->t('Paste the whole file, from -----BEGIN PRIVATE KEY----- to -----END PRIVATE KEY-----.')],
+			'$apple_clear'             => ['larpnet_sso_apple_clear', $l10n->t('Turn off and remove the Apple settings'), false, ''],
+		];
+	}
+
+	/**
+	 * Saves the admin form. Only runs when the form had the section (larpnet theme).
+	 *
+	 * @return string[] user-facing problems; nothing is saved for a field that has one
+	 */
+	public static function saveAdminSettings(array $post): array
+	{
+		if (empty($post['larpnet_sso_form'])) {
+			return [];
+		}
+
+		$l10n   = DI::l10n();
+		$errors = [];
+
+		foreach (self::ADMIN_PLAIN as $key) {
+			$value = trim((string) ($post['larpnet_sso_' . $key] ?? ''));
+			if ($value === '') {
+				DI::config()->delete('larpnet', $key);
+			} else {
+				DI::config()->set('larpnet', $key, $value);
+			}
+		}
+
+		// Secrets are never sent back to the browser: an empty field keeps the saved value.
+		$secret = trim((string) ($post['larpnet_sso_google_client_secret'] ?? ''));
+		if ($secret !== '') {
+			DI::config()->set('larpnet', 'google_client_secret', $secret);
+		}
+
+		$pem = trim(str_replace(["\r\n", '\n'], "\n", (string) ($post['larpnet_sso_apple_private_key'] ?? '')));
+		if ($pem !== '') {
+			$key     = openssl_pkey_get_private($pem);
+			$details = $key ? openssl_pkey_get_details($key) : false;
+			if (!$details || ($details['type'] ?? null) !== OPENSSL_KEYTYPE_EC) {
+				$errors[] = $l10n->t('The Apple private key is not a valid .p8 key. It was not saved.');
+			} else {
+				DI::config()->set('larpnet', 'apple_private_key', $pem);
+			}
+		}
+
+		foreach ([self::GOOGLE, self::APPLE] as $provider) {
+			if (!empty($post['larpnet_sso_' . $provider . '_clear'])) {
+				foreach (self::PROVIDERS[$provider]['keys'] as $key) {
+					DI::config()->delete('larpnet', $key);
+				}
+			}
+		}
+
+		return $errors;
+	}
+
 	private static function config(string $key): string
 	{
 		return trim((string) DI::config()->get('larpnet', $key));

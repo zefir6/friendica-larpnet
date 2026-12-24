@@ -3576,3 +3576,24 @@ $a->strings['Sign-in with Google or Apple is not set up on this server.'] = 'Log
 $a->strings['Connected: %s (since %s)'] = 'Połączono: %s (od %s)';
 $a->strings['Disconnect'] = 'Odłącz';
 $a->strings['Connect %s'] = 'Połącz z %s';
+
+// larpnet: Admin > Site, sign in with Google / Apple
+$a->strings['Saved. Leave empty to keep it, enter a new one to replace it.'] = 'Zapisano. Zostaw puste, żeby zachować, albo wpisz nowe, żeby zastąpić.';
+$a->strings['Not set.'] = 'Nie ustawiono.';
+$a->strings['On: the button is shown on the login and registration pages.'] = 'Włączone: przycisk jest na stronach logowania i rejestracji.';
+$a->strings['Off: fill in every field below to show the button.'] = 'Wyłączone: wypełnij wszystkie pola poniżej, żeby pokazać przycisk.';
+$a->strings['Sign in with Google and Apple'] = 'Logowanie przez Google i Apple';
+$a->strings['People can sign in and sign up on the website and in the phone apps with their Google or Apple account. A provider is off until all its fields are filled in.'] = 'Ludzie mogą logować się i rejestrować na stronie i w aplikacjach na telefon kontem Google lub Apple. Dostawca jest wyłączony, dopóki wszystkie jego pola nie są wypełnione.';
+$a->strings['Google Cloud Console > APIs & Services > Credentials > OAuth client ID, type "Web application". Authorized redirect URI: %s'] = 'Google Cloud Console > Interfejsy API i usługi > Dane logowania > Identyfikator klienta OAuth, typ „Aplikacja internetowa”. Autoryzowany identyfikator URI przekierowania: %s';
+$a->strings['Client ID'] = 'Identyfikator klienta (Client ID)';
+$a->strings['Client secret'] = 'Tajny klucz klienta (Client secret)';
+$a->strings['Turn off and remove the Google settings'] = 'Wyłącz i usuń ustawienia Google';
+$a->strings['Apple Developer > Certificates, Identifiers & Profiles: a Services ID with Sign in with Apple, domain %s and return URL %s; and a key with Sign in with Apple (the .p8 file).'] = 'Apple Developer > Certificates, Identifiers & Profiles: Services ID z Sign in with Apple, domena %s i adres powrotu %s; oraz klucz z Sign in with Apple (plik .p8).';
+$a->strings['Services ID'] = 'Services ID';
+$a->strings['e.g. pl.larpnet.web'] = 'np. pl.larpnet.web';
+$a->strings['Team ID'] = 'Team ID';
+$a->strings['Key ID'] = 'Key ID';
+$a->strings['Private key (.p8)'] = 'Klucz prywatny (.p8)';
+$a->strings['Paste the whole file, from -----BEGIN PRIVATE KEY----- to -----END PRIVATE KEY-----.'] = 'Wklej cały plik, od -----BEGIN PRIVATE KEY----- do -----END PRIVATE KEY-----.';
+$a->strings['Turn off and remove the Apple settings'] = 'Wyłącz i usuń ustawienia Apple';
+$a->strings['The Apple private key is not a valid .p8 key. It was not saved.'] = 'Klucz prywatny Apple nie jest poprawnym kluczem .p8. Nie został zapisany.';
