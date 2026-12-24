@@ -3597,3 +3597,7 @@ $a->strings['Private key (.p8)'] = 'Klucz prywatny (.p8)';
 $a->strings['Paste the whole file, from -----BEGIN PRIVATE KEY----- to -----END PRIVATE KEY-----.'] = 'Wklej cały plik, od -----BEGIN PRIVATE KEY----- do -----END PRIVATE KEY-----.';
 $a->strings['Turn off and remove the Apple settings'] = 'Wyłącz i usuń ustawienia Apple';
 $a->strings['The Apple private key is not a valid .p8 key. It was not saved.'] = 'Klucz prywatny Apple nie jest poprawnym kluczem .p8. Nie został zapisany.';
+$a->strings['Ready, but sign-in with Google and Apple is switched off above.'] = 'Gotowe, ale logowanie przez Google i Apple jest wyłączone wyżej.';
+$a->strings['Allow signing in with Google and Apple'] = 'Zezwalaj na logowanie przez Google i Apple';
+$a->strings['Off: the buttons disappear and nobody can sign in or sign up with Google or Apple (people use their Larpnet password). The keys below stay saved, and connected accounts work again when you switch it back on.'] = 'Wyłączone: przyciski znikają i nikt nie może zalogować się ani zarejestrować przez Google lub Apple (ludzie używają hasła do Larpnetu). Klucze poniżej zostają zapisane, a połączone konta znów działają po ponownym włączeniu.';
+$a->strings['Sign-in with Google or Apple is switched off on this server.'] = 'Logowanie przez Google lub Apple jest wyłączone na tym serwerze.';

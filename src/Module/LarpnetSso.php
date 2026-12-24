@@ -223,7 +223,8 @@ class LarpnetSso extends BaseModule
 		self::checkFormSecurityTokenRedirectOnError('sso/signup', 'larpnet_sso_signup');
 
 		$signup = DI::session()->get(self::SESSION_SIGNUP);
-		if (!is_array($signup)) {
+		if (!is_array($signup) || !Sso::isEnabled((string) $signup['provider'])) {
+			DI::session()->remove(self::SESSION_SIGNUP);
 			DI::baseUrl()->redirect('login');
 		}
 		if (!empty($request['cancel'])) {

@@ -58,7 +58,13 @@ class LarpnetSso
 		return self::PROVIDERS[$provider]['name'] ?? $provider;
 	}
 
-	public static function isEnabled(string $provider): bool
+	/** The admin's on/off switch (Admin > Site), on unless turned off. Keys stay saved while off. */
+	public static function isSwitchedOn(): bool
+	{
+		return (string) DI::config()->get('larpnet', 'sso_enabled', '1') !== '0';
+	}
+
+	public static function isConfigured(string $provider): bool
 	{
 		if (!self::isProvider($provider)) {
 			return false;
@@ -69,6 +75,12 @@ class LarpnetSso
 			}
 		}
 		return true;
+	}
+
+	/** Shown and usable: switched on and fully configured. */
+	public static function isEnabled(string $provider): bool
+	{
+		return self::isSwitchedOn() && self::isConfigured($provider);
 	}
 
 	/** @return string[] the configured providers, Google first */
@@ -351,13 +363,17 @@ class LarpnetSso
 		$saved = fn (string $key): string => self::config($key) !== ''
 			? $l10n->t('Saved. Leave empty to keep it, enter a new one to replace it.')
 			: $l10n->t('Not set.');
-		$state = fn (string $provider): string => self::isEnabled($provider)
-			? $l10n->t('On: the button is shown on the login and registration pages.')
-			: $l10n->t('Off: fill in every field below to show the button.');
+		$state = fn (string $provider): string => match (true) {
+			!self::isConfigured($provider) => $l10n->t('Off: fill in every field below to show the button.'),
+			!self::isSwitchedOn()          => $l10n->t('Ready, but sign-in with Google and Apple is switched off above.'),
+			default                        => $l10n->t('On: the button is shown on the login and registration pages.'),
+		};
 
 		return [
 			'$larpnet_sso_title' => $l10n->t('Sign in with Google and Apple'),
 			'$larpnet_sso_intro' => $l10n->t('People can sign in and sign up on the website and in the phone apps with their Google or Apple account. A provider is off until all its fields are filled in.'),
+
+			'$larpnet_sso_enabled'      => ['larpnet_sso_enabled', $l10n->t('Allow signing in with Google and Apple'), self::isSwitchedOn(), $l10n->t('Off: the buttons disappear and nobody can sign in or sign up with Google or Apple (people use their Larpnet password). The keys below stay saved, and connected accounts work again when you switch it back on.')],
 
 			'$larpnet_sso_google'       => 'Google',
 			'$larpnet_sso_google_state' => $state(self::GOOGLE),
@@ -390,6 +406,8 @@ class LarpnetSso
 
 		$l10n   = DI::l10n();
 		$errors = [];
+
+		DI::config()->set('larpnet', 'sso_enabled', empty($post['larpnet_sso_enabled']) ? '0' : '1');
 
 		foreach (self::ADMIN_PLAIN as $key) {
 			$value = trim((string) ($post['larpnet_sso_' . $key] ?? ''));

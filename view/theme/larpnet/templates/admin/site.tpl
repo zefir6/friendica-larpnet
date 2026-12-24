@@ -112,6 +112,7 @@
 					<div class="panel-body">
 						<input type="hidden" name="larpnet_sso_form" value="1">
 						<p>{{$larpnet_sso_intro}}</p>
+						{{include file="field_checkbox.tpl" field=$larpnet_sso_enabled}}
 
 						<h3>{{$larpnet_sso_google}}</h3>
 						<p><strong>{{$larpnet_sso_google_state}}</strong></p>

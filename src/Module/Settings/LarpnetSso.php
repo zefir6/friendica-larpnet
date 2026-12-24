@@ -70,7 +70,9 @@ class LarpnetSso extends BaseSettings
 			'$providers'  => $providers,
 			'$allowed'    => !LarpnetLinkedAccount::isGroupOrPage($uid) && !$this->session->getSubManagedUserId(),
 			'$notallowed' => $this->t('Groups and pages are reached through the account of their owner.'),
-			'$none'       => $this->t('Sign-in with Google or Apple is not set up on this server.'),
+			'$none'       => \Friendica\Model\LarpnetSso::isSwitchedOn()
+				? $this->t('Sign-in with Google or Apple is not set up on this server.')
+				: $this->t('Sign-in with Google or Apple is switched off on this server.'),
 			'$disconnect' => $this->t('Disconnect'),
 			'$form_security_token' => self::getFormSecurityToken('larpnet_sso_settings'),
 		]);
