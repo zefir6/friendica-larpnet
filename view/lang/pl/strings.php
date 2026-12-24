@@ -3549,3 +3549,30 @@ $a->strings['If the button does not work, open this link:'] = 'Jeśli przycisk n
 $a->strings['Choose a new password'] = 'Ustaw nowe hasło';
 $a->strings['Hello %1$s, we received a request to reset the password of your account at %2$s.'] = 'Cześć %1$s, ktoś poprosił o zmianę hasła do Twojego konta w serwisie %2$s.';
 $a->strings['The link is valid for one hour. If you did not ask for this, ignore this email: your password stays as it is.'] = 'Link jest ważny przez godzinę. Jeśli to nie Ty, zignoruj tę wiadomość: Twoje hasło się nie zmieni.';
+
+// larpnet: sign in with Google / Apple (Module\LarpnetSso)
+$a->strings['Sign in with %s'] = 'Zaloguj przez %s';
+$a->strings['Sign up with %s'] = 'Zarejestruj przez %s';
+$a->strings['or with email and password'] = 'albo e-mailem i hasłem';
+$a->strings['Create your Larpnet account'] = 'Załóż konto na Larpnecie';
+$a->strings['You signed in with %s as %s. Choose your username on Larpnet to finish.'] = 'Zalogowano przez %s jako %s. Wybierz nazwę użytkownika na Larpnecie, aby dokończyć.';
+$a->strings['Username'] = 'Nazwa użytkownika';
+$a->strings['Your login and the address of your profile: %s/profile/<em>username</em>. Lower-case letters, digits and _.'] = 'Twój login i adres profilu: %s/profile/<em>nazwa</em>. Małe litery, cyfry i _.';
+$a->strings['Leave a message for the admin. Who are you, why do you want to join?'] = 'Napisz kilka słów administratorowi: kim jesteś i dlaczego chcesz dołączyć?';
+$a->strings['Create account'] = 'Załóż konto';
+$a->strings['By creating an account you accept the <a href="%s">terms of service</a>.'] = 'Zakładając konto, akceptujesz <a href="%s">regulamin</a>.';
+$a->strings['This %s account is already connected to another Larpnet account.'] = 'To konto %s jest już połączone z innym kontem na Larpnecie.';
+$a->strings['%s account connected. You can now sign in with it.'] = 'Połączono konto %s. Możesz się nim teraz logować.';
+$a->strings['%s did not confirm an email address for this account. Please sign in with your Larpnet password or register with the form.'] = '%s nie potwierdził adresu e-mail tego konta. Zaloguj się hasłem do Larpnetu albo zarejestruj przez formularz.';
+$a->strings['There is already a Larpnet account with the address %s. Sign in with its password (or use "Forgot your password?"), then connect %s in Settings.'] = 'Na Larpnecie jest już konto z adresem %s. Zaloguj się jego hasłem (albo użyj „Nie pamiętasz hasła?”), a potem połącz %s w Ustawieniach.';
+$a->strings['There is no Larpnet account for this %s account, and registration is closed.'] = 'Nie ma konta na Larpnecie dla tego konta %s, a rejestracja jest zamknięta.';
+$a->strings['Your account was created and is waiting for approval by an administrator. You will get an email when it is approved; then sign in with %s.'] = 'Konto zostało założone i czeka na zatwierdzenie przez administratora. Dostaniesz e-mail, gdy to nastąpi; wtedy zaloguj się przez %s.';
+$a->strings['Signing in did not work. Please try again.'] = 'Logowanie się nie udało. Spróbuj ponownie.';
+$a->strings['%s account disconnected.'] = 'Odłączono konto %s.';
+$a->strings['Google and Apple'] = 'Google i Apple';
+$a->strings['Sign in to Larpnet, also in the phone apps, with your Google or Apple account instead of the password. Your Larpnet password keeps working.'] = 'Loguj się do Larpnetu, także w aplikacjach na telefon, kontem Google lub Apple zamiast hasła. Hasło do Larpnetu nadal działa.';
+$a->strings['Groups and pages are reached through the account of their owner.'] = 'Do grup i stron wchodzi się przez konto ich właściciela.';
+$a->strings['Sign-in with Google or Apple is not set up on this server.'] = 'Logowanie przez Google lub Apple nie jest skonfigurowane na tym serwerze.';
+$a->strings['Connected: %s (since %s)'] = 'Połączono: %s (od %s)';
+$a->strings['Disconnect'] = 'Odłącz';
+$a->strings['Connect %s'] = 'Połącz z %s';

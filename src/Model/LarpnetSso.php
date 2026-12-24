@@ -1,0 +1,354 @@
+<?php
+
+// Copyright (C) 2010-2026, the Friendica project
+// SPDX-FileCopyrightText: 2010-2026 the Friendica project
+//
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+namespace Friendica\Model;
+
+use Friendica\Database\DBA;
+use Friendica\DI;
+use Friendica\Util\DateTimeFormat;
+use Friendica\Util\Strings;
+
+/**
+ * larpnet: sign-in with Google and Apple (OpenID Connect, authorization code flow).
+ *
+ * Only the web does the provider dance (`Module\LarpnetSso`); the native apps sign in through
+ * the web login page in a Custom Tab / ASWebAuthenticationSession, so they get it for free.
+ *
+ * Settings (`bin/console config larpnet <key> <value>`), a provider is off until all are set:
+ *   google_client_id, google_client_secret
+ *   apple_client_id (the Services ID), apple_team_id, apple_key_id, apple_private_key (the .p8, PEM)
+ *
+ * The id_token comes straight from the provider's token endpoint over TLS, authenticated with
+ * our client secret, so its signature isn't checked again (OpenID Connect Core 3.1.3.7);
+ * issuer, audience, expiry and nonce are.
+ */
+class LarpnetSso
+{
+	public const GOOGLE = 'google';
+	public const APPLE  = 'apple';
+
+	private const PROVIDERS = [
+		self::GOOGLE => [
+			'name'      => 'Google',
+			'authorize' => 'https://accounts.google.com/o/oauth2/v2/auth',
+			'token'     => 'https://oauth2.googleapis.com/token',
+			'issuers'   => ['https://accounts.google.com', 'accounts.google.com'],
+			'keys'      => ['google_client_id', 'google_client_secret'],
+		],
+		self::APPLE => [
+			'name'      => 'Apple',
+			'authorize' => 'https://appleid.apple.com/auth/authorize',
+			'token'     => 'https://appleid.apple.com/auth/token',
+			'issuers'   => ['https://appleid.apple.com'],
+			'keys'      => ['apple_client_id', 'apple_team_id', 'apple_key_id', 'apple_private_key'],
+		],
+	];
+
+	public static function isProvider(string $provider): bool
+	{
+		return isset(self::PROVIDERS[$provider]);
+	}
+
+	public static function name(string $provider): string
+	{
+		return self::PROVIDERS[$provider]['name'] ?? $provider;
+	}
+
+	public static function isEnabled(string $provider): bool
+	{
+		if (!self::isProvider($provider)) {
+			return false;
+		}
+		foreach (self::PROVIDERS[$provider]['keys'] as $key) {
+			if (trim((string) DI::config()->get('larpnet', $key)) === '') {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	/** @return string[] the configured providers, Google first */
+	public static function enabledProviders(): array
+	{
+		return array_values(array_filter(array_keys(self::PROVIDERS), [self::class, 'isEnabled']));
+	}
+
+	/**
+	 * The buttons under the login and registration forms (larpnet `login.tpl`, `register.tpl`).
+	 *
+	 * @return array<array{provider: string, name: string, url: string, label: string}>
+	 */
+	public static function buttons(string $returnPath, bool $signup = false): array
+	{
+		$buttons = [];
+		foreach (self::enabledProviders() as $provider) {
+			$buttons[] = [
+				'provider' => $provider,
+				'name'     => self::name($provider),
+				'url'      => 'sso/' . $provider . ($returnPath !== '' ? '?' . http_build_query(['return_path' => $returnPath]) : ''),
+				'label'    => $signup
+					? DI::l10n()->t('Sign up with %s', self::name($provider))
+					: DI::l10n()->t('Sign in with %s', self::name($provider)),
+			];
+		}
+		return $buttons;
+	}
+
+	public static function redirectUri(string $provider): string
+	{
+		return DI::baseUrl() . '/sso/' . $provider . '/callback';
+	}
+
+	/**
+	 * Where to send the browser. $verifier: PKCE, Google only.
+	 */
+	public static function authorizeUrl(string $provider, string $state, string $nonce, string $verifier): string
+	{
+		$params = [
+			'client_id'     => self::config($provider . '_client_id'),
+			'redirect_uri'  => self::redirectUri($provider),
+			'response_type' => 'code',
+			'state'         => $state,
+			'nonce'         => $nonce,
+		];
+
+		if ($provider === self::GOOGLE) {
+			$params += [
+				'scope'                 => 'openid email profile',
+				'code_challenge'        => self::base64url(hash('sha256', $verifier, true)),
+				'code_challenge_method' => 'S256',
+				'prompt'                => 'select_account',
+			];
+		} else {
+			// Apple only returns name and email with form_post, and the name only the first time.
+			$params += [
+				'scope'         => 'name email',
+				'response_mode' => 'form_post',
+			];
+		}
+
+		return self::PROVIDERS[$provider]['authorize'] . '?' . http_build_query($params);
+	}
+
+	/**
+	 * Trades the code for the identity.
+	 *
+	 * @return array{subject: string, email: string, email_verified: bool, name: string}
+	 * @throws \RuntimeException on any failure (logged; the message is not for users)
+	 */
+	public static function exchange(string $provider, string $code, string $nonce, string $verifier): array
+	{
+		$params = [
+			'grant_type'    => 'authorization_code',
+			'code'          => $code,
+			'redirect_uri'  => self::redirectUri($provider),
+			'client_id'     => self::config($provider . '_client_id'),
+			'client_secret' => $provider === self::APPLE ? self::appleClientSecret() : self::config('google_client_secret'),
+		];
+		if ($provider === self::GOOGLE) {
+			$params['code_verifier'] = $verifier;
+		}
+
+		$response = DI::httpClient()->post(self::PROVIDERS[$provider]['token'], $params, ['Accept' => 'application/json']);
+		$data     = json_decode($response->getBodyString(), true);
+		if (!$response->isSuccess() || !is_array($data) || empty($data['id_token'])) {
+			throw new \RuntimeException('token endpoint answered ' . $response->getReturnCode() . ': ' . substr($response->getBodyString(), 0, 300));
+		}
+
+		$claims = self::decodeIdToken((string) $data['id_token']);
+
+		if (!in_array($claims['iss'] ?? '', self::PROVIDERS[$provider]['issuers'], true)) {
+			throw new \RuntimeException('wrong issuer: ' . ($claims['iss'] ?? ''));
+		}
+		$aud = (array) ($claims['aud'] ?? []);
+		if (!in_array(self::config($provider . '_client_id'), $aud, true)) {
+			throw new \RuntimeException('wrong audience');
+		}
+		if ((int) ($claims['exp'] ?? 0) < time() - 60) {
+			throw new \RuntimeException('expired id_token');
+		}
+		if (!hash_equals($nonce, (string) ($claims['nonce'] ?? ''))) {
+			throw new \RuntimeException('nonce mismatch');
+		}
+		if (empty($claims['sub'])) {
+			throw new \RuntimeException('no subject');
+		}
+
+		$verified = $claims['email_verified'] ?? false;
+
+		return [
+			'subject'        => (string) $claims['sub'],
+			'email'          => strtolower(trim((string) ($claims['email'] ?? ''))),
+			// Apple sends "true" as a string
+			'email_verified' => $verified === true || $verified === 'true',
+			'name'           => trim((string) ($claims['name'] ?? '')),
+		];
+	}
+
+	/** @return array the id_token's claims */
+	public static function decodeIdToken(string $jwt): array
+	{
+		$parts = explode('.', $jwt);
+		if (count($parts) !== 3) {
+			throw new \RuntimeException('malformed id_token');
+		}
+		$claims = json_decode(self::base64urlDecode($parts[1]), true);
+		if (!is_array($claims)) {
+			throw new \RuntimeException('malformed id_token payload');
+		}
+		return $claims;
+	}
+
+	/**
+	 * Apple's client secret: an ES256 JWT signed with the Sign in with Apple key, valid 5 minutes.
+	 */
+	public static function appleClientSecret(): string
+	{
+		$header  = ['alg' => 'ES256', 'kid' => self::config('apple_key_id')];
+		$payload = [
+			'iss' => self::config('apple_team_id'),
+			'iat' => time(),
+			'exp' => time() + 300,
+			'aud' => 'https://appleid.apple.com',
+			'sub' => self::config('apple_client_id'),
+		];
+
+		$input = self::base64url(json_encode($header)) . '.' . self::base64url(json_encode($payload));
+
+		// The .p8 may be stored on one line with literal \n (bin/console config).
+		$key = openssl_pkey_get_private(str_replace('\n', "\n", self::config('apple_private_key')));
+		if ($key === false || !openssl_sign($input, $der, $key, OPENSSL_ALGO_SHA256)) {
+			throw new \RuntimeException('cannot sign with apple_private_key');
+		}
+
+		return $input . '.' . self::base64url(self::derToRawSignature($der));
+	}
+
+	/** An ECDSA DER signature (SEQUENCE of two INTEGERs) as JWS wants it: r and s, 32 bytes each. */
+	public static function derToRawSignature(string $der): string
+	{
+		$offset = 2;
+		if (ord($der[1]) & 0x80) {
+			$offset += ord($der[1]) & 0x7f;
+		}
+
+		$raw = '';
+		for ($i = 0; $i < 2; $i++) {
+			if (ord($der[$offset]) !== 0x02) {
+				throw new \RuntimeException('bad DER signature');
+			}
+			$length  = ord($der[$offset + 1]);
+			$integer = substr($der, $offset + 2, $length);
+			$offset += 2 + $length;
+			$raw .= str_pad(ltrim($integer, "\x00"), 32, "\x00", STR_PAD_LEFT);
+		}
+
+		return $raw;
+	}
+
+	public static function randomToken(): string
+	{
+		return Strings::getRandomHex(32);
+	}
+
+	// -- Linked identities -------------------------------------------------------
+
+	public static function findUid(string $provider, string $subject): ?int
+	{
+		$row = DBA::selectFirst('larpnet-sso-identity', ['uid'], ['provider' => $provider, 'subject' => $subject]);
+		return DBA::isResult($row) ? (int) $row['uid'] : null;
+	}
+
+	public static function link(int $uid, string $provider, string $subject, string $email): void
+	{
+		DBA::delete('larpnet-sso-identity', ['uid' => $uid, 'provider' => $provider]);
+		DBA::insert('larpnet-sso-identity', [
+			'uid'        => $uid,
+			'provider'   => $provider,
+			'subject'    => $subject,
+			'email'      => $email,
+			'created'    => DateTimeFormat::utcNow(),
+			'last-login' => DateTimeFormat::utcNow(),
+		]);
+	}
+
+	public static function touch(string $provider, string $subject, string $email): void
+	{
+		$fields = ['last-login' => DateTimeFormat::utcNow()];
+		if ($email !== '') {
+			$fields['email'] = $email;
+		}
+		DBA::update('larpnet-sso-identity', $fields, ['provider' => $provider, 'subject' => $subject]);
+	}
+
+	public static function unlink(int $uid, string $provider): void
+	{
+		DBA::delete('larpnet-sso-identity', ['uid' => $uid, 'provider' => $provider]);
+	}
+
+	/** @return array<string, array{email: string, created: string}> the user's linked providers */
+	public static function forUser(int $uid): array
+	{
+		$linked = [];
+		foreach (DBA::selectToArray('larpnet-sso-identity', ['provider', 'email', 'created'], ['uid' => $uid]) as $row) {
+			$linked[$row['provider']] = ['email' => (string) $row['email'], 'created' => (string) $row['created']];
+		}
+		return $linked;
+	}
+
+	/**
+	 * The one person account with this confirmed address, if there is exactly one. Groups and
+	 * pages (`parent-uid`) share their owner's address and are never matched.
+	 */
+	public static function uidForEmail(string $email): ?int
+	{
+		if ($email === '') {
+			return null;
+		}
+		$users = DBA::selectToArray('user', ['uid'], [
+			'email'           => $email,
+			'verified'        => true,
+			'account_removed' => false,
+			'account_expired' => false,
+			'parent-uid'      => 0,
+		]);
+		return count($users) === 1 ? (int) $users[0]['uid'] : null;
+	}
+
+	/** A nickname suggestion from the address or name: lower-case letters, digits and _ only. */
+	public static function suggestNickname(string $email, string $name): string
+	{
+		$base = $email !== '' ? strstr($email, '@', true) : $name;
+		$base = strtolower(iconv('UTF-8', 'ASCII//TRANSLIT//IGNORE', (string) $base) ?: '');
+		$base = trim((string) preg_replace('/[^a-z0-9_]+/', '', $base), '_');
+		if (strlen($base) < 3) {
+			$base = 'larp' . $base;
+		}
+		$base = substr($base, 0, 24);
+
+		$nickname = $base;
+		for ($i = 2; $i < 100 && (DBA::exists('user', ['nickname' => $nickname]) || DBA::exists('userd', ['username' => $nickname])); $i++) {
+			$nickname = $base . $i;
+		}
+		return $nickname;
+	}
+
+	private static function config(string $key): string
+	{
+		return trim((string) DI::config()->get('larpnet', $key));
+	}
+
+	private static function base64url(string $data): string
+	{
+		return rtrim(strtr(base64_encode($data), '+/', '-_'), '=');
+	}
+
+	private static function base64urlDecode(string $data): string
+	{
+		return (string) base64_decode(strtr($data, '-_', '+/') . str_repeat('=', (4 - strlen($data) % 4) % 4));
+	}
+}

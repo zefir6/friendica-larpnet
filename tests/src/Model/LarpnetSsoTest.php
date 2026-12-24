@@ -1,0 +1,80 @@
+<?php
+
+// Copyright (C) 2010-2026, the Friendica project
+// SPDX-FileCopyrightText: 2010-2026 the Friendica project
+//
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+namespace Friendica\Test\src\Model;
+
+use Friendica\Model\LarpnetSso;
+use Friendica\Module\LarpnetSso as SsoModule;
+use PHPUnit\Framework\TestCase;
+
+class LarpnetSsoTest extends TestCase
+{
+	/** The raw r||s signature (Apple's client secret JWT) must verify after turning it back into DER. */
+	public function testDerToRawSignatureRoundTrip(): void
+	{
+		$key = openssl_pkey_new(['private_key_type' => OPENSSL_KEYTYPE_EC, 'curve_name' => 'prime256v1']);
+		$pub = openssl_pkey_get_details($key)['key'];
+
+		for ($i = 0; $i < 20; $i++) {
+			$data = 'payload ' . $i;
+			$this->assertTrue(openssl_sign($data, $der, $key, OPENSSL_ALGO_SHA256));
+
+			$raw = LarpnetSso::derToRawSignature($der);
+			$this->assertSame(64, strlen($raw));
+			$this->assertSame(1, openssl_verify($data, self::rawToDer($raw), $pub, OPENSSL_ALGO_SHA256));
+		}
+	}
+
+	public function testDecodeIdToken(): void
+	{
+		$payload = rtrim(strtr(base64_encode(json_encode(['sub' => '123', 'email' => 'a@b.pl', 'email_verified' => 'true'])), '+/', '-_'), '=');
+		$claims  = LarpnetSso::decodeIdToken('eyJhbGciOiJSUzI1NiJ9.' . $payload . '.sig');
+		$this->assertSame('123', $claims['sub']);
+		$this->assertSame('true', $claims['email_verified']);
+	}
+
+	public function testDecodeIdTokenMalformed(): void
+	{
+		$this->expectException(\RuntimeException::class);
+		LarpnetSso::decodeIdToken('nope');
+	}
+
+	/**
+	 * @dataProvider returnPaths
+	 */
+	public function testSafeReturnPath(string $in, string $out): void
+	{
+		$this->assertSame($out, SsoModule::safeReturnPath($in));
+	}
+
+	public static function returnPaths(): array
+	{
+		return [
+			'oauth'          => ['oauth/authorize?client_id=x&redirect_uri=pl.larpnet%3A%2F%2Foauth', 'oauth/authorize?client_id=x&redirect_uri=pl.larpnet%3A%2F%2Foauth'],
+			'leading slash'  => ['/network', 'network'],
+			'protocol rel'   => ['//evil.example/x', 'evil.example/x'],
+			'absolute'       => ['https://evil.example/', ''],
+			'javascript'     => ['javascript:alert(1)', ''],
+			'backslash'      => ['\\evil.example', ''],
+			'newline'        => ["network\r\nLocation: x", ''],
+			'empty'          => ['', ''],
+		];
+	}
+
+	private static function rawToDer(string $raw): string
+	{
+		$int = function (string $b): string {
+			$b = ltrim($b, "\x00");
+			if ($b === '' || (ord($b[0]) & 0x80)) {
+				$b = "\x00" . $b;
+			}
+			return "\x02" . chr(strlen($b)) . $b;
+		};
+		$seq = $int(substr($raw, 0, 32)) . $int(substr($raw, 32));
+		return "\x30" . chr(strlen($seq)) . $seq;
+	}
+}

@@ -4209,6 +4209,57 @@ div.login-form, .login-content-wrapper {
 	margin: 0 3px 6px;
 }
 
+/* "Sign in with Google / Apple" (larpnet_sso_buttons.tpl) */
+.larpnet-sso-buttons {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	margin: 10px 0;
+}
+.larpnet-sso-btn {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 10px;
+	font-size: 16px;
+	padding: 9px 12px;
+}
+.larpnet-sso-logo {
+	width: 18px;
+	height: 18px;
+	font-size: 18px;
+	line-height: 18px;
+}
+.larpnet-sso-apple {
+	background: #000;
+	border-color: #000;
+	color: #fff;
+}
+.larpnet-sso-apple:hover, .larpnet-sso-apple:focus {
+	background: #222;
+	color: #fff;
+}
+.larpnet-sso-or {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	color: #777;
+	margin: 18px 0 8px;
+}
+.larpnet-sso-or::before, .larpnet-sso-or::after {
+	content: "";
+	flex: 1;
+	border-top: 1px solid rgba(128, 128, 128, .35);
+}
+.larpnet-sso-list .larpnet-sso-item {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 10px;
+	padding: 10px 0;
+	border-bottom: 1px solid rgba(128, 128, 128, .2);
+}
+
 div.login-form, .login-content-wrapper,
 .mod-home.is-not-singleuser,
 .mod-login {

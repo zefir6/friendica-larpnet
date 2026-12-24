@@ -42,6 +42,13 @@
 	</div>
 </form>
 
+{{if $larpnet_sso}}
+<div id="login-sso">
+	<p class="larpnet-sso-or"><span>{{$larpnet_sso_or}}</span></p>
+	{{include file="larpnet_sso_buttons.tpl"}}
+</div>
+{{/if}}
+
 {{if $register}}
 <hr>
 <div id="login-extra-links">
