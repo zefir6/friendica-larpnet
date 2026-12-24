@@ -1247,6 +1247,16 @@ a.lnc-room-info-member-link:hover .lnc-room-info-member-name {
   color: var(--lnc-text-secondary);
 }
 
+/* Groups: the sender's avatar sits in a gutter on the left, and the name and
+   every bubble of their run start after it, so they line up. */
+.lnc-message-in-group {
+  padding-left: 28px;
+}
+
+.lnc-message-in-group .lnc-message-sender {
+  margin-left: -28px;
+}
+
 .lnc-message-sender .lnc-profile-link {
   display: inline-flex;
   align-items: center;
@@ -1546,6 +1556,17 @@ input.lnc-hidden-file-input {
 }
 
 /* @mentions in a message (mentions.js). */
+/* Web addresses in messages. */
+.lnc-link {
+  color: var(--lnc-accent);
+  text-decoration: underline;
+  overflow-wrap: anywhere;
+}
+
+.lnc-message-mine .lnc-link {
+  color: inherit;
+}
+
 .lnc-mention {
   font-weight: 600;
   color: var(--lnc-accent);
@@ -1769,6 +1790,58 @@ a.lnc-mention:hover {
 
 .lnc-reaction-picker button:hover {
   background: var(--lnc-accent-light);
+}
+
+/* Who reacted: shown above a reaction on hover or keyboard focus. */
+.lnc-reaction {
+  position: relative;
+}
+
+.lnc-reaction-who {
+  display: none;
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 6;
+  width: max-content;
+  max-width: 240px;
+  padding: 6px 10px;
+  background: var(--lnc-surface);
+  color: var(--lnc-text);
+  border: 1px solid var(--lnc-border);
+  border-radius: 10px;
+  box-shadow: var(--lnc-shadow-pop);
+  font-size: 0.85em;
+  font-weight: normal;
+  line-height: 1.35;
+  text-align: center;
+  white-space: normal;
+  pointer-events: none;
+}
+
+.lnc-reaction:hover .lnc-reaction-who,
+.lnc-reaction:focus-visible .lnc-reaction-who {
+  display: block;
+}
+
+.lnc-reaction-who-key {
+  display: block;
+  font-size: 1.6em;
+  line-height: 1.2;
+}
+
+.lnc-reaction-who-hint {
+  display: block;
+  margin-top: 2px;
+  color: var(--lnc-text-secondary);
+  font-size: 0.9em;
+}
+
+@media (hover: none) {
+  .lnc-reaction:hover .lnc-reaction-who {
+    display: none;
+  }
 }
 
 /* Reactions sit on the bubble's bottom edge, overlapping it a little

@@ -96,6 +96,46 @@
 			</div>
 
 
+			<!--
+			/*
+			 *    larpnet: Sign in with Google and Apple (Model\LarpnetSso::adminFields())
+			 */ -->
+			<div class="panel">
+				<div class="section-subtitle-wrapper panel-heading" role="tab" id="admin-settings-larpnet-sso">
+					<h2>
+						<button class="btn-link accordion-toggle collapsed" data-toggle="collapse" data-parent="#admin-settings" href="#admin-settings-larpnet-sso-collapse" aria-expanded="false" aria-controls="admin-settings-larpnet-sso-collapse">
+							{{$larpnet_sso_title}}
+						</button>
+					</h2>
+				</div>
+				<div id="admin-settings-larpnet-sso-collapse" class="panel-collapse collapse" role="tabpanel" aria-labelledby="admin-settings-larpnet-sso">
+					<div class="panel-body">
+						<input type="hidden" name="larpnet_sso_form" value="1">
+						<p>{{$larpnet_sso_intro}}</p>
+
+						<h3>{{$larpnet_sso_google}}</h3>
+						<p><strong>{{$larpnet_sso_google_state}}</strong></p>
+						<p class="help-block">{{$larpnet_sso_google_help}}</p>
+						{{include file="field_checkbox.tpl" field=$google_enabled}}
+						{{include file="field_input.tpl" field=$google_client_id}}
+						{{include file="field_password.tpl" field=$google_client_secret}}
+
+						<h3>{{$larpnet_sso_apple}}</h3>
+						<p><strong>{{$larpnet_sso_apple_state}}</strong></p>
+						<p class="help-block">{{$larpnet_sso_apple_help}}</p>
+						{{include file="field_checkbox.tpl" field=$apple_enabled}}
+						{{include file="field_input.tpl" field=$apple_client_id}}
+						{{include file="field_input.tpl" field=$apple_team_id}}
+						{{include file="field_input.tpl" field=$apple_key_id}}
+						{{include file="field_textarea.tpl" field=$apple_private_key}}
+					</div>
+					<div class="panel-footer">
+						<input type="submit" name="page_site" class="btn btn-primary" value="{{$submit}}"/>
+					</div>
+				</div>
+			</div>
+
+
 
 			<!--
 				/*

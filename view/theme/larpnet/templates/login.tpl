@@ -42,6 +42,13 @@
 	</div>
 </form>
 
+{{if $larpnet_sso}}
+<div id="login-sso">
+	<p class="larpnet-sso-or"><span>{{$larpnet_sso_or}}</span></p>
+	{{include file="larpnet_sso_buttons.tpl"}}
+</div>
+{{/if}}
+
 {{if $register}}
 <hr>
 <div id="login-extra-links">
@@ -55,11 +62,6 @@
 {{if $larpnet_apps}}
 <div id="login-app-links">
 	<p>Larpnet na telefon:</p>
-	<a href="{{$larpnet_apps.android}}" class="btn btn-default" target="_blank" rel="noopener">
-		<i class="ri ri-google-play-line" aria-hidden="true"></i> Android
-	</a>
-	<a href="{{$larpnet_apps.ios}}" class="btn btn-default" target="_blank" rel="noopener">
-		<i class="ri ri-apple-line" aria-hidden="true"></i> iPhone
-	</a>
+	{{include file="larpnet_store_badges.tpl"}}
 </div>
 {{/if}}

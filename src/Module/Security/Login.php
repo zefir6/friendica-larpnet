@@ -169,10 +169,16 @@ class Login extends BaseModule
 
 				'$hiddens' => ['return_path' => $return_path ?? DI::args()->getQueryString()],
 
+				// Larpnet: "Sign in with Google / Apple" (Model\LarpnetSso), keeping the return path
+				// (the apps' oauth/authorize).
+				'$larpnet_sso'    => \Friendica\Model\LarpnetSso::buttons(\Friendica\Module\LarpnetSso::safeReturnPath((string) ($return_path ?? DI::args()->getQueryString()))),
+				'$larpnet_sso_or' => DI::l10n()->t('or'),
+
 				'$register' => $reg,
 
 				// Larpnet: store links under the form (login.tpl).
-				'$larpnet_apps' => \Friendica\Content\LarpnetApps::links(),
+				// Not when an app opened the page to log in (its OAuth sheet): it is the app already.
+				'$larpnet_apps' => str_starts_with(ltrim((string) ($return_path ?? ''), '/'), 'oauth/') ? null : \Friendica\Content\LarpnetApps::links(),
 
 				'$lostpass' => DI::l10n()->t('Forgot your password?'),
 				'$lostlink' => DI::l10n()->t('Password Reset'),

@@ -9,6 +9,7 @@ import { ImageMessage, FileMessage } from './AttachmentMessage.jsx';
 import { ensureFreshOutboundSession } from './sessionFreshness.js';
 import { discard, isBeingSent, isNotSent, onOutboxChange, resend, sendInOrder, trackUnfinished, waitingMessages } from './outbox.js';
 import { mentionCandidates, mentionLinks, mentionsUser, splitMentions } from './mentions.js';
+import { splitLinks } from './links.js';
 
 // Quick reactions, same set and order as the apps (iOS 1.67 / Android 0.42.0).
 const QUICK_REACTIONS = ['👍', '❤️', '😂', '😮', '😢', '🙏'];
@@ -245,8 +246,9 @@ export function Conversation({ client, roomId, contacts, serverName, linkTarget,
   const isMessage = (ev) => !!ev && !notices.has(ev);
   const eventsById = new Map(events.filter(isMessage).map((ev) => [ev.getId(), ev]));
 
-  // Reactions (m.reaction, m.annotation) per message: key -> {count, mine}
-  // where `mine` is our own reaction event id, so tapping it again takes it back.
+  // Reactions (m.reaction, m.annotation) per message: key -> {count, mine, senders}
+  // where `mine` is our own reaction event id, so tapping it again takes it back,
+  // and `senders` who reacted, in order, for the hover list.
   const reactions = new Map();
   for (const ev of timelineEvents) {
     if (ev.getType() !== 'm.reaction' || ev.isRedacted()) {
@@ -257,14 +259,24 @@ export function Conversation({ client, roomId, contacts, serverName, linkTarget,
       continue;
     }
     const perEvent = reactions.get(rel.event_id) || new Map();
-    const entry = perEvent.get(rel.key) || { count: 0, mine: null };
+    const entry = perEvent.get(rel.key) || { count: 0, mine: null, senders: [] };
     entry.count += 1;
+    if (!entry.senders.includes(ev.getSender())) {
+      entry.senders.push(ev.getSender());
+    }
     if (ev.getSender() === client.getUserId()) {
       entry.mine = ev.getId();
     }
     perEvent.set(rel.key, entry);
     reactions.set(rel.event_id, perEvent);
   }
+
+  // "Ty, Ania i Bartek" -- who reacted, you first.
+  const reactionWho = (senders) => {
+    const me = client.getUserId();
+    const names = [...(senders.includes(me) ? ['Ty'] : []), ...senders.filter((u) => u !== me).map(senderNameOf)];
+    return names.length > 1 ? names.slice(0, -1).join(', ') + ' i ' + names[names.length - 1] : names[0] || '';
+  };
 
   const toggleReaction = async (ev, key) => {
     setReactingTo(null);
@@ -306,11 +318,24 @@ export function Conversation({ client, roomId, contacts, serverName, linkTarget,
     sendInOrder(client, roomId, content).catch((e) => console.error('larpnet chat: send failed', e));
   };
 
-  // Plain text with mentions shown as highlighted links to the person's profile.
+  // Web addresses in a piece of plain text, as links (always a new tab).
+  const renderLinks = (text, key) =>
+    splitLinks(text).map((part, j) =>
+      part.href ? (
+        <a key={key + '-' + j} class="lnc-link" href={part.href} target="_blank" rel="noopener noreferrer">
+          {part.text}
+        </a>
+      ) : (
+        part.text
+      ),
+    );
+
+  // Plain text with mentions shown as highlighted links to the person's profile, and web
+  // addresses as links.
   const renderText = (content, links) =>
     splitMentions(stripReplyFallback(content.body), links).map((seg, i) => {
       if (!seg.userId) {
-        return seg.text;
+        return renderLinks(seg.text, i);
       }
       const cls = 'lnc-mention' + (seg.userId === client.getUserId() ? ' lnc-mention-me' : '');
       const url = profileUrlForUserId(seg.userId, serverName, contacts);
@@ -456,6 +481,7 @@ export function Conversation({ client, roomId, contacts, serverName, linkTarget,
                   class={
                     'lnc-message' +
                     (mine ? ' lnc-message-mine' : '') +
+                    (!mine && isGroup ? ' lnc-message-in-group' : '') +
                     (continued ? ' lnc-message-continued' : '') +
                     (continues ? ' lnc-message-continues' : '') +
                     (mentionsMe ? ' lnc-message-mentions-me' : '') +
@@ -537,10 +563,15 @@ export function Conversation({ client, roomId, contacts, serverName, linkTarget,
                           type="button"
                           class={'lnc-reaction' + (r.mine ? ' lnc-reaction-mine' : '')}
                           onClick={() => toggleReaction(ev, key)}
-                          title={r.mine ? 'Cofnij reakcję' : 'Zareaguj'}
+                          aria-label={key + ': ' + reactionWho(r.senders) + (r.mine ? ' (stuknij, aby cofnąć)' : '')}
                         >
                           {key}
                           {r.count > 1 && <span class="lnc-reaction-count">{r.count}</span>}
+                          <span class="lnc-reaction-who" aria-hidden="true">
+                            <span class="lnc-reaction-who-key">{key}</span>
+                            {reactionWho(r.senders)}
+                            {r.mine && <span class="lnc-reaction-who-hint">Kliknij, aby cofnąć</span>}
+                          </span>
                         </button>
                       ))}
                     </div>

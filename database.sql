@@ -1699,6 +1699,23 @@ CREATE TABLE IF NOT EXISTS `larpnet-registration-ip` (
 ) DEFAULT COLLATE utf8mb4_general_ci COMMENT='larpnet: recent registration attempts per IP (HMAC, never the raw address), for rate limits and the risk score; rows older than a week are purged';
 
 --
+-- TABLE larpnet-sso-identity
+--
+CREATE TABLE IF NOT EXISTS `larpnet-sso-identity` (
+	`id` int unsigned NOT NULL auto_increment COMMENT '',
+	`uid` mediumint unsigned NOT NULL DEFAULT 0 COMMENT 'User id',
+	`provider` varchar(16) NOT NULL DEFAULT '' COMMENT 'google or apple',
+	`subject` varchar(255) NOT NULL DEFAULT '' COMMENT 'The provider\'s stable user id (sub claim)',
+	`email` varchar(255) NOT NULL DEFAULT '' COMMENT 'The address the provider gave, for display',
+	`created` datetime NOT NULL DEFAULT '0001-01-01 00:00:00' COMMENT '',
+	`last-login` datetime NOT NULL DEFAULT '0001-01-01 00:00:00' COMMENT '',
+	 PRIMARY KEY(`id`),
+	 UNIQUE INDEX `provider_subject` (`provider`,`subject`),
+	 INDEX `uid_provider` (`uid`,`provider`),
+	FOREIGN KEY (`uid`) REFERENCES `user` (`uid`) ON UPDATE RESTRICT ON DELETE CASCADE
+) DEFAULT COLLATE utf8mb4_general_ci COMMENT='larpnet: Google / Apple accounts linked to a user, for signing in with them';
+
+--
 -- TABLE post-searchindex
 --
 CREATE TABLE IF NOT EXISTS `post-searchindex` (

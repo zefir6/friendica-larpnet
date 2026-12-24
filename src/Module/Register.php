@@ -263,6 +263,9 @@ class Register extends BaseModule
 			'$larpnet_apps'          => \Friendica\Content\LarpnetApps::links(),
 			'$appshome'              => DI::l10n()->t('How to add Larpnet to your home screen'),
 			'$appsurl'               => 'https://info.larpnet.pl/#smartfon',
+			// Larpnet: "Sign up with Google / Apple" above the form (Model\LarpnetSso)
+			'$larpnet_sso'           => DI::userSession()->getLocalUserId() ? [] : \Friendica\Model\LarpnetSso::buttons('', true),
+			'$larpnet_sso_or'        => DI::l10n()->t('or with email and password'),
 			'$turnstile_sitekey'     => LarpnetTurnstile::isEnabled() && !DI::userSession()->getLocalUserId() ? LarpnetTurnstile::siteKey() : '',
 			'$importh'               => DI::l10n()->t('Import'),
 			'$importt'               => DI::l10n()->t('Import your profile to this friendica instance'),

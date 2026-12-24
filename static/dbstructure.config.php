@@ -1700,6 +1700,23 @@ return [
 			"created" => ["created"],
 		],
 	],
+	"larpnet-sso-identity" => [
+		"comment" => "larpnet: Google / Apple accounts linked to a user, for signing in with them",
+		"fields"  => [
+			"id"         => ["type" => "int unsigned", "not null" => "1", "extra" => "auto_increment", "primary" => "1", "comment" => ""],
+			"uid"        => ["type" => "mediumint unsigned", "not null" => "1", "default" => "0", "foreign" => ["user" => "uid"], "comment" => "User id"],
+			"provider"   => ["type" => "varchar(16)", "not null" => "1", "default" => "", "comment" => "google or apple"],
+			"subject"    => ["type" => "varchar(255)", "not null" => "1", "default" => "", "comment" => "The provider's stable user id (sub claim)"],
+			"email"      => ["type" => "varchar(255)", "not null" => "1", "default" => "", "comment" => "The address the provider gave, for display"],
+			"created"    => ["type" => "datetime", "not null" => "1", "default" => DBA::NULL_DATETIME, "comment" => ""],
+			"last-login" => ["type" => "datetime", "not null" => "1", "default" => DBA::NULL_DATETIME, "comment" => ""],
+		],
+		"indexes" => [
+			"PRIMARY"          => ["id"],
+			"provider_subject" => ["UNIQUE", "provider", "subject"],
+			"uid_provider"     => ["uid", "provider"],
+		],
+	],
 	"post-searchindex" => [
 		"comment" => "Content for all posts",
 		"fields"  => [
