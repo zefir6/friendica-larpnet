@@ -331,6 +331,10 @@ class LarpnetSso extends BaseModule
 		// people who never type a password both want to stay signed in.
 		DI::session()->set('remember', true);
 		DI::session()->set('return_path', $returnPath);
+		// Google / Apple already authenticated the person (with their own second factor where
+		// they set one up), so Larpnet's two-factor step counts as done for this session:
+		// Authentication::redirectForTwoFactorAuthentication() skips /2fa when '2fa' is set.
+		DI::session()->set('2fa', 'sso');
 		DI::auth()->setForUser($user, true, true);
 		DI::baseUrl()->redirect($returnPath);
 	}
