@@ -117,14 +117,7 @@
 		{{if !$additional && $appsurl}}
 			<div id="register-apps">
 				<h4><i class="fa fa-mobile" aria-hidden="true"></i> {{$appsh}}</h4>
-				<p>
-					<a href="{{$larpnet_apps.android}}" class="btn btn-default" target="_blank" rel="noopener">
-						<i class="ri ri-google-play-line" aria-hidden="true"></i> Android
-					</a>
-					<a href="{{$larpnet_apps.ios}}" class="btn btn-default" target="_blank" rel="noopener">
-						<i class="ri ri-apple-line" aria-hidden="true"></i> iPhone
-					</a>
-				</p>
+				{{include file="larpnet_store_badges.tpl"}}
 				<p><a href="{{$appsurl}}" target="_blank" rel="noopener">{{$appshome}}</a></p>
 			</div>
 		{{/if}}
