@@ -113,5 +113,6 @@ class LarpnetSsoTest extends TestCase
 		$html = \Friendica\Module\LarpnetSso::bouncePage('https://example.org/sso/apple/callback?resume=a"b&c=1');
 		self::assertStringContainsString('http-equiv="refresh" content="0;url=https://example.org/sso/apple/callback?resume=a&quot;b&amp;c=1"', $html);
 		self::assertStringNotContainsString('a"b', $html);
+		self::assertStringContainsString('src="https://example.org/view/theme/larpnet/img/larpnet-192.png"', $html);
 	}
 }

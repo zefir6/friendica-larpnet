@@ -360,12 +360,29 @@ class LarpnetSso extends BaseModule
 	public static function bouncePage(string $url): string
 	{
 		$href = htmlspecialchars($url, ENT_QUOTES);
+		// The logo from the same site as $url (a site in a subfolder serves its theme there too).
+		$base = preg_replace('~/sso/.*$~', '', $url);
+		$logo = htmlspecialchars($base . '/view/theme/larpnet/img/larpnet-192.png', ENT_QUOTES);
 
-		return '<!DOCTYPE html><html><head><meta charset="utf-8">'
+		// Shown for a moment between Apple and Larpnet: the site's own background, logo and a
+		// spinner, light or dark like the OS, instead of a bare white page with a link.
+		return '<!DOCTYPE html><html lang="pl"><head><meta charset="utf-8">'
 			. '<meta name="robots" content="noindex">'
+			. '<meta name="viewport" content="width=device-width, initial-scale=1">'
+			. '<meta name="color-scheme" content="light dark">'
 			. '<meta http-equiv="refresh" content="0;url=' . $href . '">'
-			. '<title>Larpnet</title></head><body>'
-			. '<p><a href="' . $href . '">Larpnet</a></p>'
+			. '<title>Larpnet</title><style>'
+			. 'html,body{height:100%;margin:0}'
+			. 'body{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;'
+			. 'background:#ededed;color:#555;font:15px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}'
+			. 'img{width:64px;height:64px;border-radius:16px}'
+			. '.s{width:22px;height:22px;border:3px solid rgba(142,58,140,.25);border-top-color:#8e3a8c;border-radius:50%;animation:r .8s linear infinite}'
+			. '@keyframes r{to{transform:rotate(360deg)}}'
+			. 'a{color:#8e3a8c;visibility:hidden;animation:v 0s 3s forwards}@keyframes v{to{visibility:visible}}'
+			. '@media (prefers-color-scheme:dark){body{background:#000;color:#bbb}a{color:#c57fc3}}'
+			. '</style></head><body>'
+			. '<img src="' . $logo . '" alt="Larpnet"><div class="s" role="status" aria-label="Logowanie"></div>'
+			. '<a href="' . $href . '">Kontynuuj</a>'
 			. '</body></html>';
 	}
 
