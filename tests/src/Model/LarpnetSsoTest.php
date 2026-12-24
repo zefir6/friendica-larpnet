@@ -107,4 +107,11 @@ class LarpnetSsoTest extends TestCase
 		$seq = $int(substr($raw, 0, 32)) . $int(substr($raw, 32));
 		return "\x30" . chr(strlen($seq)) . $seq;
 	}
+
+	public function testBouncePageEscapesUrlAndRefreshes(): void
+	{
+		$html = \Friendica\Module\LarpnetSso::bouncePage('https://example.org/sso/apple/callback?resume=a"b&c=1');
+		self::assertStringContainsString('http-equiv="refresh" content="0;url=https://example.org/sso/apple/callback?resume=a&quot;b&amp;c=1"', $html);
+		self::assertStringNotContainsString('a"b', $html);
+	}
 }

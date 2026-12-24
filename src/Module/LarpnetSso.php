@@ -69,7 +69,11 @@ class LarpnetSso extends BaseModule
 		}
 
 		// Apple's form_post comes cross-site, so the session cookie (SameSite=Lax) is missing
-		// here. Park what Apple sent and continue in a same-site GET that has the session.
+		// here. Park what Apple sent and continue in a GET that has the session. Not with a 302:
+		// Safari treats a redirect at the end of a cross-site POST as cross-site too and still
+		// leaves the session cookie out -- the sign-in then failed ("state mismatch"), and a
+		// leftover remember-me cookie made it look like Apple had logged you into your own
+		// account. A navigation started by our own page is same-site, so a tiny page does it.
 		if ($provider === Sso::APPLE && ($this->parameters['action'] ?? '') === 'callback') {
 			$key = Strings::getRandomHex(32);
 			DI::cache()->set(self::RESUME_PREFIX . $key, [
@@ -78,7 +82,7 @@ class LarpnetSso extends BaseModule
 				'error' => (string) ($request['error'] ?? ''),
 				'user'  => (string) ($request['user'] ?? ''),
 			], 300);
-			DI::baseUrl()->redirect('sso/apple/callback?resume=' . $key);
+			$this->earlyHttpExit(self::bouncePage(DI::baseUrl() . '/sso/apple/callback?resume=' . $key));
 		}
 
 		throw new HTTPException\MethodNotAllowedException();
@@ -346,6 +350,19 @@ class LarpnetSso extends BaseModule
 		}
 		DI::sysmsg()->addNotice($this->t('Signing in did not work. Please try again.'));
 		DI::baseUrl()->redirect('login' . ($returnPath !== '' ? '?' . http_build_query(['return_path' => $returnPath]) : ''));
+	}
+
+	/** A page that moves on to $url by itself (meta refresh, works without JavaScript), with a link as a fallback. */
+	public static function bouncePage(string $url): string
+	{
+		$href = htmlspecialchars($url, ENT_QUOTES);
+
+		return '<!DOCTYPE html><html><head><meta charset="utf-8">'
+			. '<meta name="robots" content="noindex">'
+			. '<meta http-equiv="refresh" content="0;url=' . $href . '">'
+			. '<title>Larpnet</title></head><body>'
+			. '<p><a href="' . $href . '">Larpnet</a></p>'
+			. '</body></html>';
 	}
 
 	/** Only paths on this site. */
