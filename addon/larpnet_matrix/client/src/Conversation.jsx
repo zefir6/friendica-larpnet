@@ -9,6 +9,7 @@ import { ImageMessage, FileMessage } from './AttachmentMessage.jsx';
 import { ensureFreshOutboundSession } from './sessionFreshness.js';
 import { discard, isBeingSent, isNotSent, onOutboxChange, resend, sendInOrder, trackUnfinished, waitingMessages } from './outbox.js';
 import { mentionCandidates, mentionLinks, mentionsUser, splitMentions } from './mentions.js';
+import { splitLinks } from './links.js';
 
 // Quick reactions, same set and order as the apps (iOS 1.67 / Android 0.42.0).
 const QUICK_REACTIONS = ['👍', '❤️', '😂', '😮', '😢', '🙏'];
@@ -306,11 +307,24 @@ export function Conversation({ client, roomId, contacts, serverName, linkTarget,
     sendInOrder(client, roomId, content).catch((e) => console.error('larpnet chat: send failed', e));
   };
 
-  // Plain text with mentions shown as highlighted links to the person's profile.
+  // Web addresses in a piece of plain text, as links (always a new tab).
+  const renderLinks = (text, key) =>
+    splitLinks(text).map((part, j) =>
+      part.href ? (
+        <a key={key + '-' + j} class="lnc-link" href={part.href} target="_blank" rel="noopener noreferrer">
+          {part.text}
+        </a>
+      ) : (
+        part.text
+      ),
+    );
+
+  // Plain text with mentions shown as highlighted links to the person's profile, and web
+  // addresses as links.
   const renderText = (content, links) =>
     splitMentions(stripReplyFallback(content.body), links).map((seg, i) => {
       if (!seg.userId) {
-        return seg.text;
+        return renderLinks(seg.text, i);
       }
       const cls = 'lnc-mention' + (seg.userId === client.getUserId() ? ' lnc-mention-me' : '');
       const url = profileUrlForUserId(seg.userId, serverName, contacts);
