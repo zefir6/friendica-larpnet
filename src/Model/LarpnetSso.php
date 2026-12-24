@@ -165,10 +165,10 @@ class LarpnetSso
 			$params['code_verifier'] = $verifier;
 		}
 
-		$response = DI::httpClient()->post(self::PROVIDERS[$provider]['token'], $params, ['Accept' => 'application/json']);
-		$data     = json_decode($response->getBodyString(), true);
-		if (!$response->isSuccess() || !is_array($data) || empty($data['id_token'])) {
-			throw new \RuntimeException('token endpoint answered ' . $response->getReturnCode() . ': ' . substr($response->getBodyString(), 0, 300));
+		[$code, $body] = self::postForm(self::PROVIDERS[$provider]['token'], $params);
+		$data          = json_decode($body, true);
+		if ($code < 200 || $code >= 300 || !is_array($data) || empty($data['id_token'])) {
+			throw new \RuntimeException('token endpoint answered ' . $code . ': ' . substr($body, 0, 300));
 		}
 
 		$claims = self::decodeIdToken((string) $data['id_token']);
@@ -193,8 +193,8 @@ class LarpnetSso
 		$verified = $claims['email_verified'] ?? false;
 
 		return [
-			'subject'        => (string) $claims['sub'],
-			'email'          => strtolower(trim((string) ($claims['email'] ?? ''))),
+			'subject' => (string) $claims['sub'],
+			'email'   => strtolower(trim((string) ($claims['email'] ?? ''))),
 			// Apple sends "true" as a string
 			'email_verified' => $verified === true || $verified === 'true',
 			'name'           => trim((string) ($claims['name'] ?? '')),
@@ -373,7 +373,7 @@ class LarpnetSso
 			'$larpnet_sso_title' => $l10n->t('Sign in with Google and Apple'),
 			'$larpnet_sso_intro' => $l10n->t('People can sign in and sign up on the website and in the phone apps with their Google or Apple account. A provider is off until all its fields are filled in.'),
 
-			'$larpnet_sso_enabled'      => ['larpnet_sso_enabled', $l10n->t('Allow signing in with Google and Apple'), self::isSwitchedOn(), $l10n->t('Off: the buttons disappear and nobody can sign in or sign up with Google or Apple (people use their Larpnet password). The keys below stay saved, and connected accounts work again when you switch it back on.')],
+			'$larpnet_sso_enabled' => ['larpnet_sso_enabled', $l10n->t('Allow signing in with Google and Apple'), self::isSwitchedOn(), $l10n->t('Off: the buttons disappear and nobody can sign in or sign up with Google or Apple (people use their Larpnet password). The keys below stay saved, and connected accounts work again when you switch it back on.')],
 
 			'$larpnet_sso_google'       => 'Google',
 			'$larpnet_sso_google_state' => $state(self::GOOGLE),
@@ -444,6 +444,46 @@ class LarpnetSso
 		}
 
 		return $errors;
+	}
+
+	/**
+	 * POSTs a form to the provider's token endpoint.
+	 *
+	 * test.larpnet.pl has no internet access (it runs on a copy of prod's data, so nothing may leave
+	 * it under the larpnet.pl identity). There `larpnet.sso_proxy` names an allowlist proxy that
+	 * only lets Google's and Apple's token endpoints through (larpnet-config `sso-proxy`), used for
+	 * this one call only -- Friendica's own HTTP client stays without any route out. Never set it
+	 * on prod.
+	 *
+	 * @return array{0: int, 1: string} HTTP status (0: no connection) and body
+	 */
+	private static function postForm(string $url, array $params): array
+	{
+		$proxy = self::config('sso_proxy');
+		if ($proxy === '') {
+			$response = DI::httpClient()->post($url, $params, ['Accept' => 'application/json']);
+			return [(int) $response->getReturnCode(), $response->getBodyString()];
+		}
+
+		$curl = curl_init($url);
+		curl_setopt_array($curl, [
+			CURLOPT_POST            => true,
+			CURLOPT_POSTFIELDS      => http_build_query($params),
+			CURLOPT_HTTPHEADER      => ['Accept: application/json', 'Content-Type: application/x-www-form-urlencoded'],
+			CURLOPT_RETURNTRANSFER  => true,
+			CURLOPT_PROXY           => $proxy,
+			CURLOPT_HTTPPROXYTUNNEL => true,
+			CURLOPT_PROTOCOLS       => CURLPROTO_HTTPS,
+			CURLOPT_CONNECTTIMEOUT  => 10,
+			CURLOPT_TIMEOUT         => 20,
+		]);
+		$body = curl_exec($curl);
+		$code = (int) curl_getinfo($curl, CURLINFO_RESPONSE_CODE);
+		if ($body === false) {
+			DI::logger()->warning('larpnet sso: request through sso_proxy failed', ['error' => curl_error($curl)]);
+		}
+
+		return [$code, is_string($body) ? $body : ''];
 	}
 
 	private static function config(string $key): string
