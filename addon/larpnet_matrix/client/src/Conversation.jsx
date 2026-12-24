@@ -481,6 +481,7 @@ export function Conversation({ client, roomId, contacts, serverName, linkTarget,
                   class={
                     'lnc-message' +
                     (mine ? ' lnc-message-mine' : '') +
+                    (!mine && isGroup ? ' lnc-message-in-group' : '') +
                     (continued ? ' lnc-message-continued' : '') +
                     (continues ? ' lnc-message-continues' : '') +
                     (mentionsMe ? ' lnc-message-mentions-me' : '') +

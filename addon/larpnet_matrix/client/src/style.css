@@ -1247,6 +1247,16 @@ a.lnc-room-info-member-link:hover .lnc-room-info-member-name {
   color: var(--lnc-text-secondary);
 }
 
+/* Groups: the sender's avatar sits in a gutter on the left, and the name and
+   every bubble of their run start after it, so they line up. */
+.lnc-message-in-group {
+  padding-left: 28px;
+}
+
+.lnc-message-in-group .lnc-message-sender {
+  margin-left: -28px;
+}
+
 .lnc-message-sender .lnc-profile-link {
   display: inline-flex;
   align-items: center;
