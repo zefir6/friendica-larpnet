@@ -269,6 +269,9 @@ class LarpnetSso
 
 	// -- Linked identities -------------------------------------------------------
 
+	/** A person's own account, not a group/page (those have `parent-uid`; a person's is NULL, or 0 in older rows). */
+	public const PERSON_CONDITION = '(`parent-uid` IS NULL OR `parent-uid` = 0)';
+
 	public static function findUid(string $provider, string $subject): ?int
 	{
 		$row = DBA::selectFirst('larpnet-sso-identity', ['uid'], ['provider' => $provider, 'subject' => $subject]);
@@ -322,11 +325,8 @@ class LarpnetSso
 			return null;
 		}
 		$users = DBA::selectToArray('user', ['uid'], [
-			'email'           => $email,
-			'verified'        => true,
-			'account_removed' => false,
-			'account_expired' => false,
-			'parent-uid'      => 0,
+			"`email` = ? AND `verified` AND NOT `account_removed` AND NOT `account_expired` AND " . self::PERSON_CONDITION,
+			$email,
 		]);
 		return count($users) === 1 ? (int) $users[0]['uid'] : null;
 	}

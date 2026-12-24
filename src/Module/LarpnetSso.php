@@ -197,7 +197,7 @@ class LarpnetSso extends BaseModule
 		}
 
 		// An account with this address that isn't confirmed or active yet, or several: no guessing.
-		if (DBA::exists('user', ['email' => $identity['email'], 'account_removed' => false, 'parent-uid' => 0])) {
+		if (DBA::exists('user', ["`email` = ? AND NOT `account_removed` AND " . Sso::PERSON_CONDITION, $identity['email']])) {
 			DI::sysmsg()->addNotice($this->t('There is already a Larpnet account with the address %s. Sign in with its password (or use "Forgot your password?"), then connect %s in Settings.', $identity['email'], Sso::name($provider)));
 			DI::baseUrl()->redirect('login');
 		}
