@@ -10,6 +10,7 @@ import { ensureFreshOutboundSession } from './sessionFreshness.js';
 import { discard, isBeingSent, isNotSent, onOutboxChange, resend, sendInOrder, trackUnfinished, waitingMessages } from './outbox.js';
 import { mentionCandidates, mentionLinks, mentionsUser, splitMentions } from './mentions.js';
 import { splitLinks } from './links.js';
+import { ReactionsSheet, MessageActionsSheet, longPressProps } from './MessageSheets.jsx';
 
 // Quick reactions, same set and order as the apps (iOS 1.67 / Android 0.42.0).
 const QUICK_REACTIONS = ['👍', '❤️', '😂', '😮', '😢', '🙏'];
@@ -47,24 +48,33 @@ export function Conversation({ client, roomId, contacts, serverName, linkTarget,
   // Set by the Composer: focuses the message box (Reply calls it).
   const composerFocusRef = useRef(null);
   const [reactingTo, setReactingTo] = useState(null);
+  // Messenger-style panels: who reacted (tap a reaction), actions (hold a message).
+  const [reactionsOf, setReactionsOf] = useState(null);
+  const [actionsFor, setActionsFor] = useState(null);
   // Drag & drop: a file dragged over the conversation, and a failed drop.
   const [dragging, setDragging] = useState(false);
   const [dropError, setDropError] = useState(null);
   useEffect(() => {
     setReplyTo(null);
     setReactingTo(null);
+    setReactionsOf(null);
+    setActionsFor(null);
     setDropError(null);
   }, [roomId]);
 
   // Escape: see App.jsx's handler, which gets what isn't handled here.
   useLayoutEffect(() => {
     const onEscape = (e) => {
-      if (e.key !== 'Escape' || e.defaultPrevented || e.isComposing || focusBlocked || !(lightboxUrl || reactingTo || replyTo)) {
+      if (e.key !== 'Escape' || e.defaultPrevented || e.isComposing || focusBlocked || !(lightboxUrl || reactionsOf || actionsFor || reactingTo || replyTo)) {
         return;
       }
       e.preventDefault();
       if (lightboxUrl) {
         setLightboxUrl(null);
+      } else if (reactionsOf) {
+        setReactionsOf(null);
+      } else if (actionsFor) {
+        setActionsFor(null);
       } else if (reactingTo) {
         setReactingTo(null);
       } else {
@@ -73,7 +83,7 @@ export function Conversation({ client, roomId, contacts, serverName, linkTarget,
     };
     document.addEventListener('keydown', onEscape);
     return () => document.removeEventListener('keydown', onEscape);
-  }, [focusBlocked, lightboxUrl, reactingTo, replyTo]);
+  }, [focusBlocked, lightboxUrl, reactionsOf, actionsFor, reactingTo, replyTo]);
 
   const [, setOutboxTick] = useState(0);
   useEffect(() => onOutboxChange(() => setOutboxTick((t) => t + 1)), []);
@@ -280,6 +290,7 @@ export function Conversation({ client, roomId, contacts, serverName, linkTarget,
 
   const toggleReaction = async (ev, key) => {
     setReactingTo(null);
+    setActionsFor(null);
     const mine = reactions.get(ev.getId())?.get(key)?.mine;
     try {
       if (mine) {
@@ -527,7 +538,11 @@ export function Conversation({ client, roomId, contacts, serverName, linkTarget,
                         )}
                       </div>
                     )}
-                    <div class="lnc-message-body" title={formatFullTime(ev.getTs())}>
+                    <div
+                      class="lnc-message-body"
+                      title={formatFullTime(ev.getTs())}
+                      {...(!failed && ev.getId() && !ev.getId().startsWith('~') ? longPressProps(() => setActionsFor(ev.getId())) : {})}
+                    >
                       {replyId && (
                         <div class="lnc-reply-quote">
                           <span class="lnc-reply-quote-name">{replied ? senderNameOf(replied.getSender()) : 'Odpowiedź'}</span>
@@ -562,15 +577,15 @@ export function Conversation({ client, roomId, contacts, serverName, linkTarget,
                           key={key}
                           type="button"
                           class={'lnc-reaction' + (r.mine ? ' lnc-reaction-mine' : '')}
-                          onClick={() => toggleReaction(ev, key)}
-                          aria-label={key + ': ' + reactionWho(r.senders) + (r.mine ? ' (stuknij, aby cofnąć)' : '')}
+                          onClick={() => setReactionsOf(ev.getId())}
+                          aria-haspopup="dialog"
+                          aria-label={key + ': ' + reactionWho(r.senders) + '. Pokaż, kto zareagował'}
                         >
                           {key}
                           {r.count > 1 && <span class="lnc-reaction-count">{r.count}</span>}
                           <span class="lnc-reaction-who" aria-hidden="true">
                             <span class="lnc-reaction-who-key">{key}</span>
                             {reactionWho(r.senders)}
-                            {r.mine && <span class="lnc-reaction-who-hint">Kliknij, aby cofnąć</span>}
                           </span>
                         </button>
                       ))}
@@ -582,6 +597,57 @@ export function Conversation({ client, roomId, contacts, serverName, linkTarget,
           })}
         </div>
       </div>
+      {(() => {
+        const ev = reactionsOf && events.find((e) => e.getId() === reactionsOf);
+        const r = ev && reactions.get(ev.getId());
+        if (!r || r.size === 0) {
+          return null;
+        }
+        return (
+          <ReactionsSheet
+            reactions={r}
+            me={client.getUserId()}
+            nameOf={senderNameOf}
+            avatarOf={(u) => avatarUrlForUserId(u, serverName, contacts)}
+            onRemove={(key) => {
+              // The last of your reactions gone and nobody else's left: nothing to show.
+              if (r.size === 1 && r.get(key)?.senders.length === 1) {
+                setReactionsOf(null);
+              }
+              toggleReaction(ev, key);
+            }}
+            onClose={() => setReactionsOf(null)}
+          />
+        );
+      })()}
+      {(() => {
+        const ev = actionsFor && events.find((e) => e.getId() === actionsFor);
+        if (!ev) {
+          return null;
+        }
+        const content = ev.getContent();
+        const text = content.msgtype === 'm.text' || content.msgtype === 'm.notice' || content.msgtype === 'm.emote' ? stripReplyFallback(content.body || '') : '';
+        const mineKeys = new Set(Array.from(reactions.get(ev.getId())?.entries() || []).filter(([, x]) => x.mine).map(([k]) => k));
+        return (
+          <MessageActionsSheet
+            quick={QUICK_REACTIONS}
+            mineKeys={mineKeys}
+            mine={ev.getSender() === client.getUserId()}
+            preview={<div class="lnc-message-body">{text || previewOf(ev)}</div>}
+            onReact={(key) => toggleReaction(ev, key)}
+            onReply={() => {
+              setActionsFor(null);
+              setReplyTo(ev);
+              composerFocusRef.current?.();
+            }}
+            onCopy={text ? () => {
+              navigator.clipboard?.writeText(text).catch(() => {});
+              setActionsFor(null);
+            } : null}
+            onClose={() => setActionsFor(null)}
+          />
+        );
+      })()}
       {lightboxUrl && (
         <div class="lnc-lightbox" onClick={() => setLightboxUrl(null)}>
           <img src={lightboxUrl} alt="" />

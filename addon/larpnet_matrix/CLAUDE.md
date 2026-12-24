@@ -776,7 +776,12 @@ Same features as the apps (iOS 1.67 / Android 0.42.0):
   mxc thumbnail with the access token (`mxcThumbnailUrl()`; authenticated media can't be
   an `<img src>`), falling back to the 1:1 partner's Larpnet photo.
 - **Reactions**: hover toolbar on a message -> 👍 ❤️ 😂 😮 😢 🙏 (`m.reaction`,
-  `m.annotation`); chips under the bubble, yours outlined; clicking yours redacts it.
+  `m.annotation`); chips under the bubble, yours outlined. Messenger-style since
+  2026-12 (`MessageSheets.jsx`, same as the apps): clicking a chip opens "who reacted"
+  (`ReactionsSheet`: Wszystkie + a tab per emoji; your own rows remove yours), it no
+  longer adds or removes anything; on touch screens holding a message (`longPressProps`,
+  450 ms) opens `MessageActionsSheet` (quick reactions with yours highlighted -- picking
+  it again removes it --, Odpowiedz, Kopiuj) and the hover toolbar is hidden.
 - **Replies**: hover toolbar -> reply bar above the composer; sends `m.in_reply_to`;
   the quoted original is rendered from the replied-to event (`stripReplyFallback()` drops
   an older client's "> " fallback text from the body).
