@@ -347,6 +347,10 @@ class LarpnetSso extends BaseModule
 	public static function safeReturnPath(string $path): string
 	{
 		$path = ltrim(trim($path), '/');
+		// The login page's own address (a plain /login) is no place to come back to.
+		if ($path === 'login' || str_starts_with($path, 'login?') || str_starts_with($path, 'sso/')) {
+			return '';
+		}
 		if ($path === '' || str_contains($path, '://') || parse_url($path, PHP_URL_SCHEME) !== null || str_starts_with($path, '\\') || preg_match('/[\r\n]/', $path)) {
 			return '';
 		}

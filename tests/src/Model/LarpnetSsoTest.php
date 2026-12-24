@@ -62,6 +62,8 @@ class LarpnetSsoTest extends TestCase
 			'backslash'      => ['\\evil.example', ''],
 			'newline'        => ["network\r\nLocation: x", ''],
 			'empty'          => ['', ''],
+			'login page'     => ['login', ''],
+			'sso loop'       => ['sso/google', ''],
 		];
 	}
 
