@@ -245,8 +245,9 @@ export function Conversation({ client, roomId, contacts, serverName, linkTarget,
   const isMessage = (ev) => !!ev && !notices.has(ev);
   const eventsById = new Map(events.filter(isMessage).map((ev) => [ev.getId(), ev]));
 
-  // Reactions (m.reaction, m.annotation) per message: key -> {count, mine}
-  // where `mine` is our own reaction event id, so tapping it again takes it back.
+  // Reactions (m.reaction, m.annotation) per message: key -> {count, mine, senders}
+  // where `mine` is our own reaction event id, so tapping it again takes it back,
+  // and `senders` who reacted, in order, for the hover list.
   const reactions = new Map();
   for (const ev of timelineEvents) {
     if (ev.getType() !== 'm.reaction' || ev.isRedacted()) {
@@ -257,14 +258,24 @@ export function Conversation({ client, roomId, contacts, serverName, linkTarget,
       continue;
     }
     const perEvent = reactions.get(rel.event_id) || new Map();
-    const entry = perEvent.get(rel.key) || { count: 0, mine: null };
+    const entry = perEvent.get(rel.key) || { count: 0, mine: null, senders: [] };
     entry.count += 1;
+    if (!entry.senders.includes(ev.getSender())) {
+      entry.senders.push(ev.getSender());
+    }
     if (ev.getSender() === client.getUserId()) {
       entry.mine = ev.getId();
     }
     perEvent.set(rel.key, entry);
     reactions.set(rel.event_id, perEvent);
   }
+
+  // "Ty, Ania i Bartek" -- who reacted, you first.
+  const reactionWho = (senders) => {
+    const me = client.getUserId();
+    const names = [...(senders.includes(me) ? ['Ty'] : []), ...senders.filter((u) => u !== me).map(senderNameOf)];
+    return names.length > 1 ? names.slice(0, -1).join(', ') + ' i ' + names[names.length - 1] : names[0] || '';
+  };
 
   const toggleReaction = async (ev, key) => {
     setReactingTo(null);
@@ -537,10 +548,15 @@ export function Conversation({ client, roomId, contacts, serverName, linkTarget,
                           type="button"
                           class={'lnc-reaction' + (r.mine ? ' lnc-reaction-mine' : '')}
                           onClick={() => toggleReaction(ev, key)}
-                          title={r.mine ? 'Cofnij reakcję' : 'Zareaguj'}
+                          aria-label={key + ': ' + reactionWho(r.senders) + (r.mine ? ' (stuknij, aby cofnąć)' : '')}
                         >
                           {key}
                           {r.count > 1 && <span class="lnc-reaction-count">{r.count}</span>}
+                          <span class="lnc-reaction-who" aria-hidden="true">
+                            <span class="lnc-reaction-who-key">{key}</span>
+                            {reactionWho(r.senders)}
+                            {r.mine && <span class="lnc-reaction-who-hint">Kliknij, aby cofnąć</span>}
+                          </span>
                         </button>
                       ))}
                     </div>
