@@ -82,6 +82,10 @@ class LarpnetSso extends BaseModule
 				'error' => (string) ($request['error'] ?? ''),
 				'user'  => (string) ($request['user'] ?? ''),
 			], 300);
+			// This request came without the session cookie, so PHP started a new, empty session
+			// and queued its cookie: sent, it would replace the person's real session in the
+			// browser, and the sign-in started there is gone ("state mismatch" again). Send none.
+			header_remove('Set-Cookie');
 			$this->earlyHttpExit(self::bouncePage(DI::baseUrl() . '/sso/apple/callback?resume=' . $key));
 		}
 
