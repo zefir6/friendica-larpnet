@@ -43,9 +43,7 @@ class LarpnetSsoTest extends TestCase
 		LarpnetSso::decodeIdToken('nope');
 	}
 
-	/**
-	 * @dataProvider returnPaths
-	 */
+	#[\PHPUnit\Framework\Attributes\DataProvider('returnPaths')]
 	public function testSafeReturnPath(string $in, string $out): void
 	{
 		$this->assertSame($out, SsoModule::safeReturnPath($in));

@@ -74,7 +74,7 @@ class LarpnetSso
 	/** @return string[] the configured providers, Google first */
 	public static function enabledProviders(): array
 	{
-		return array_values(array_filter(array_keys(self::PROVIDERS), [self::class, 'isEnabled']));
+		return array_values(array_filter(array_keys(self::PROVIDERS), self::isEnabled(...)));
 	}
 
 	/**
