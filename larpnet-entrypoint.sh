@@ -134,6 +134,12 @@ if [ -f /var/www/html/index.php ]; then
     src/Module/Settings/Delegation.php \
     src/Module/User/Delegation.php \
     src/Module/BaseSettings.php \
+    src/Model/LarpnetSso.php \
+    src/Module/LarpnetSso.php \
+    src/Module/Settings/LarpnetSso.php \
+    src/Module/Security/Login.php \
+    view/templates/larpnet_sso_signup.tpl \
+    view/templates/settings/larpnet_sso.tpl \
     build-version.txt
   do
     if [ -f "/usr/src/friendica/$f" ]; then

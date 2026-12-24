@@ -69,6 +69,15 @@ class BaseSettings extends BaseModule
 			'accesskey' => 'o',
 		];
 
+		// larpnet: Google / Apple sign-in (Module\Settings\LarpnetSso)
+		if (\Friendica\Model\LarpnetSso::enabledProviders()) {
+			$tabs[] = [
+				'label'    => $this->t('Google and Apple'),
+				'url'      => 'settings/sso',
+				'selected' => ($this instanceof Settings\LarpnetSso) ? 'active' : '',
+			];
+		}
+
 		$tabs[] = [
 			'label'    => $this->t('Two-factor authentication'),
 			'url'      => 'settings/2fa',

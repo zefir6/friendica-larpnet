@@ -20,6 +20,13 @@
 
 		<h3 class="heading">{{$regtitle}}</h3>
 
+		{{if $larpnet_sso && !$additional}}
+		<div id="register-sso">
+			{{include file="larpnet_sso_buttons.tpl"}}
+			<p class="larpnet-sso-or"><span>{{$larpnet_sso_or}}</span></p>
+		</div>
+		{{/if}}
+
 		{{if $registertext != ""}}<div class="error-message">{{$registertext nofilter}}</div>{{/if}}
 
 		{{if $explicit_content}} <p id="register-explicit-content">{{$explicit_content_note}}</p> {{/if}}

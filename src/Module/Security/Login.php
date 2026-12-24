@@ -169,6 +169,11 @@ class Login extends BaseModule
 
 				'$hiddens' => ['return_path' => $return_path ?? DI::args()->getQueryString()],
 
+				// Larpnet: "Sign in with Google / Apple" (Model\LarpnetSso), keeping the return path
+				// (the apps' oauth/authorize).
+				'$larpnet_sso'    => \Friendica\Model\LarpnetSso::buttons(\Friendica\Module\LarpnetSso::safeReturnPath((string) ($return_path ?? DI::args()->getQueryString()))),
+				'$larpnet_sso_or' => DI::l10n()->t('or'),
+
 				'$register' => $reg,
 
 				// Larpnet: store links under the form (login.tpl).

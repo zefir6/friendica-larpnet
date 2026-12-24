@@ -136,6 +136,33 @@ final class LarpnetRegistration
 	}
 
 	/**
+	 * Creates an account signed up with Google or Apple (LarpnetSso): the provider already
+	 * verified the address, so there is no confirmation email. Active at once, or in the admin
+	 * approval queue when $needsApproval.
+	 *
+	 * @return array{user: array, status: string, uid: int}
+	 * @throws \Exception User::create()'s validation errors (user-facing messages)
+	 */
+	public static function createFromSso(array $data, bool $needsApproval, string $note, string $language): array
+	{
+		self::purgeExpired();
+
+		$data['verified'] = 0;
+		$data['blocked']  = 1;
+		$data['language'] = $language;
+
+		$user = User::create($data)['user'];
+
+		return ['user' => $user] + self::complete([
+			'uid'            => $user['uid'],
+			'needs-approval' => $needsApproval,
+			'note'           => $note,
+			'language'       => $language,
+			'application-id' => null,
+		], true);
+	}
+
+	/**
 	 * Trades the claim from createFromApp() for the app's access token once the account is
 	 * approved. Only the app that registered can use it (it also holds that app's client
 	 * secret), only once, and for CLAIM_DAYS.
