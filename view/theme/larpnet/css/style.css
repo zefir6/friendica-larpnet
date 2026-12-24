@@ -4205,8 +4205,59 @@ div.login-form, .login-content-wrapper {
 	margin-bottom: 6px;
 }
 
-#login-app-links .btn {
-	margin: 0 3px 6px;
+/* Store badges (larpnet_store_badges.tpl): the usual black Google Play / App Store look */
+.larpnet-store-badges {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: center;
+	gap: 8px;
+	margin: 4px 0 8px;
+}
+#register-apps .larpnet-store-badges {
+	justify-content: flex-start;
+}
+a.larpnet-store-badge {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	min-width: 150px;
+	height: 46px;
+	padding: 0 14px 0 10px;
+	border: 1px solid #a6a6a6;
+	border-radius: 8px;
+	background: #000;
+	color: #fff;
+	text-decoration: none;
+	line-height: 1;
+}
+a.larpnet-store-badge:hover, a.larpnet-store-badge:focus {
+	background: #222;
+	color: #fff;
+	text-decoration: none;
+}
+.larpnet-store-logo {
+	flex: none;
+	width: 26px;
+	height: 26px;
+	font-size: 28px;
+	line-height: 26px;
+	color: #fff;
+}
+.larpnet-store-text {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	text-align: left;
+}
+.larpnet-store-text small {
+	font-size: 10px;
+	letter-spacing: .02em;
+	margin-bottom: 2px;
+}
+.larpnet-store-text strong {
+	font-size: 18px;
+	font-weight: 600;
+	letter-spacing: -.01em;
 }
 
 /* "Sign in with Google / Apple" (larpnet_sso_buttons.tpl) */
