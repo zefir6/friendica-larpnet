@@ -51,7 +51,13 @@ echo "Building ${IMAGE}:${TAG}"
 
 docker login "$PUSH_URL" -u "$REGISTRY_USER" -p "$REGISTRY_PASSWORD"
 
-docker build --build-arg "GIT_SHA=${LARPNET_VERSION}" -t "${IMAGE}:${TAG}" "$SCRIPT_DIR"
+# $LARPNET_BUILD_SALT (64 hex chars, same as CI's BUILD_VERSION_SALT) salts the
+# hashed build-version.txt; without it the version is random (see the Dockerfile).
+SALT_ARGS=()
+if [ -n "${LARPNET_BUILD_SALT:-}" ]; then
+    SALT_ARGS=(--secret id=build_salt,env=LARPNET_BUILD_SALT)
+fi
+docker build ${SALT_ARGS[@]+"${SALT_ARGS[@]}"} --build-arg "GIT_SHA=${LARPNET_VERSION}" -t "${IMAGE}:${TAG}" "$SCRIPT_DIR"
 
 if [[ "$PUSH_URL" != "$REGISTRY_URL" ]]; then
   docker tag "${IMAGE}:${TAG}" "${PUSH_IMAGE}:${TAG}"

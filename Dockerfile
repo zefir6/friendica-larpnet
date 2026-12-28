@@ -249,10 +249,10 @@ CMD ["php-fpm"]
 COPY --from=builder /usr/src/friendica /usr/src/friendica
 
 # Publicly-servable build identifier (see "Checking what's actually
-# deployed" in CLAUDE.md) -- just a short git commit sha and a UTC build
-# timestamp, nothing sensitive. GIT_SHA is passed by CI/build.sh; a local
-# `docker build` with no --build-arg falls back to "unknown" rather than
-# failing or guessing.
+# deployed" in CLAUDE.md): a salted hash of the short git sha, so only
+# someone with the salt can tell which commit runs. GIT_SHA is passed by
+# CI/build.sh; a local `docker build` with no --build-arg falls back to
+# "unknown" rather than failing or guessing.
 ARG GIT_SHA=unknown
 
 # Debian security updates again, on every commit. The `apt-get upgrade` in the
@@ -266,8 +266,19 @@ RUN set -ex; \
     apt-get upgrade -y; \
     rm -rf /var/lib/apt/lists/*
 
-RUN printf 'git_sha=%s\nbuilt_at=%s\n' "$GIT_SHA" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
-      > /usr/src/friendica/build-version.txt
+# version = first 16 hex chars of HMAC-SHA256(key = salt, message = the first 7
+# chars of the git sha). The salt is 64 hex chars (32 random bytes), passed as
+# the BuildKit secret "build_salt" (CI: the BUILD_VERSION_SALT repo secret;
+# build.sh: $LARPNET_BUILD_SALT) -- a secret, not a build-arg, because
+# build-args are readable in the image history. Without a valid salt the
+# version is "r" + random hex: still a fresh cache key for every build (see
+# LARPNET_BUILD in the larpnet theme.php), but it names no commit.
+# scripts/build-version-check.py finds the commit for a version.
+RUN --mount=type=secret,id=build_salt,required=false \
+    php -r '$sha = substr((string) getenv("GIT_SHA"), 0, 7); \
+      $salt = trim((string) @file_get_contents("/run/secrets/build_salt")); \
+      $v = preg_match("/^[0-9a-f]{64}$/", $salt) ? substr(hash_hmac("sha256", $sha, hex2bin($salt)), 0, 16) : "r" . bin2hex(random_bytes(8)); \
+      echo "version=$v\n";' > /usr/src/friendica/build-version.txt
 
 # Custom theme
 COPY view/theme/larpnet /usr/src/friendica/view/theme/larpnet
