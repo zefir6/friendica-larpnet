@@ -20,9 +20,13 @@ final class LarpnetSeo
 {
 	public const SITE_NAME           = 'Larpnet';
 	public const LOCALE              = 'pl_PL';
-	public const HOME_TITLE          = 'Larpnet – polska sieć społecznościowa dla larpowców';
-	public const DEFAULT_DESCRIPTION = 'Polska sieć społecznościowa dla larpowców, oparta na Friendice i Fediversie. Twoje posty. Twoje zasady. Brak algorytmów.';
-	public const DEFAULT_IMAGE       = 'view/theme/larpnet/img/og-image.png';
+	public const HOME_TITLE          = 'Larpnet – sieć społecznościowa dla larpowców';
+	public const DEFAULT_DESCRIPTION = 'Sieć społecznościowa dla larpowców, oparta na Friendice i Fediversie. Twoje posty. Twoje zasady. Brak algorytmów.';
+	// The same for visitors whose page is in English (the browser picks pl or en, see L10n).
+	public const LOCALE_EN              = 'en_GB';
+	public const HOME_TITLE_EN          = 'Larpnet – a social network for LARPers';
+	public const DEFAULT_DESCRIPTION_EN = 'A social network for LARPers, built on Friendica and the Fediverse. Your posts. Your rules. No algorithms.';
+	public const DEFAULT_IMAGE          = 'view/theme/larpnet/img/og-image.png';
 
 
 	/**
@@ -112,7 +116,7 @@ final class LarpnetSeo
 
 		$description = $about !== ''
 			? $about
-			: sprintf('%s (%s) w serwisie Larpnet – polskiej sieci społecznościowej dla larpowców.', $name, $handle);
+			: sprintf(self::isPolish() ? '%s (%s) w serwisie Larpnet – sieci społecznościowej dla larpowców.' : '%s (%s) on Larpnet – a social network for LARPers.', $name, $handle);
 
 		$head = self::metaTags([
 			'title'            => $name . ' (' . $handle . ')',
@@ -122,6 +126,7 @@ final class LarpnetSeo
 			'image'            => $image,
 			'card'             => 'summary',
 			'profile:username' => $nickname,
+			'locale'           => self::pageLocale(),
 		]);
 
 		return $head . self::jsonLd(array_filter([
@@ -178,7 +183,8 @@ final class LarpnetSeo
 	 * Description, keywords, canonical, Open Graph and Twitter Card tags.
 	 *
 	 * @param array $tags title, description, keywords (list), url, image,
-	 *                    type (og:type), card (twitter:card), plus any extra
+	 *                    type (og:type), card (twitter:card), locale (og:locale,
+	 *                    default pl_PL), plus any extra
 	 *                    'og:*'/'article:*'/'profile:*' => value pairs
 	 *                    (value may be a list)
 	 */
@@ -197,7 +203,7 @@ final class LarpnetSeo
 
 		$og = [
 			'og:site_name'   => self::SITE_NAME,
-			'og:locale'      => self::LOCALE,
+			'og:locale'      => $tags['locale']      ?? self::LOCALE,
 			'og:type'        => $tags['type']        ?? 'website',
 			'og:title'       => $tags['title']       ?? '',
 			'og:description' => $tags['description'] ?? '',
@@ -232,20 +238,58 @@ final class LarpnetSeo
 		return $out;
 	}
 
+	/** Whether the current page is in Polish (else English: L10n only picks pl or en). */
+	public static function isPolish(): bool
+	{
+		return str_starts_with(DI::l10n()->getCurrentLang(), 'pl');
+	}
+
+	/** og:locale of the current page. */
+	public static function pageLocale(): string
+	{
+		return self::isPolish() ? self::LOCALE : self::LOCALE_EN;
+	}
+
+	public static function homeTitle(): string
+	{
+		return self::isPolish() ? self::HOME_TITLE : self::HOME_TITLE_EN;
+	}
+
+	public static function defaultDescription(): string
+	{
+		return self::isPolish() ? self::DEFAULT_DESCRIPTION : self::DEFAULT_DESCRIPTION_EN;
+	}
+
 	/**
-	 * Front page description: the start of the admin's front page text
-	 * (Admin > Site, larpnet.home_text), or the default.
+	 * The admin's front page text (Admin > Site) as BBCode, in the page's language:
+	 * larpnet.home_text is the Polish one, larpnet.home_text_en the English one. A page
+	 * in English with no English text falls back to the Polish text. "" = none set.
+	 */
+	public static function homeText(): string
+	{
+		$polish = trim((string) DI::config()->get('larpnet', 'home_text'));
+		if (self::isPolish()) {
+			return $polish;
+		}
+		$english = trim((string) DI::config()->get('larpnet', 'home_text_en'));
+
+		return $english !== '' ? $english : $polish;
+	}
+
+	/**
+	 * Front page description: the start of the admin's front page text in the page's
+	 * language (homeText()), or the default.
 	 */
 	public static function homeDescription(): string
 	{
-		$text = trim((string) DI::config()->get('larpnet', 'home_text'));
+		$text = self::homeText();
 		if ($text === '') {
-			return self::DEFAULT_DESCRIPTION;
+			return self::defaultDescription();
 		}
 		// Headings are usually just the site name; describe with the body.
 		$text  = preg_replace('#\[h[1-6]\].*?\[/h[1-6]\]#is', '', $text) ?? $text;
 		$plain = trim(preg_replace('/\s+/u', ' ', BBCode::toPlaintext($text, false)) ?? '');
-		return $plain !== '' ? self::excerpt($plain, 160) : self::DEFAULT_DESCRIPTION;
+		return $plain !== '' ? self::excerpt($plain, 160) : self::defaultDescription();
 	}
 
 	/**
@@ -273,9 +317,10 @@ final class LarpnetSeo
 
 		$isHome = in_array($module, ['', 'home'], true);
 		$tags   = [
-			'title'           => $isHome ? self::HOME_TITLE : preg_replace('/ \| ' . preg_quote(self::SITE_NAME, '/') . '$/', '', $title),
-			'description'     => str_contains($htmlhead, 'name="description"') ? '' : ($isHome ? self::homeDescription() : self::DEFAULT_DESCRIPTION),
+			'title'           => $isHome ? self::homeTitle() : preg_replace('/ \| ' . preg_quote(self::SITE_NAME, '/') . '$/', '', $title),
+			'description'     => str_contains($htmlhead, 'name="description"') ? '' : ($isHome ? self::homeDescription() : self::defaultDescription()),
 			'image'           => self::defaultImage(),
+			'locale'          => self::pageLocale(),
 			'og:image:width'  => '1200',
 			'og:image:height' => '630',
 			'card'            => 'summary_large_image',

@@ -72,10 +72,10 @@ class Home extends BaseModule
 			new HtmlFilterEvent(HtmlFilterEvent::MOD_HOME_CONTENT, $content),
 		)->getHtml();
 
-		// larpnet: admin-editable front page text (Admin > Site), rendered
-		// server-side so search engines see it in the plain HTML.
+		// larpnet: admin-editable front page text (Admin > Site), Polish or English
+		// by the page's language, rendered server-side so search engines see it.
 		$larpnetHome = '';
-		$homeText    = trim((string) $config->get('larpnet', 'home_text'));
+		$homeText    = \Friendica\Util\LarpnetSeo::homeText();
 		if ($homeText !== '') {
 			$larpnetHome = BBCode::convert($homeText, false, BBCode::EXTERNAL);
 		}

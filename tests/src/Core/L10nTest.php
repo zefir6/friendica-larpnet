@@ -206,4 +206,25 @@ class L10nTest extends MockedTestCase
 		self::assertEquals('en-us', L10n::detectLanguage($server, [], 'pl'));
 		self::assertEquals('de', L10n::detectLanguage($server, ['lang' => 'de'], 'pl', false));
 	}
+
+	/** larpnet: only Polish and English count from the browser; anything else gets English. */
+	public function testLarpnetAcceptLanguage(): void
+	{
+		self::assertEquals('pl-PL,pl;q=0.9,en;q=0.8', L10n::larpnetAcceptLanguage('pl-PL,pl;q=0.9,en;q=0.8'));
+		self::assertEquals('en;q=0.8', L10n::larpnetAcceptLanguage('de-DE,de;q=0.9,en;q=0.8'));
+		self::assertEquals('en', L10n::larpnetAcceptLanguage('de-DE,de;q=0.9'));
+		self::assertEquals('pl;q=0.5', L10n::larpnetAcceptLanguage('uk, pl;q=0.5'));
+	}
+
+	/** larpnet: the browser language is on by default and picks Polish or English. */
+	public function testDetectSiteLanguageFollowsBrowser(): void
+	{
+		$config = $this->createStub(IManageConfigValues::class);
+		$config->method('get')->willReturnCallback(static fn (string $cat, string $key, $default = null) => $cat === 'system' && $key === 'language' ? 'pl' : $default);
+
+		self::assertEquals('pl', L10n::detectSiteLanguage($config, ['HTTP_ACCEPT_LANGUAGE' => 'pl-PL,pl;q=0.9'], []));
+		self::assertStringStartsWith('en', L10n::detectSiteLanguage($config, ['HTTP_ACCEPT_LANGUAGE' => 'en-US,en;q=0.9'], []));
+		self::assertStringStartsWith('en', L10n::detectSiteLanguage($config, ['HTTP_ACCEPT_LANGUAGE' => 'de-DE,de;q=0.9'], []));
+		self::assertEquals('pl', L10n::detectSiteLanguage($config, [], []));
+	}
 }

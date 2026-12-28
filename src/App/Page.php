@@ -201,7 +201,7 @@ class Page implements ArrayAccess
 		// larpnet: the logged-out front page is what search results show for
 		// the site itself; "Dom | Larpnet" said nothing about it.
 		if (!$localUID && in_array($this->module, ['', 'home'], true)) {
-			$this->page['title'] = LarpnetSeo::HOME_TITLE;
+			$this->page['title'] = LarpnetSeo::homeTitle();
 		} else {
 			// Append the sitename to the page title
 			$this->page['title'] = (!empty($this->page['title']) ? $this->page['title'] . ' | ' : '') . $config->get('config', 'sitename', '');

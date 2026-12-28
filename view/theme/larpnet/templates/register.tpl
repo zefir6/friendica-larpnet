@@ -114,11 +114,10 @@
 		</div>
 		<div id="register-submit-end" class="clear"></div>
 
-		{{if !$additional && $appsurl}}
+		{{if !$additional && $larpnet_apps}}
 			<div id="register-apps">
 				<h4><i class="fa fa-mobile" aria-hidden="true"></i> {{$appsh}}</h4>
 				{{include file="larpnet_store_badges.tpl"}}
-				<p><a href="{{$appsurl}}" target="_blank" rel="noopener">{{$appshome}}</a></p>
 			</div>
 		{{/if}}
 

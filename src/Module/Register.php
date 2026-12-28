@@ -257,12 +257,10 @@ class Register extends BaseModule
 			'$email'         => $email,
 			'$nickname'      => $nickname,
 			'$sitename'      => DI::baseUrl()->getHost(),
-			// Larpnet: the phone apps, same links as the login card
-			// (LarpnetApps), plus info.larpnet.pl's home-screen how-to.
+			// Larpnet: the phone apps, same store links as the login card
+			// (LarpnetApps).
 			'$appsh'                 => DI::l10n()->t('Larpnet on your phone'),
 			'$larpnet_apps'          => \Friendica\Content\LarpnetApps::links(),
-			'$appshome'              => DI::l10n()->t('How to add Larpnet to your home screen'),
-			'$appsurl'               => 'https://info.larpnet.pl/#smartfon',
 			// Larpnet: "Sign up with Google / Apple" above the form (Model\LarpnetSso)
 			'$larpnet_sso'           => DI::userSession()->getLocalUserId() ? [] : \Friendica\Model\LarpnetSso::buttons('', true),
 			'$larpnet_sso_or'        => DI::l10n()->t('or with email and password'),
