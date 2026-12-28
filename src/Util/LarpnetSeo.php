@@ -20,8 +20,8 @@ final class LarpnetSeo
 {
 	public const SITE_NAME           = 'Larpnet';
 	public const LOCALE              = 'pl_PL';
-	public const HOME_TITLE          = 'Larpnet – polska sieć społecznościowa dla larpowców';
-	public const DEFAULT_DESCRIPTION = 'Polska sieć społecznościowa dla larpowców, oparta na Friendice i Fediversie. Twoje posty. Twoje zasady. Brak algorytmów.';
+	public const HOME_TITLE          = 'Larpnet – sieć społecznościowa dla larpowców';
+	public const DEFAULT_DESCRIPTION = 'Sieć społecznościowa dla larpowców, oparta na Friendice i Fediversie. Twoje posty. Twoje zasady. Brak algorytmów.';
 	public const DEFAULT_IMAGE       = 'view/theme/larpnet/img/og-image.png';
 
 
