@@ -16,9 +16,7 @@ final class LarpnetApps
 {
 	public const APP_STORE_ID = '6809194485';
 	public const IOS_URL      = 'https://apps.apple.com/pl/app/larpnet/id6809194485';
-	// Public on Google Play since 2026-12 (before that, a testers-only opt-in
-	// explained on info.larpnet.pl/#android-testy, which now covers joining
-	// the beta).
+	// Public on Google Play since 2026-12.
 	public const ANDROID_URL = 'https://play.google.com/store/apps/details?id=pl.larpnet.android';
 
 	/**
