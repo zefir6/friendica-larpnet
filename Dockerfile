@@ -274,6 +274,10 @@ RUN set -ex; \
 # version is "r" + random hex: still a fresh cache key for every build (see
 # LARPNET_BUILD in the larpnet theme.php), but it names no commit.
 # scripts/build-version-check.py finds the commit for a version.
+# BUILD_RUN (CI: run id + attempt) keeps this layer out of the build cache: the
+# secret isn't part of the cache key, so a rebuild of the same commit (e.g. a
+# rerun after the salt was set or changed) would otherwise reuse the old line.
+ARG BUILD_RUN=local
 RUN --mount=type=secret,id=build_salt,required=false \
     php -r '$sha = substr((string) getenv("GIT_SHA"), 0, 7); \
       $salt = trim((string) @file_get_contents("/run/secrets/build_salt")); \
