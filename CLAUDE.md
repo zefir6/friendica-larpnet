@@ -84,7 +84,7 @@ All files below are larpnet additions or patches. When rebasing onto a new Frien
 
 | Path | Purpose |
 |---|---|
-| `build-version.txt` | Not a source file — generated at image-build time by the `Dockerfile` from the `GIT_SHA` build arg (passed by `.github/workflows/build.yml`/`build.sh`), then kept fresh on disk by `larpnet-entrypoint.sh` like every other patched file. Publicly servable as a static file, no PHP involved — see "Checking what's actually deployed" above. |
+| `build-version.txt` | Not a source file — generated at image-build time by the `Dockerfile` from the `GIT_SHA` build arg (passed by `.github/workflows/build.yml`/`build.sh`) and the `build_salt` BuildKit secret, then kept fresh on disk by `larpnet-entrypoint.sh` like every other patched file. One line, `version=<salted hash of the sha>`; the larpnet theme uses it as the asset cache key (`LARPNET_BUILD`). Publicly servable as a static file, no PHP involved — see "Checking what's actually deployed" below. |
 | `addon/larpnet_banner/` | Per-user profile banner image (uploaded via addon settings, injected as CSS background on profile pages) |
 | `addon/larpnet_calendar/` | Generates private iCal subscription URL for each user's events |
 | `addon/larpnet_wifi/` | **Optional, LARP-venue-specific** — provisions MikroTik venue WiFi credentials for larp events; see `scripts/larpnet-wifi-provision.sh`, `scripts/larpnet-wifi.conf.example` and `scripts/larpnet-wifi.cron` for the companion provisioning script and its cron schedule. A fork with no physical venue/WiFi concept can drop it cleanly: remove its `COPY` line from `Dockerfile` and its matching entry from `larpnet-entrypoint.sh`'s copy loop — nothing else in the codebase depends on it |
@@ -214,7 +214,14 @@ curl -s "https://larpnet.pl/build-version.txt?x=$RANDOM"
 curl -s "https://test.larpnet.pl/build-version.txt?x=$RANDOM"
 ```
 
-Two lines, `git_sha=<short sha>` and `built_at=<UTC build timestamp>` — baked into the image at build time (`ARG GIT_SHA` in the `Dockerfile`, passed by both `.github/workflows/build.yml` and `build.sh`) and reinstalled fresh from the image on every container start by `larpnet-entrypoint.sh`, the same way every other larpnet-patched file is. Compare `git_sha` against `git rev-parse --short HEAD` on the branch you expect to be live, instead of inferring deploy state from an unrelated asset's `Last-Modified` header or just trusting that a restart command was run. Deliberately just a commit sha and a timestamp — nothing about environment, paths, or secrets — so this is safe to leave world-readable.
+One line, `version=<16 hex chars>`: the start of HMAC-SHA256(key = salt, message = the first 7 chars of the git sha), so only someone with the salt can tell which commit runs (since 2026-12-28; before that it was `git_sha=`/`built_at=` in plain text, and the sha was also in every asset URL). The salt is 64 lowercase hex chars (32 random bytes, `openssl rand -hex 32`), stored as the repo secret `BUILD_VERSION_SALT` (CI passes it as the BuildKit secret `build_salt`, never a build-arg, which would show in the image history) and as `$LARPNET_BUILD_SALT` for `build.sh`. A build without a valid salt gets `version=r<random hex>`: still a fresh cache key, but it names no commit. To find the commit, with the salt in `$LARPNET_BUILD_SALT` or `~/.config/larpnet/build-salt`:
+
+```bash
+git fetch && scripts/build-version-check.py            # larpnet.pl and test.larpnet.pl
+scripts/build-version-check.py --hash <sha>            # the version a commit would show
+```
+
+Baked into the image at build time and reinstalled fresh from the image on every container start by `larpnet-entrypoint.sh`, the same way every other larpnet-patched file is — use it instead of inferring deploy state from an unrelated asset's `Last-Modified` header or just trusting that a restart command was run.
 
 ### Applying the database schema after deploy
 

@@ -229,13 +229,15 @@ function larpnet_get_or_create_ntfy_topic(int $uid): string
  * Friendica's version, which doesn't change between larpnet deploys, and
  * Cloudflare caches those URLs for 4 h -- after a dependency update (e.g.
  * DOMPurify 1 -> 3 on 2026-11-27) browsers kept getting the old file. The
- * image's git sha (build-version.txt) changes with every deploy.
+ * image's build-version.txt changes with every deploy: a salted hash of the
+ * git sha (see the Dockerfile), so the page doesn't give the commit away
+ * either. Older images had "git_sha=" there instead.
  */
 if (!defined('LARPNET_BUILD')) {
 	$larpnetBuild = @file_get_contents(dirname(__DIR__, 3) . '/build-version.txt');
 	define(
 		'LARPNET_BUILD',
-		$larpnetBuild !== false && preg_match('/^git_sha=([0-9a-f]+)$/m', $larpnetBuild, $m) ? $m[1] : 'dev',
+		$larpnetBuild !== false && preg_match('/^(?:version|git_sha)=([0-9a-z]+)$/m', $larpnetBuild, $m) ? $m[1] : 'dev',
 	);
 	unset($larpnetBuild, $m);
 }

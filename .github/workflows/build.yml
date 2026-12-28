@@ -96,5 +96,9 @@ jobs:
           tags: ${{ steps.tags.outputs.tags }}
           build-args: |
             GIT_SHA=${{ steps.version.outputs.sha }}
+          # Salt for the hashed build-version.txt (see the Dockerfile). Repo
+          # secret BUILD_VERSION_SALT, 64 hex chars; unset = random version.
+          secrets: |
+            build_salt=${{ secrets.BUILD_VERSION_SALT }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
